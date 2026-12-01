@@ -39,7 +39,7 @@ function markerLine(value){
  const line=String(value??"").trim().split(/\n/).at(-1)?.trim().replace(/^\x60|\x60$/g,"")||"";
  return /^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(line)?line:"";
 }
-function sameAnswerForClick(p,expected){return !!(expected&&p.turn===expected&&!p.busy&&(p.structure?.modernResponses?p.complete:(p.complete||(p.marker==="TB_CONTINUE"&&p.structure?.lastRole==="assistant"))));}
+function sameAnswerForClick(p,expected,revision=""){return !!(expected&&p.turn===expected&&(!revision||p.revision===revision)&&!p.busy&&(p.structure?.modernResponses?p.complete:(p.complete||(p.marker==="TB_CONTINUE"&&p.structure?.lastRole==="assistant"))));}
 function finalResponseFlag(node){
  if(!node?.hasAttribute?.("data-final-response"))return false;
  const v=String(node.getAttribute("data-final-response")??"").trim().toLowerCase();
@@ -285,10 +285,10 @@ function inspect(command=""){
  const p={revision:responseRevision((modernBody||content||latest)?.innerText||""),ok,home,conversationFull,route,hidden:document.hidden,error,alertUnconfirmed,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),ownDraft:!!command&&draftMatches(editor,command),complete,commandMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
  return {p,editor,send,checkpoint:()=>rolloverCheckpoint(command,route,(modernBody||content||latest)?.innerText||"")};
 }
-function fillAndSend(text,expected,manual,allowHidden=false,fresh=false){
+function fillAndSend(text,expected,manual,allowHidden=false,fresh=false,revision=""){
  const {p,editor}=inspect(text);
  if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.alertUnconfirmed||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready"};
- if(!fresh&&!manual&&(!p.complete||p.turn!==expected))return {ok:false,why:"Answer changed"};
+ if(!fresh&&!manual&&(!p.complete||p.turn!==expected||(revision&&p.revision!==revision)))return {ok:false,why:"Answer changed"};
  editor.focus();
  if(editor.tagName==="TEXTAREA"){
   const view=editor.ownerDocument.defaultView;
@@ -300,10 +300,10 @@ function fillAndSend(text,expected,manual,allowHidden=false,fresh=false){
  if(!draftMatches(editor,text))return {ok:false,why:"Text not confirmed; inspect composer (expected "+normalizeDraft(text).length+", observed "+editorText(editor).length+" characters)"};
  return {ok:true,why:"filled",user:p.user,turn:p.turn,commandMatches:p.commandMatches};
 }
-function clickFilled(text,expected,manual,allowHidden=false,fresh=false){
+function clickFilled(text,expected,manual,allowHidden=false,fresh=false,revision=""){
  const {p,editor,send}=inspect();
  if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.alertUnconfirmed||p.busy||!editor)return {ok:false,why:"Composer no longer safe"};
- if(!fresh&&!manual&&!sameAnswerForClick(p,expected))return {ok:false,why:"Answer changed; draft retained"};
+ if(!fresh&&!manual&&!sameAnswerForClick(p,expected,revision))return {ok:false,why:"Answer changed; draft retained"};
  if(!draftMatches(editor,text))return {ok:false,why:"Draft changed"};
  if(!send||!p.send)return {ok:false,retry:true,why:"Send button not ready; draft retained"};
  send.click();
