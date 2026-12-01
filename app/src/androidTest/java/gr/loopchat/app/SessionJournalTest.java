@@ -51,4 +51,19 @@ public class SessionJournalTest {
    String prompt=ProjectNotes.commandFor(c,"base",true);assertTrue(prompt.startsWith("base"));assertTrue(prompt.contains("Fixture mission"));assertTrue(prompt.contains("Design only."));
   }finally{prefs.edit().putString("current",previous).remove("project:"+name).commit();}
  }
+
+ @Test public void testHandoffReconciliationRequiresRecordedTarget()throws Exception{
+  String id=SessionJournal.newId();JSONObject old=state(4,false).put("handoffTarget","/c/qa-new").put("observedCompleted",3);
+  assertTrue(journal.save(id,"/c/qa-old",old,1,3,"HANDOFF_TARGET_OBSERVED",false));
+  JSONObject saved=journal.load();
+  assertTrue(SessionJournal.handoffReviewable(saved,"/c/qa-new"));
+  assertFalse(SessionJournal.handoffReviewable(saved,"/c/qa-other"));
+  assertFalse(SessionJournal.handoffReviewable(saved,"/c/qa-old"));
+  JSONObject recovered=SessionJournal.reconciledHandoffState(saved,"/c/qa-new");
+  assertEquals(5,recovered.getInt("count"));assertEquals(3,recovered.getInt("confirmed"));
+  assertEquals(3,recovered.getInt("observedCompleted"));assertTrue(recovered.getBoolean("pending"));assertFalse(recovered.getBoolean("running"));
+  assertTrue(journal.save(id,"/c/qa-new",recovered,2,0,"HANDOFF_REVIEWED",false));
+  assertTrue(SessionJournal.recoverable(journal.load(),"/c/qa-new"));assertTrue(SessionJournal.ambiguous(journal.load()));
+  assertFalse(SessionJournal.handoffReviewable(journal.load(),"/c/qa-new"));
+ }
 }
