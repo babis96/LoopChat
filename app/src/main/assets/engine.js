@@ -1,5 +1,16 @@
 function decide(s,p,now,cfg){
-  const out=(state,action,reason)=>({state,action,reason});
+  const out=(state,action,reason)=>{
+    let phase="VALIDATING";
+    if(!state.running)phase=reason==="TB_COMPLETE"?"COMPLETED":reason==="TB_BLOCKED"?"NEEDS_USER":"PAUSED";
+    else if(action==="rollover")phase="HANDOFF";
+    else if(action==="send")phase="SUBMITTING";
+    else if(p.alertUnconfirmed)phase="RECOVERING";
+    else if(p.busy)phase="GENERATING";
+    else if(state.pending)phase="ACK_PENDING";
+    else if(state.waitingNew&&p.turn===state.sentTurn)phase="WAITING_NEW";
+    else if(state.stableSince)phase="READY";
+    return {state:{...state,phase},action,reason};
+  };
   if(!s.running)return out(s,"none","Παύση");
   if(!p.ok||!p.route||p.route!==s.route)return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας ή μη έγκυρη διεύθυνση");
   if(p.error)return out({...s,running:false},"none","Παύση: επιβεβαιωμένο σφάλμα ιστοσελίδας");
@@ -30,7 +41,7 @@ function decide(s,p,now,cfg){
   if(p.busy){
     const changed=s.busyRevision!==(p.revision||"");
     const busySince=changed||!s.busySince?now:s.busySince;
-    if(now-busySince>=900000)return out({...s,running:false},"none","Παύση: δεν επιβεβαιώθηκε πρόοδος παραγωγής για 15 λεπτά");
+    if(now-busySince>=900000)return out({...s,sawBusy:true,busySince,busyRevision:p.revision||"",stableSince:0,unknownSince:0},"none","Παραγωγή χωρίς ορατή αλλαγή >15 λεπτά — παρακολούθηση");
     return out({...s,sawBusy:true,busySince,busyRevision:p.revision||"",stableSince:0,unknownSince:0},"none","Παραγωγή απάντησης…");
   }
   s={...s,busySince:0};
@@ -51,6 +62,6 @@ function decide(s,p,now,cfg){
   if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
   if(s.lastKey!==p.turn||s.lastRevision!==(p.revision||"")||!s.stableSince)return out({...s,lastKey:p.turn,lastRevision:p.revision||"",stableSince:now},"none","Επιβεβαίωση σταθερής κατάστασης");
   if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση σταθερής κατάστασης");
-  return out({...s,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentUser:p.user,sentMatches:p.commandMatches??0,modernSent:!!p.structure?.modernResponses,count:s.count+1,stableSince:0},"send","Αποστολή εντολής");
+  return out({...s,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,modernSent:!!p.structure?.modernResponses,count:s.count+1,stableSince:0},"send","Αποστολή εντολής");
 }
 if(typeof module!=='undefined')module.exports=decide;
