@@ -1,0 +1,27 @@
+const decide=require('../app/src/main/assets/engine.js');
+const tests=function(decide){
+ const assert=(x,m)=>{if(!x)throw Error(m)};
+ const p={ok:true,route:"/c/a",error:false,hidden:false,draft:false,busy:false,complete:true,turn:"a",user:"u",editor:true,marker:"TB_CONTINUE"};
+ const cfg={strict:true,max:2,delay:8000};
+ const s={running:true,route:p.route,count:0};
+ let a=decide(s,p,100,cfg);assert(a.action==="none","stable first");
+ a=decide(a.state,p,8200,cfg);assert(a.action==="send","stable send");
+ const sent=a.state;
+ assert(decide(sent,p,9000,cfg).action==="none","duplicate");
+ assert(!decide(sent,p,55000,cfg).state.running,"timeout");
+ let b=decide(sent,{...p,busy:true},9000,cfg);assert(b.action==="none","busy");
+ b=decide(b.state,p,18000,cfg);assert(b.action==="none","old answer");
+ b=decide(b.state,{...p,turn:"b"},19000,cfg);assert(b.action==="none","new stable");
+ b=decide(b.state,{...p,turn:"b"},28000,cfg);assert(b.action==="send","second");
+ assert(!decide(s,{...p,marker:"TB_COMPLETE"},100,cfg).state.running,"complete");
+ assert(!decide(s,{...p,marker:"TB_BLOCKED"},100,cfg).state.running,"blocked");
+ assert(!decide(s,{...p,marker:""},100,cfg).state.running,"missing marker");
+ assert(!decide(s,{...p,draft:true},100,cfg).state.running,"draft");
+ assert(!decide(s,{...p,route:"/c/b"},100,cfg).state.running,"navigation");
+ assert(!decide(s,{...p,error:true},100,cfg).state.running,"error");
+ assert(!decide({...s,count:2},p,100,cfg).state.running,"limit");
+ assert(!decide(s,{...p,hidden:true},100,cfg).state.running,"hidden");
+ assert(decide(s,{...p,complete:false},100,cfg).action==="none","uncertain");
+ return 17;
+};
+console.log(tests(decide)+' engine assertions PASS');
