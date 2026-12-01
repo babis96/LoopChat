@@ -2,12 +2,12 @@ function decide(s,p,now,cfg){
   const out=(state,action,reason)=>({state,action,reason});
   if(!s.running)return out(s,"none","Παύση");
   if(!p.ok||!p.route||p.route!==s.route||p.error||p.hidden)return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας, σφάλμα ή μη ασφαλής κατάσταση");
-  if(p.draft)return out({...s,running:false},"none","Παύση: υπάρχει κείμενο στο πεδίο");
   if(s.pending){
-    if(p.busy||p.turn!==s.sentTurn||p.user!==s.sentUser) s={...s,pending:false,waitingNew:true,stableSince:0};
+    if(!p.draft&&(p.busy||(p.turn&&p.turn!==s.sentTurn)||(p.user&&p.user!==s.sentUser))) s={...s,pending:false,waitingNew:true,stableSince:0};
     else if(now-s.sentAt>45000)return out({...s,running:false},"none","Δεν επιβεβαιώθηκε αποστολή. Δεν γίνεται επανάληψη.");
     else return out(s,"none","Αναμονή επιβεβαίωσης αποστολής");
   }
+  if(p.draft)return out({...s,running:false},"none","Παύση: υπάρχει κείμενο στο πεδίο");
   if(p.busy)return out({...s,sawBusy:true,stableSince:0,unknownSince:0},"none","Παραγωγή απάντησης…");
   if(!p.complete||!p.turn||!p.editor){
     const unknownSince=s.unknownSince||now;
@@ -15,7 +15,12 @@ function decide(s,p,now,cfg){
     return out({...s,stableSince:0,unknownSince},"none","Αναμονή επιβεβαίωσης ολοκλήρωσης");
   }
   s={...s,unknownSince:0};
-  if(s.waitingNew&&p.turn===s.sentTurn)return out({...s,stableSince:0},"none","Αναμονή νέας απάντησης");
+  if(s.waitingNew&&p.turn===s.sentTurn){
+    const staleSince=s.staleSince||now;
+    if(now-staleSince>=120000)return out({...s,running:false},"none","Δεν αναγνωρίστηκε νέα απάντηση — πάτησε Διαγνωστικά");
+    return out({...s,stableSince:0,staleSince},"none","Αναμονή νέας απάντησης");
+  }
+  s={...s,staleSince:0};
   if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
   if(cfg.strict&&p.marker!=="TB_CONTINUE")return out({...s,running:false},"none","Δεν υπάρχει τελικό σήμα TB_CONTINUE");
   if(s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");

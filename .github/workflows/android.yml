@@ -30,6 +30,7 @@ jobs:
           node tests/engine.test.js
           node --check app/src/main/assets/probe.js
           node tests/send.test.js
+          node tests/detection.test.js
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4

@@ -1,3 +1,19 @@
+
+function normalizeDraft(value){return String(value??"").replace(/[\u200b-\u200f\u2060\ufeff]/g,"").trim();}
+function editorText(editor){
+ if(!editor)return "";
+ if(typeof editor.value==="string")return normalizeDraft(editor.value);
+ const clone=editor.cloneNode(true);
+ clone.querySelectorAll('[data-placeholder-only="true"],[data-is-placeholder="true"],[aria-hidden="true"],.ProseMirror-trailingBreak,.placeholder-decoration').forEach(e=>e.remove());
+ return normalizeDraft(clone.textContent);
+}
+function markerLine(value){
+ const line=String(value??"").trim().split(/\n/).at(-1)?.trim().replace(/^\x60|\x60$/g,"")||"";
+ return /^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(line)?line:"";
+}
+function completedEvidence(p){
+ return !!(p.latestAssistant&&p.lastAssistant&&p.key&&!p.busy&&(p.feedback||(p.marker&&p.idleVoice)));
+}
 function classify(meta,scoped){
  const label=(meta.label+" "+meta.title).trim().toLowerCase();
  const negative=/voice|audio|microphone|dictat|stop|cancel|attach|φων|μικρόφων|διακοπ|ακύρω|allega|voce|interrompi|annulla/.test(label);
@@ -18,9 +34,10 @@ function inspect(){
  const route=location.pathname;
  const ok=location.origin==="https://chatgpt.com"&&/^\/c\/[^/]+\/?$/.test(route);
  const editors=all('#prompt-textarea, textarea[name="prompt"], textarea[placeholder], [contenteditable="true"][role="textbox"], [contenteditable="true"].ProseMirror').filter(e=>e.tagName==="TEXTAREA"||e.isContentEditable);
- const editor=editors.find(e=>e.id==="prompt-textarea")|| (editors.length===1?editors[0]:null);
+ const exact=editors.filter(e=>e.id==="prompt-textarea");
+ const editor=exact.length===1?exact[0]:(exact.length===0&&editors.length===1?editors[0]:null);
  const form=editor?.closest("form")||editor?.closest('[data-type="unified-composer"]')||null;
- const stop=pick('button[data-testid="stop-button"], button[aria-label*="Stop generating" i], button[aria-label*="Stop response" i],button[aria-label*="Διακοπή"]');
+ const stop=pick('button[data-testid="stop-button"], button[aria-label*="Stop generating" i], button[aria-label*="Stop response" i],button[aria-label*="Διακοπή"],button[aria-label*="Interrompi" i],button#composer-submit-button[aria-label="Stop" i],button[title*="Stop generating" i]');
  const near=form||editor?.closest('[data-testid="composer"],[data-type="unified-composer"]')||null;
  const meta=e=>({id:e.id||"",testid:e.getAttribute("data-testid")||"",label:e.getAttribute("aria-label")||"",title:e.getAttribute("title")||"",type:e.getAttribute("type")||""});
  // Only a positively identified send control; no blind Enter, coordinates or ambiguous clicks.
@@ -34,27 +51,31 @@ function inspect(){
  const send=selected?.e||null;
  const busy=!!stop||!!pick('[data-is-streaming="true"],[data-message-streaming="true"]');
  const explicit=all('[data-message-author-role="assistant"],[data-message-author-role="user"]');
- const alternate=all('[data-turn="assistant"],[data-turn="user"],[data-author-role="assistant"],[data-author-role="user"]');
- const role=e=>e?.getAttribute("data-message-author-role")||e?.getAttribute("data-turn")||e?.getAttribute("data-author-role");
- const turns=explicit.length?explicit:alternate;
+ const alternate=all('[data-turn="assistant"],[data-turn="user"],[data-author-role="assistant"],[data-author-role="user"],[data-role="assistant"],[data-role="user"]');
+ const role=e=>e?.getAttribute("data-message-author-role")||e?.getAttribute("data-turn")||e?.getAttribute("data-author-role")||e?.getAttribute("data-role");
+ const rawTurns=explicit.length?explicit:alternate;
+ const turns=rawTurns.filter(e=>!rawTurns.some(other=>other!==e&&other.contains(e)&&role(other)===role(e)));
  const last=turns.at(-1);
  const assistants=turns.filter(e=>role(e)==="assistant");
  const users=turns.filter(e=>role(e)==="user");
  const latest=assistants.at(-1);
  const section=latest?.closest('[data-testid^="conversation-turn-"],[data-turn-id],article')||latest?.parentElement;
- const feedback='button[data-testid="good-response-turn-action-button"],button[data-testid="bad-response-turn-action-button"],button[aria-label*="Good response" i],button[aria-label*="Bad response" i],button[aria-label*="Thumbs up" i],button[aria-label*="Thumbs down" i]';
- const done=!!section&&all(feedback,section).length>0;
+ const feedback='button[data-testid="good-response-turn-action-button"],button[data-testid="bad-response-turn-action-button"],button[aria-label*="Good response" i],button[aria-label*="Bad response" i],button[aria-label*="Thumbs up" i],button[aria-label*="Thumbs down" i],button[title*="Good response" i],button[title*="Bad response" i],button[aria-label*="Καλή απάντηση"],button[aria-label*="Κακή απάντηση"]';
+ let feedbackScope=section;
+ // Allow sibling action toolbar only within a parent containing no other recognized turn.
+ if(section&&!all(feedback,section).length&&section.parentElement&&turns.filter(e=>section.parentElement.contains(e)).length===1)feedbackScope=section.parentElement;
+ const done=!!feedbackScope&&all(feedback,feedbackScope).length>0;
  const turnKey=e=>e?.getAttribute("data-message-id")||e?.closest('[data-turn-id]')?.getAttribute("data-turn-id")||e?.closest('[data-testid^="conversation-turn-"]')?.getAttribute("data-testid")||"";
- // Only inspect the terminal control line; do not export or store reply text.
+ // Read only the terminal control line; never return reply text to Android.
  const content=latest?Array.from(latest.querySelectorAll(".markdown,[data-message-content],.prose")).filter(visible).at(-1):null;
- const tail=content||latest;
- const lines=(tail?.innerText||"").trim().split(/\n/);
- const line=(lines.at(-1)||"").trim().replace(/^\x60|\x60$/g,"");
- const marker=/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(line)?line:"";
+ const marker=markerLine((content||latest)?.innerText||"");
+ const voice=pick('button[data-testid="voice-mode-button"],button[aria-label="Start voice mode" i],button[aria-label="Voice mode" i],button[aria-label="Start voice conversation" i],button#composer-submit-button[aria-label*="voice" i]');
+ const idleVoice=!!voice&&enabled(voice)&&!busy&&!editorText(editor);
+ const complete=completedEvidence({latestAssistant:!!latest,lastAssistant:last===latest,key:turnKey(latest),busy,feedback:done,marker,idleVoice});
  const error=all('[role="alert"]').some(e=>!!(e.innerText||"").trim());
  const count=q=>all(q).length;
- const structure={explicitRoles:explicit.length,alternateRoles:alternate.length,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:role(last)||"none",turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected};
- const p={ok,route,hidden:document.hidden,error,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!(editor&&(editor.value||editor.innerText||"").replace(/\u200b/g,"").trim()),complete:!!latest&&last===latest&&done&&!busy,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
+ const structure={explicitRoles:explicit.length,alternateRoles:alternate.length,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:role(last)||"none",turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop};
+ const p={ok,route,hidden:document.hidden,error,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),complete,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
  return {p,editor,send};
 }
 function fillAndSend(text,expected,manual){
@@ -68,15 +89,15 @@ function fillAndSend(text,expected,manual){
  }else{
   if(!document.execCommand("insertText",false,text))return {ok:false,why:"Editor insertion not supported"};
  }
- const actual=(editor.value||editor.innerText||"").trim();
- if(actual!==text.trim())return {ok:false,why:"Text not confirmed; inspect composer"};
+ const actual=editorText(editor);
+ if(actual!==normalizeDraft(text))return {ok:false,why:"Text not confirmed; inspect composer"};
  return {ok:true,why:"filled",user:p.user,turn:p.turn};
 }
 function clickFilled(text,expected,manual){
  const {p,editor,send}=inspect();
  if(!p.ok||p.hidden||p.error||p.busy||!editor)return {ok:false,why:"Composer no longer safe"};
  if(!manual&&(!p.complete||p.turn!==expected))return {ok:false,why:"Answer changed; draft retained"};
- if((editor.value||editor.innerText||"").trim()!==text.trim())return {ok:false,why:"Draft changed"};
+ if(editorText(editor)!==normalizeDraft(text))return {ok:false,why:"Draft changed"};
  if(!send||!p.send)return {ok:false,retry:true,why:"Send button not ready; draft retained"};
  send.click();
  return {ok:true,why:"clicked"};

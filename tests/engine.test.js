@@ -26,6 +26,10 @@ const tests=function(decide){
  assert(unknown.state.running,"unknown temporary");
  assert(!decide(unknown.state,{...p,complete:false},120101,cfg).state.running,"unknown timeout");
  assert(decide(unknown.state,{...p,busy:true},120101,cfg).state.unknownSince===0,"busy resets unknown");
- return 20;
+ assert(decide(sent,{...p,draft:true},9000,cfg).state.running,"pending own draft transient");
+ assert(decide(sent,{...p,draft:true},9000,cfg).action==="none","pending draft no repeat");
+ assert(!decide(sent,{...p,draft:true},55000,cfg).state.running,"pending draft timeout");
+ assert(decide(sent,{...p,turn:"",user:""},9000,cfg).state.pending,"missing IDs not acknowledgment");
+ return 24;
 };
 console.log(tests(decide)+' engine assertions PASS');
