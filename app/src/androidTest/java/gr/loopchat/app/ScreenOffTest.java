@@ -33,7 +33,7 @@ public class ScreenOffTest extends ActivityInstrumentationTestCase2<MainActivity
   activity=getActivity();
   PowerManager pm=(PowerManager)activity.getSystemService(Context.POWER_SERVICE);
   try{
-   ui(()->{activity.stop("Fixture");activity.web.getSettings().setBlockNetworkLoads(true);activity.web.loadDataWithBaseURL("https://chatgpt.com/c/loopchat-qa",FIXTURE,"text/html","UTF-8","https://chatgpt.com/c/loopchat-qa");});
+   ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.getSettings().setBlockNetworkLoads(true);activity.web.loadDataWithBaseURL("https://chatgpt.com/c/loopchat-qa",FIXTURE,"text/html","UTF-8","https://chatgpt.com/c/loopchat-qa");});
    long until=SystemClock.elapsedRealtime()+30000;
    boolean ready=false;
    while(SystemClock.elapsedRealtime()<until){
@@ -57,6 +57,8 @@ public class ScreenOffTest extends ActivityInstrumentationTestCase2<MainActivity
    assertFalse("Screen remains off",pm.isInteractive());
    assertFalse("Terminal response stopped the loop",onUi(()->activity.active));
    assertTrue("One send counted",onUi(()->activity.state.optInt("count")==1));
+   assertTrue("One verified delivery",onUi(()->activity.state.optInt("confirmed")==1));
+   assertTrue("Durable terminal state",onUi(()->!activity.journal.load().optBoolean("active")&&activity.journal.load().optJSONObject("state").optInt("confirmed")==1));
    assertTrue("TB_COMPLETE detected",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
    shell("input keyevent 224");shell("wm dismiss-keyguard");SystemClock.sleep(1500);
    assertEquals("Fixture received exactly one click","1",eval("window.qaSends"));
