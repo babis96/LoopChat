@@ -122,7 +122,14 @@ const tests=function(decide){
  assert(decide(restored,{...p,revision:"r1"},910000,unlimited).state.running===false,"uncertain restored submission stops without resend");
  const busyStart=decide(s,{...p,busy:true,revision:"b1"},100,unlimited);
  assert(decide(busyStart.state,{...p,busy:true,revision:"b2"},910000,unlimited).state.running,"observed progress resets busy watchdog");
- assert(decide(busyStart.state,{...p,busy:true,revision:"b1"},910000,unlimited).state.running===false,"inactive generation watchdog");
- return 179;
+ assert(decide(busyStart.state,{...p,busy:true,revision:"b1"},910000,unlimited).state.running===true,"long active generation remains observable");
+ assert(first.state.phase==="SUBMITTING","submission phase");
+ assert(pending.state.phase==="GENERATING","generation phase");
+ assert(decide(s,{...p,marker:"TB_COMPLETE"},100,unlimited).state.phase==="COMPLETED","completion phase");
+ assert(decide(s,{...p,marker:"TB_BLOCKED"},100,unlimited).state.phase==="NEEDS_USER","blocked phase");
+ assert(decide(s,{...p,alertUnconfirmed:true},100,unlimited).state.phase==="RECOVERING","recovering phase");
+ assert(decide(s,{...p,conversationFull:true},100,{...unlimited,rollover:true}).state.phase==="HANDOFF","handoff phase");
+ assert(first.state.sentRevision==="r1","expected revision carried to submission");
+ return 186;
 };
 console.log(tests(decide)+' engine assertions PASS');
