@@ -4,20 +4,20 @@ function decide(s,p,now,cfg){
   if(!p.ok||!p.route||p.route!==s.route||p.error||p.hidden)return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας, σφάλμα ή μη ασφαλής κατάσταση");
   if(s.pending){
     if(!p.draft&&(p.busy||(p.turn&&p.turn!==s.sentTurn)||(p.user&&p.user!==s.sentUser)||(Number.isInteger(p.commandMatches)&&Number.isInteger(s.sentMatches)&&p.commandMatches>s.sentMatches))) s={...s,pending:false,waitingNew:true,stableSince:0};
-    else if(now-s.sentAt>(s.modernSent?600000:45000))return out({...s,running:false},"none","Δεν επιβεβαιώθηκε αποστολή. Δεν γίνεται επανάληψη.");
+    else if(now-s.sentAt>900000)return out({...s,running:false},"none","Δεν επιβεβαιώθηκε αποστολή. Δεν γίνεται επανάληψη.");
     else return out(s,"none","Αναμονή επιβεβαίωσης αποστολής");
   }
   if(p.draft)return out({...s,running:false},"none","Παύση: υπάρχει κείμενο στο πεδίο");
   if(p.busy)return out({...s,sawBusy:true,stableSince:0,unknownSince:0},"none","Παραγωγή απάντησης…");
   if(!p.complete||!p.turn||!p.editor){
     const unknownSince=s.unknownSince||now;
-    if(now-unknownSince>=(s.waitingNew?600000:120000))return out({...s,running:false},"none","Μη αναγνωρίσιμη κατάσταση — πάτησε Διαγνωστικά");
-    return out({...s,stableSince:0,unknownSince},"none","Αναμονή επιβεβαίωσης ολοκλήρωσης");
+    if(now-unknownSince>=900000)return out({...s,running:false},"none","Μη αναγνωρίσιμη κατάσταση — πάτησε Διαγνωστικά");
+    return out({...s,stableSince:0,unknownSince},"none",p.complete&&!p.editor?"Αναμονή αναγνώρισης πεδίου εισαγωγής":"Αναμονή επιβεβαίωσης ολοκλήρωσης");
   }
   s={...s,unknownSince:0};
   if(s.waitingNew&&p.turn===s.sentTurn){
     const staleSince=s.staleSince||now;
-    if(now-staleSince>=600000)return out({...s,running:false},"none","Δεν αναγνωρίστηκε νέα απάντηση — πάτησε Διαγνωστικά");
+    if(now-staleSince>=900000)return out({...s,running:false},"none","Δεν αναγνωρίστηκε νέα απάντηση — πάτησε Διαγνωστικά");
     return out({...s,stableSince:0,staleSince},"none","Αναμονή νέας απάντησης");
   }
   s={...s,staleSince:0};
