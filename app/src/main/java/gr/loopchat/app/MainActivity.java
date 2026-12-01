@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
  void copy(String s){((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("LoopChat",s));Toast.makeText(this,"Αντιγράφηκε",Toast.LENGTH_SHORT).show();}
  JSONObject parse(String raw)throws Exception{Object o=new JSONTokener(raw).nextValue();if(o instanceof String)return new JSONObject((String)o);if(o instanceof JSONObject)return (JSONObject)o;throw new JSONException("No result");}
  void eval(String body,ValueCallback<String> cb){web.evaluateJavascript("(function(){"+probe+"\n"+body+"})()",cb);}
- void diagnostic(){if(!chat()){status.setText("Άνοιξε chatgpt.com");return;}eval("return JSON.stringify(inspect("+JSONObject.quote(command.getText().toString().trim())+").p);",raw->{try{JSONObject p=parse(raw);String d="mode="+lastMode+"; active="+active+"; max="+maxSends+"; beforeMatches="+beforeMatches+"; rollovers="+rolloverCount+"; rolloverPhase="+rolloverPhase+"; phase="+state.optString("phase")+"; projectBound="+(!sessionProject.isEmpty())+"; confirmed="+state.optInt("confirmed")+"; attempts="+state.optInt("count")+"; status="+status.getText()+"\neditor="+p.optBoolean("editor")+"; candidates="+p.optInt("editorCount")+"; turns="+p.optInt("turnCount")+"; feedback="+p.optInt("feedbackCount")+"; complete="+p.optBoolean("complete")+"; busy="+p.optBoolean("busy")+"; send="+p.optBoolean("send")+"; marker="+p.optString("marker")+"; draft="+p.optBoolean("draft")+"; error="+p.optBoolean("error")+"; alertUnconfirmed="+p.optBoolean("alertUnconfirmed")+"; routeMatches="+sessionRoute.equals(p.optString("route"))+"\nstructure="+p.optJSONObject("structure");diag.setText(d);diag.setVisibility(View.GONE);new AlertDialog.Builder(this).setTitle("Διαγνωστικά (χωρίς κείμενο συνομιλίας)").setMessage(d).setPositiveButton("Αντιγραφή",(a,b)->copy(d)).setNegativeButton("Κλείσιμο",null).show();}catch(Exception e){status.setText("Δεν ήταν διαθέσιμα τα διαγνωστικά");}});}
+ void diagnostic(){if(!chat()){status.setText("Άνοιξε chatgpt.com");return;}eval("return JSON.stringify(inspect("+JSONObject.quote(command.getText().toString().trim())+").p);",raw->{try{JSONObject p=parse(raw);String d="mode="+lastMode+"; active="+active+"; max="+maxSends+"; beforeMatches="+beforeMatches+"; rollovers="+rolloverCount+"; rolloverPhase="+rolloverPhase+"; operation="+state.optString("operationStage")+"; phase="+state.optString("phase")+"; projectBound="+(!sessionProject.isEmpty())+"; confirmed="+state.optInt("confirmed")+"; attempts="+state.optInt("count")+"; status="+status.getText()+"\neditor="+p.optBoolean("editor")+"; candidates="+p.optInt("editorCount")+"; turns="+p.optInt("turnCount")+"; feedback="+p.optInt("feedbackCount")+"; complete="+p.optBoolean("complete")+"; busy="+p.optBoolean("busy")+"; send="+p.optBoolean("send")+"; marker="+p.optString("marker")+"; draft="+p.optBoolean("draft")+"; error="+p.optBoolean("error")+"; alertUnconfirmed="+p.optBoolean("alertUnconfirmed")+"; routeMatches="+sessionRoute.equals(p.optString("route"))+"\nstructure="+p.optJSONObject("structure");diag.setText(d);diag.setVisibility(View.GONE);new AlertDialog.Builder(this).setTitle("Διαγνωστικά (χωρίς κείμενο συνομιλίας)").setMessage(d).setPositiveButton("Αντιγραφή",(a,b)->copy(d)).setNegativeButton("Κλείσιμο",null).show();}catch(Exception e){status.setText("Δεν ήταν διαθέσιμα τα διαγνωστικά");}});}
  boolean persist(String event,boolean running,boolean force){
   if(journal==null||sessionId.isEmpty())return false;
   put(state,"project",sessionProject);put(state,"commandDigest",commandDigest);put(state,"configMax",maxSends);put(state,"configStrict",strict.isChecked());put(state,"configRollover",autoRollover.isChecked());
@@ -189,35 +189,37 @@ public class MainActivity extends Activity {
    rolloverPhase=3;if(!requireJournal("HANDOFF_CLICK"))return;evaluating=false;evaluatingSince=0;status.setText("Εντολή νέου chat στάλθηκε — αναμονή νέου αναγνωριστικού");
   }catch(Exception e){stop("Μη επιβεβαιωμένη αποστολή νέου chat — δεν γίνεται επανάληψη");}});
  }
- void manual(){if(active||evaluating||!foreground||!conversation()){status.setText("Σταμάτησε τον βρόχο και άνοιξε συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Μία δοκιμαστική αποστολή").setMessage("Βεβαιώσου ότι η απάντηση έχει ολοκληρωθεί. Η εφαρμογή θα προσπαθήσει μία φορά να στείλει την εντολή. Σε αποτυχία δεν επαναλαμβάνει.").setPositiveButton("Αποστολή",(d,w)->performSend(true,"")).setNegativeButton("Άκυρο",null).show();}
+ void manual(){if(active||evaluating||!foreground||!conversation()){status.setText("Σταμάτησε τον βρόχο και άνοιξε συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Μία δοκιμαστική αποστολή").setMessage((SessionJournal.ambiguous(journal.loadForRoute(Uri.parse(web.getUrl()).getPath()))?"ΠΡΟΣΟΧΗ: υπάρχει αμφίβολη προηγούμενη αποστολή. Επιβεβαίωσε ότι δεν θα δημιουργηθεί διπλό μήνυμα.\n\n":"")+"Βεβαιώσου ότι η απάντηση έχει ολοκληρωθεί. Η εφαρμογή θα προσπαθήσει μία φορά να στείλει την εντολή. Σε αποτυχία δεν επαναλαμβάνει.").setPositiveButton("Αποστολή",(d,w)->performSend(true,"")).setNegativeButton("Άκυρο",null).show();}
+ void markNotSubmitted(String reason){if(active){put(state,"pending",false);put(state,"waitingNew",false);put(state,"operationStage","NOT_SUBMITTED");persist(reason,true,true);}}
  void performSend(boolean manual,String expected){
   if((manual?!foreground:!canRun())||!conversation()||evaluating)return;if(!networkAvailable()){stop("Χωρίς σύνδεση — δεν έγινε αποστολή");return;}
   evaluating=true;evaluatingSince=SystemClock.elapsedRealtime();pause.setEnabled(true);start.setEnabled(false);test.setEnabled(false);if(manual)lastMode="Μία δοκιμή";
   final int token=epoch;final String text=command.getText().toString().trim();final String route=Uri.parse(web.getUrl()).getPath();
   if(text.isEmpty()){stop("Κενή εντολή");return;}
   final String args=JSONObject.quote(text)+","+JSONObject.quote(expected)+","+manual+","+(!manual&&backgroundAllowed())+",false,"+JSONObject.quote(manual?"":state.optString("sentRevision"));
-  if(!manual&&!requireJournal("SUBMISSION_INTENT"))return;
+  if(!manual){put(state,"operationStage","PREPARED");if(!requireJournal("SUBMISSION_INTENT"))return;}
   status.setText("Εισαγωγή εντολής…");
   eval("return JSON.stringify(fillAndSend("+args+"));",raw->{if(!validSend(token,route))return;try{
-   JSONObject r=parse(raw);if(!r.optBoolean("ok")){stop("Αποτυχία: "+r.optString("why"));return;}
+   JSONObject r=parse(raw);if(!r.optBoolean("ok")){if(!manual)markNotSubmitted("FILL_REJECTED");stop("Αποτυχία: "+r.optString("why"));return;}
    beforeMatches=r.optInt("commandMatches");status.setText("Το κείμενο εισήχθη — αναμονή κουμπιού αποστολής");
    h.postDelayed(()->attemptClick(token,route,args,manual,r.optString("user"),r.optString("turn"),SystemClock.elapsedRealtime()+7000),350);
-  }catch(Exception e){stop("Αποτυχία εισαγωγής");}});
+  }catch(Exception e){if(!manual)markNotSubmitted("FILL_RESULT_UNKNOWN");stop("Αποτυχία εισαγωγής");}});
  }
  boolean validSend(int token,String route){return token==epoch&&canRun()&&conversation()&&route.equals(Uri.parse(web.getUrl()).getPath());}
  void attemptClick(int token,String route,String args,boolean manual,String beforeUser,String beforeTurn,long deadline){
-  if(!validSend(token,route))return;if(!networkAvailable()){stop("Χάθηκε η σύνδεση πριν την αποστολή — έλεγξε το προσχέδιο");return;}
+  if(!validSend(token,route))return;if(!networkAvailable()){if(!manual)markNotSubmitted("NETWORK_BEFORE_CLICK");stop("Χάθηκε η σύνδεση πριν την αποστολή — έλεγξε το προσχέδιο");return;}
+  if(!manual){put(state,"operationStage","CLICK_REQUESTED");if(!requireJournal("CLICK_INTENT"))return;}
   eval("return JSON.stringify(clickFilled("+args+"));",raw->{if(!validSend(token,route))return;try{
    JSONObject r=parse(raw);
    if(!r.optBoolean("ok")){
     if(r.optBoolean("retry")&&SystemClock.elapsedRealtime()<deadline){
      h.postDelayed(()->attemptClick(token,route,args,manual,beforeUser,beforeTurn,deadline),400);return;
     }
-    stop("Δεν στάλθηκε: "+r.optString("why")+" — πάτησε Διαγνωστικά");return;
+    if(!manual)markNotSubmitted("CLICK_REJECTED");stop("Δεν στάλθηκε: "+r.optString("why")+" — πάτησε Διαγνωστικά");return;
    }
    status.setText("Το κουμπί πατήθηκε — αναμονή επιβεβαίωσης");
    if(manual)h.postDelayed(()->verifyManual(token,route,beforeUser,beforeTurn,JSONObject.quote(command.getText().toString().trim()),beforeMatches,SystemClock.elapsedRealtime()+900000),700);
-   else {evaluating=false;evaluatingSince=0;put(state,"sentAt",SystemClock.elapsedRealtime());requireJournal("CLICK_OBSERVED");}
+   else {evaluating=false;evaluatingSince=0;put(state,"sentAt",SystemClock.elapsedRealtime());put(state,"operationStage","CLICK_OBSERVED");requireJournal("CLICK_OBSERVED");}
   }catch(Exception e){stop("Αδυναμία επιβεβαίωσης click — δεν επαναλαμβάνεται");}});
  }
  void verifyManual(int token,String route,String beforeUser,String beforeTurn,String quotedCommand,int previousMatches,long deadline){
