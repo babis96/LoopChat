@@ -43,6 +43,17 @@ const tests=function(decide){
  assert(decide(modernSent,p,899000,cfg).state.pending,"modern acknowledges for 15 minutes");
  assert(decide(unknown.state,{...p,complete:false},899000,cfg).state.running,"unknown waits 15 minutes");
  assert(decide(s,{...p,editor:false},100,cfg).reason==="Αναμονή αναγνώρισης πεδίου εισαγωγής","precise editor status");
- return 35;
+ // Device diagnostic regression: completion and composer are valid, terminal text is authoritative.
+ const device={...p,structure:{modernResponses:3,modernToolbar:true,terminalLineMarker:"TB_CONTINUE",latestMarkerNodes:0},user:""};
+ const limit3={...cfg,max:3};
+ let cycle=decide(s,device,100,limit3);
+ cycle=decide(cycle.state,device,8200,limit3);assert(cycle.action==="send","device first send");
+ cycle=decide(cycle.state,{...device,turn:"b"},9000,limit3);
+ cycle=decide(cycle.state,{...device,turn:"b"},17100,limit3);assert(cycle.action==="send","device second send");
+ cycle=decide(cycle.state,{...device,turn:"c"},18000,limit3);
+ cycle=decide(cycle.state,{...device,turn:"c"},26100,limit3);assert(cycle.action==="send","device third send");
+ cycle=decide(cycle.state,{...device,turn:"d",marker:"TB_COMPLETE"},27000,limit3);
+ assert(!cycle.state.running&&cycle.state.count===3&&cycle.action==="none","device terminal stop");
+ return 39;
 };
 console.log(tests(decide)+' engine assertions PASS');
