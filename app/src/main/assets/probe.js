@@ -27,7 +27,18 @@ function classify(meta,scoped){
 }
 function choose(candidates){const sorted=candidates.filter(x=>x.score>0).sort((a,b)=>b.score-a.score);return sorted.length&&(!sorted[1]||sorted[0].score>sorted[1].score)?sorted[0]:null;}
 
-function inspect(){
+function semanticRole(label){
+ const v=String(label||"").trim().toLowerCase().replace(/[:：]$/,"").trim();
+ if(["you said","you","user","εσύ είπες","εσείς είπατε","hai detto"].includes(v))return "user";
+ if(["chatgpt said","chatgpt","assistant","το chatgpt είπε","chatgpt ha detto"].includes(v))return "assistant";
+ return "";
+}
+function comparableText(value){return normalizeDraft(value).replace(/\s+/g," ");}
+function commandMatchCount(text,values){
+ const target=comparableText(text);
+ return target?values.filter(v=>comparableText(v)===target).length:0;
+}
+function inspect(command=""){
  const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden"&&getComputedStyle(e).display!=="none";
  const all=(q,root=document)=>Array.from(root.querySelectorAll(q)).filter(visible);
  const pick=q=>all(q).at(-1);
@@ -53,13 +64,31 @@ function inspect(){
  const busy=!!stop||!!pick('[data-is-streaming="true"],[data-message-streaming="true"]');
  const explicit=all('[data-message-author-role="assistant"],[data-message-author-role="user"]');
  const alternate=all('[data-turn="assistant"],[data-turn="user"],[data-author-role="assistant"],[data-author-role="user"],[data-role="assistant"],[data-role="user"]');
- const role=e=>e?.getAttribute("data-message-author-role")||e?.getAttribute("data-turn")||e?.getAttribute("data-author-role")||e?.getAttribute("data-role");
- const rawTurns=explicit.length?explicit:alternate;
+ const containers=all('article,[data-testid^="conversation-turn-"],[data-turn-id]');
+ const directRole=e=>{const r=e?.getAttribute("data-message-author-role")||e?.getAttribute("data-turn")||e?.getAttribute("data-author-role")||e?.getAttribute("data-role");return r==="user"||r==="assistant"?r:"";};
+ const role=e=>{
+  if(!e)return "";
+  const d=directRole(e);if(d)return d;
+  const labels=[e.getAttribute("aria-label"),...Array.from(e.querySelectorAll('h5,h6,[role="heading"]')).slice(0,2).map(h=>h.textContent)];
+  const roles=[...new Set(labels.map(semanticRole).filter(Boolean))];return roles.length===1?roles[0]:"";
+ };
+ const semantic=containers.filter(e=>role(e));
+ const rawTurns=[...new Set([...explicit,...alternate,...semantic])];
+ rawTurns.sort((a,b)=>a===b?0:a.compareDocumentPosition(b)&2?1:-1);
  const turns=rawTurns.filter(e=>!rawTurns.some(other=>other!==e&&other.contains(e)&&role(other)===role(e)));
+
  const last=turns.at(-1);
  const assistants=turns.filter(e=>role(e)==="assistant");
  const users=turns.filter(e=>role(e)==="user");
  const latest=assistants.at(-1);
+ const userBodies=users.flatMap(u=>{
+  const nested=Array.from(u.querySelectorAll('[data-message-author-role="user"],[data-message-content],.whitespace-pre-wrap,.user-message')).filter(visible);
+  // One match per user turn. Never count the command in assistant messages or input fields.
+  const variants=[u.innerText||"",...nested.map(n=>n.innerText||"")];
+  const clone=u.cloneNode(true);clone.querySelectorAll('button,[role="button"],h5,h6,[role="heading"],[aria-hidden="true"]').forEach(n=>n.remove());variants.push(clone.textContent||"");
+  return commandMatchCount(command,variants)>0?[command]:[];
+ });
+ const commandMatches=userBodies.length;
  const section=latest?.closest('[data-testid^="conversation-turn-"],[data-turn-id],article')||latest?.parentElement;
  const feedback='button[data-testid="good-response-turn-action-button"],button[data-testid="bad-response-turn-action-button"],button[aria-label*="Good response" i],button[aria-label*="Bad response" i],button[aria-label*="Thumbs up" i],button[aria-label*="Thumbs down" i],button[title*="Good response" i],button[title*="Bad response" i],button[aria-label*="Καλή απάντηση"],button[aria-label*="Κακή απάντηση"]';
  let feedbackScope=section;
@@ -75,12 +104,12 @@ function inspect(){
  const complete=completedEvidence({latestAssistant:!!latest,lastAssistant:last===latest,key:turnKey(latest),busy,feedback:done,marker,idleVoice});
  const error=all('[role="alert"]').some(e=>!!(e.innerText||"").trim());
  const count=q=>all(q).length;
- const structure={explicitRoles:explicit.length,alternateRoles:alternate.length,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:role(last)||"none",turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop};
- const p={ok,route,hidden:document.hidden,error,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),complete,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
+ const structure={explicitRoles:explicit.length,alternateRoles:alternate.length,semanticRoles:semantic.length,userTurns:users.length,assistantTurns:assistants.length,commandMatches,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:role(last)||"none",turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop};
+ const p={ok,route,hidden:document.hidden,error,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),complete,commandMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
  return {p,editor,send};
 }
 function fillAndSend(text,expected,manual){
- const {p,editor}=inspect();
+ const {p,editor}=inspect(text);
  if(!p.ok||p.hidden||p.error||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready"};
  if(!manual&&(!p.complete||p.turn!==expected))return {ok:false,why:"Answer changed"};
  editor.focus();
@@ -92,7 +121,7 @@ function fillAndSend(text,expected,manual){
  }
  const actual=editorText(editor);
  if(actual!==normalizeDraft(text))return {ok:false,why:"Text not confirmed; inspect composer"};
- return {ok:true,why:"filled",user:p.user,turn:p.turn};
+ return {ok:true,why:"filled",user:p.user,turn:p.turn,commandMatches:p.commandMatches};
 }
 function clickFilled(text,expected,manual){
  const {p,editor,send}=inspect();

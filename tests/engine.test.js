@@ -30,6 +30,11 @@ const tests=function(decide){
  assert(decide(sent,{...p,draft:true},9000,cfg).action==="none","pending draft no repeat");
  assert(!decide(sent,{...p,draft:true},55000,cfg).state.running,"pending draft timeout");
  assert(decide(sent,{...p,turn:"",user:""},9000,cfg).state.pending,"missing IDs not acknowledgment");
- return 24;
+ const sc={...sent,sentMatches:2};
+ assert(decide(sc,{...p,commandMatches:3},9000,cfg).state.pending===false,"new exact command acknowledgment");
+ assert(decide(sc,{...p,commandMatches:2},9000,cfg).state.pending,"same command count not ack");
+ assert(decide(sc,{...p,commandMatches:1},9000,cfg).state.pending,"older count not ack");
+ assert(decide(sc,{...p,draft:true,commandMatches:3},9000,cfg).state.pending,"draft not cleared");
+ return 28;
 };
 console.log(tests(decide)+' engine assertions PASS');
