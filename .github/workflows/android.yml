@@ -33,8 +33,28 @@ jobs:
           node tests/detection.test.js
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Sign APK with permanent LoopChat key
+        env:
+          LOOPCHAT_SIGNING_B64: ${{ secrets.LOOPCHAT_SIGNING_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$LOOPCHAT_SIGNING_B64" ]]; then
+            echo "::error::Set repository secret LOOPCHAT_SIGNING_B64 before building installable updates."
+            exit 1
+          fi
+          umask 077
+          ks="$(mktemp "$RUNNER_TEMP/loopchat-signing.XXXXXX")"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$LOOPCHAT_SIGNING_B64" | base64 --decode > "$ks"
+          signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          mkdir -p dist
+          "$signer" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out dist/LoopChat.apk app/build/outputs/apk/debug/app-debug.apk
+          verification="$("$signer" verify --verbose --print-certs dist/LoopChat.apk)"
+          printf '%s\n' "$verification"
+          printf '%s\n' "$verification" | grep -Fx 'Signer #1 certificate SHA-256 digest: a2f8ac077cbfb48e0e30326e5df6f3b571126bc1199fcb2ed171f0844e99b296'
       - uses: actions/upload-artifact@v4
         with:
           name: LoopChat-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: dist/LoopChat.apk
           if-no-files-found: error
