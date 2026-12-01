@@ -52,4 +52,20 @@ public class RuntimeStateTest {
   assertFalse(EvidenceStore.validExpected("fake"));
   boolean rejected=false;try{EvidenceStore.hash(new java.io.ByteArrayInputStream(abc),2);}catch(java.io.IOException e){rejected=true;}assertTrue(rejected);
  }
+
+ @Test public void connectivityWaitRevalidateAndTimeout(){
+  ConnectivityGate gate=new ConnectivityGate();
+  assertEquals(ConnectivityGate.Result.READY,gate.observe(true,100));
+  assertEquals(ConnectivityGate.Result.WAIT,gate.observe(false,200));
+  assertTrue(gate.offline());
+  assertEquals(ConnectivityGate.Result.WAIT,gate.observe(false,900199));
+  assertEquals(ConnectivityGate.Result.TIMEOUT,gate.observe(false,900200));
+  assertEquals(ConnectivityGate.Result.REVALIDATE,gate.observe(true,900300));
+  assertFalse(gate.offline());
+  assertEquals(ConnectivityGate.Result.READY,gate.observe(true,900400));
+  gate.observe(false,1000000);gate.reset();assertEquals(ConnectivityGate.Result.READY,gate.observe(true,1000001));
+  assertTrue(ConnectivityGate.httpReason(429).contains("χωρίς επανάληψη"));
+  assertTrue(ConnectivityGate.httpReason(401).contains("σύνδεσης"));
+  assertTrue(ConnectivityGate.httpReason(403).contains("πρόσβασης"));
+ }
 }
