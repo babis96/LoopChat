@@ -165,6 +165,9 @@ function alertKind(value){
  if(/(?:something went wrong|error occurred|network error|failed to|unable to|could not|try again|usage limit|rate limit|too many requests|not available|session expired|sign in|σφάλμα|αποτυχία|δοκίμασε ξανά|errore|riprova)/i.test(t))return "error";
  return "unknown";
 }
+function rolloverReady(p,expectedRoute){
+ return !!(p.ok&&p.route===expectedRoute&&!p.error&&!p.alertUnconfirmed&&!p.draft&&(p.busy||p.turn||p.user));
+}
 function freshChatReady(p){
  return !!(p.home&&p.editor&&!p.busy&&!p.error&&!p.alertUnconfirmed&&!p.turn&&!p.user&&p.turnCount===0);
 }
