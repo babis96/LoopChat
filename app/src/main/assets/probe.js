@@ -85,19 +85,10 @@ function responseKey(e){
  const id=e.getAttribute("data-chatgpt-search-unit-key")||e.getAttribute("data-content-search-unit-key")||e.getAttribute("data-chatgpt-search-message-ids");
  return id?"response:"+id:"";
 }
-function terminalResponseMarker(body,visible){
- if(!body)return "";
- const marker=markerLine(normalizeDraft(body.innerText||""));
- if(!marker)return "";
- const exact=Array.from(body.querySelectorAll("p,div,span,code,li")).filter(e=>e.children.length===0&&normalizeDraft(e.textContent)===marker);
- // A display:contents span can have no layout box, even when its paragraph is rendered.
- for(const node of exact.reverse()){
-   if(deepClosest(node,"pre,code,blockquote"))continue;
-   const block=deepClosest(node,"p,li");
-   if(block&&normalizeDraft(block.innerText||block.textContent)!==marker)continue;
-   if(visible(node)||(block&&visible(block)))return marker;
- }
- return "";
+function terminalResponseMarker(body){
+ // The protocol is the exact last rendered line of the verified assistant response.
+ // No dependency on Markdown wrapper tags, text nodes or layout boxes.
+ return body?markerLine(normalizeDraft(body.innerText||"")):"";
 }
 function selectEditor(editors){
  const eligible=editors.filter(e=>!deepClosest(e,'[data-chatgpt-assistant-response],[data-response-body],[data-chatgpt-user-message],[data-chatgpt-user-prompt]'));
@@ -216,7 +207,7 @@ function inspect(command=""){
  const turnKey=stableNodeKey;
  // Read only the terminal control line; never return reply text to Android.
  const content=latest?all(".markdown,[data-message-content],.prose",latest).at(-1):null;
- const marker=isModern?terminalResponseMarker(modernBody,visible):markerLine((content||latest)?.innerText||"");
+ const marker=isModern?terminalResponseMarker(modernBody):markerLine((content||latest)?.innerText||"");
  // Diagnostic only: a marker outside a verified assistant turn never authorizes sending.
  const markerNodes=all("p,div,span,code,li").filter(e=>e.children.length===0&&/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test((e.textContent||"").trim())&&!deepClosest(e,'[contenteditable="true"],textarea,input,pre'));
  markerNodes.sort((a,b)=>deepOrder(a,b,indices));
@@ -227,7 +218,7 @@ function inspect(command=""){
  const complete=completedEvidence({latestAssistant:!!latest,lastAssistant,key:turnKey(latest),busy,feedback:done,marker,idleVoice:isModern?false:idleVoice})&&(!isModern||!!modernBody);
  const error=all('[role="alert"]').some(e=>!!(e.innerText||"").trim());
  const count=q=>all(q).length;
- const structure={editorDetails:editors.map(e=>({node:safeStructure(e),inForm:!!deepClosest(e,"form"),inResponse:!!deepClosest(e,"[data-chatgpt-assistant-response],[data-response-body]"),exactId:e.id==="prompt-textarea",inComposer:!!deepClosest(e,'[data-type="unified-composer"],[data-testid="composer"]'),selected:e===editor})),terminalLineMarker:isModern?markerLine(normalizeDraft(modernBody?.innerText||"")):"",latestMarkerNodes:isModern&&modernBody?Array.from(modernBody.querySelectorAll("p,div,span,code,li")).filter(e=>!e.children.length&&/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(normalizeDraft(e.textContent))).length:0,modernResponses:modern.length,modernBody:!!modernBody,modernToolbar:toolbar,laterSelection,selectionBoundaries:selectionBoundaries.length,lastAssistant,latestResponseKey:!!turnKey(latest),roots:discovery.roots.length,shadowRoots:discovery.shadows,frames:discovery.frames,unreadableFrames:discovery.unreadableFrames,documentElements:indices.size,standaloneMarkers:markerNodes.length,markerPath,buttonCount:all('button,[role="button"]').length,explicitRoles:explicit.length,alternateRoles:alternate.length,semanticRoles:semantic.length,userTurns:users.length,assistantTurns:assistants.length,commandMatches,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:laterSelection?"unknown-after-assistant":(role(last)||"none"),turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop};
+ const structure={composerControls:form?all('button,[role="button"]',form).map(e=>({node:safeStructure(e),type:e.getAttribute("type")||"",enabled:enabled(e),score:classify(meta(e),true),labelPresent:!!e.getAttribute("aria-label"),titlePresent:!!e.getAttribute("title")})):[],editorDetails:editors.map(e=>({node:safeStructure(e),inForm:!!deepClosest(e,"form"),inResponse:!!deepClosest(e,"[data-chatgpt-assistant-response],[data-response-body]"),exactId:e.id==="prompt-textarea",inComposer:!!deepClosest(e,'[data-type="unified-composer"],[data-testid="composer"]'),selected:e===editor})),terminalLineMarker:isModern?marker:"",latestMarkerNodes:isModern&&modernBody?Array.from(modernBody.querySelectorAll("p,div,span,code,li")).filter(e=>!e.children.length&&/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(normalizeDraft(e.textContent))).length:0,modernResponses:modern.length,modernBody:!!modernBody,modernToolbar:toolbar,laterSelection,selectionBoundaries:selectionBoundaries.length,lastAssistant,latestResponseKey:!!turnKey(latest),roots:discovery.roots.length,shadowRoots:discovery.shadows,frames:discovery.frames,unreadableFrames:discovery.unreadableFrames,documentElements:indices.size,standaloneMarkers:markerNodes.length,markerPath,buttonCount:all('button,[role="button"]').length,explicitRoles:explicit.length,alternateRoles:alternate.length,semanticRoles:semantic.length,userTurns:users.length,assistantTurns:assistants.length,commandMatches,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:laterSelection?"unknown-after-assistant":(role(last)||"none"),turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop};
  const p={ok,route,hidden:document.hidden,error,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),complete,commandMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
  return {p,editor,send};
 }
