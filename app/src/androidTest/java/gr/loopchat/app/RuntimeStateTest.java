@@ -88,4 +88,23 @@ public class RuntimeStateTest {
   assertEquals(2,a.unique);assertEquals(1,a.matched);assertEquals(1,a.failed);assertEquals(4L,a.lastMatchAt);
   assertEquals(1,EvidenceStore.summarize(items,"B").matched);
  }
+
+ @Test public void freshnessIsNotCompletion(){
+  ViewHealth h=new ViewHealth();assertEquals(-1L,h.inspectionAge(1000));
+  h.observed(1000);assertEquals(2000L,h.inspectionAge(3000));
+  assertFalse(ViewHealth.possiblyStale(true,1000,300999));
+  assertTrue(ViewHealth.possiblyStale(true,1000,301000));
+  assertFalse(ViewHealth.possiblyStale(false,1000,301000));
+  assertFalse(ViewHealth.possiblyStale(true,0,500000));
+  assertTrue(ViewHealth.notice(true,1000,301000).contains("Ίσως"));
+  h.reset();assertEquals(-1L,h.inspectionAge(5000));
+ }
+ @Test public void retryOnlyForegroundReadOnlyInspection(){
+  assertFalse(ViewHealth.retryReadOnly(false,true,1000,46000));
+  assertFalse(ViewHealth.retryReadOnly(true,false,1000,46000));
+  assertFalse(ViewHealth.retryReadOnly(true,true,1000,45999));
+  assertTrue(ViewHealth.retryReadOnly(true,true,1000,46000));
+  RuntimeState s=new RuntimeState();s.move(MONITOR);s.move(INSPECT);s.move(MONITOR);
+  assertTrue(s.active());assertFalse(s.evaluating());
+ }
 }
