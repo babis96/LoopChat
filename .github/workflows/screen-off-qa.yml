@@ -6,6 +6,9 @@ on:
       - app/src/androidTest/**
       - app/src/main/**
       - app/build.gradle
+      - gradle.properties
+      - build.gradle
+      - settings.gradle
       - tests/**
   workflow_dispatch:
 permissions:
@@ -29,7 +32,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node tests/detection.test.js && node tests/engine.test.js && node tests/reliability.test.js
+      - run: node tests/detection.test.js && node tests/send.test.js && node tests/engine.test.js && node tests/reliability.test.js
       - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable KVM
         run: |
@@ -48,7 +51,7 @@ jobs:
             adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell pm grant gr.loopchat.app android.permission.POST_NOTIFICATIONS
             adb shell wm dismiss-keyguard
-            adb shell am instrument -w gr.loopchat.app.test/android.test.InstrumentationTestRunner | tee screen-off-qa.txt
+            adb shell am instrument -w gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee screen-off-qa.txt
             grep -q 'OK (5 tests)' screen-off-qa.txt
             grep -q 'SCREEN_OFF_FIXTURE_PASS' screen-off-qa.txt
       - uses: actions/upload-artifact@v4
