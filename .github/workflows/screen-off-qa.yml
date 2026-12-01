@@ -4,6 +4,9 @@ on:
     paths:
       - .github/workflows/screen-off-qa.yml
       - app/src/androidTest/**
+      - app/src/main/**
+      - app/build.gradle
+      - tests/**
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +26,10 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node tests/detection.test.js && node tests/engine.test.js && node tests/reliability.test.js
       - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable KVM
         run: |
@@ -42,7 +49,8 @@ jobs:
             adb shell pm grant gr.loopchat.app android.permission.POST_NOTIFICATIONS
             adb shell wm dismiss-keyguard
             adb shell am instrument -w gr.loopchat.app.test/android.test.InstrumentationTestRunner | tee screen-off-qa.txt
-            grep -q 'OK (1 test)' screen-off-qa.txt
+            grep -q 'OK (5 tests)' screen-off-qa.txt
+            grep -q 'SCREEN_OFF_FIXTURE_PASS' screen-off-qa.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
