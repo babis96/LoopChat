@@ -48,16 +48,18 @@ public class MainActivity extends Activity {
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(8),dp(4),dp(8),dp(6));root.addView(panel);
   status=new TextView(this);status.setTextColor(Color.WHITE);status.setText("Συνδέσου και άνοιξε συνομιλία");panel.addView(status);
   diag=new TextView(this);diag.setTextColor(0xffb5c5d6);diag.setTextSize(11);diag.setVisibility(View.GONE);panel.addView(diag);
+  LinearLayout controls=new LinearLayout(this);controls.setOrientation(1);
   LinearLayout options=row();strict=new CheckBox(this);strict.setText("Μόνο σήματα ΤΒ");strict.setTextColor(Color.WHITE);strict.setChecked(true);options.addView(strict,new LinearLayout.LayoutParams(0,-2,1));
   limit=new Button(this);limit.setAllCaps(false);limit.setTextColor(Color.BLACK);limit.setText("Απεριόριστα");limit.setContentDescription("Μέγιστες αποστολές");
   limit.setOnClickListener(v->{if(active||evaluating)return;final String[] choices={"Απεριόριστα","1","3","5","10","20","50","100"};new AlertDialog.Builder(this).setTitle("Μέγιστες αποστολές").setItems(choices,(d,i)->{maxSends=i==0?0:Integer.parseInt(choices[i]);limit.setText(maxSends==0?"Απεριόριστα":"Όριο: "+maxSends);}).show();});
-  options.addView(limit,new LinearLayout.LayoutParams(dp(140),-2));panel.addView(options);
-  background=new CheckBox(this);background.setText("Συνέχεια με σβηστή οθόνη (δοκιμαστικό)");background.setTextColor(Color.WHITE);background.setChecked(true);panel.addView(background);
-  autoRollover=new CheckBox(this);autoRollover.setText("Νέο chat όταν γεμίσει η συνομιλία");autoRollover.setTextColor(Color.WHITE);autoRollover.setChecked(true);panel.addView(autoRollover);
-  command=new EditText(this);command.setText(getPreferences(MODE_PRIVATE).getString("loop_command_v2",DEFAULT));command.setTextColor(Color.WHITE);command.setTextSize(13);command.setMaxLines(2);command.setVisibility(View.GONE);panel.addView(command);
+  options.addView(limit,new LinearLayout.LayoutParams(dp(140),-2));controls.addView(options);
+  background=new CheckBox(this);background.setText("Συνέχεια με σβηστή οθόνη (δοκιμαστικό)");background.setTextColor(Color.WHITE);background.setChecked(true);controls.addView(background);
+  autoRollover=new CheckBox(this);autoRollover.setText("Νέο chat όταν γεμίσει η συνομιλία");autoRollover.setTextColor(Color.WHITE);autoRollover.setChecked(true);controls.addView(autoRollover);
+  command=new EditText(this);command.setText(getPreferences(MODE_PRIVATE).getString("loop_command_v2",DEFAULT));command.setTextColor(Color.WHITE);command.setTextSize(13);command.setMaxLines(2);command.setVisibility(View.GONE);controls.addView(command);
   LinearLayout buttons=row();start=btn("Έναρξη",buttons,()->begin());pause=btn("Παύση",buttons,()->stop("Χειροκίνητη παύση"));test=btn("Δοκιμή 1",buttons,()->manual());panel.addView(buttons);pause.setEnabled(false);
-  LinearLayout settings=row();btn("Ρύθμιση εντολής",settings,()->editCommand());btn("Αντιγραφή εντολής",settings,()->copy(command.getText().toString()));panel.addView(settings);
-  LinearLayout tools=row();btn("Ιστορικό",tools,()->showHistory());btn("Ανάκτηση",tools,()->openSaved());btn("Έργο",tools,()->editProject());panel.addView(tools);
+  LinearLayout settings=row();btn("Ρύθμιση εντολής",settings,()->editCommand());btn("Αντιγραφή εντολής",settings,()->copy(command.getText().toString()));controls.addView(settings);
+  LinearLayout tools=row();btn("Ιστορικό",tools,()->showHistory());btn("Ανάκτηση",tools,()->openSaved());btn("Έργο",tools,()->editProject());controls.addView(tools);
+  LinearLayout extra=row();btn("Ρυθμίσεις / Έργα",extra,()->controls.setVisibility(controls.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));btn("Τερματισμός",extra,()->finishSession());panel.addView(extra);panel.addView(controls);controls.setVisibility(View.GONE);
   setContentView(root);web.loadUrl("https://chatgpt.com/");h.postDelayed(ticker,1500);
  }
  void editCommand(){
@@ -81,6 +83,7 @@ public class MainActivity extends Activity {
   journalSignature=sig;return true;
  }
  boolean requireJournal(String event){if(persist(event,true,true))return true;stop("Αδυναμία αποθήκευσης συνεδρίας — ασφαλής παύση");return false;}
+ void finishSession(){if(!active&&!evaluating){status.setText("Δεν υπάρχει ενεργή συνεδρία");return;}new AlertDialog.Builder(this).setTitle("Τερματισμός συνεδρίας").setMessage("Διακοπή μελλοντικών ενεργειών. Το ιστορικό παραμένει αποθηκευμένο. Μια ήδη υποβληθείσα απάντηση μπορεί να συνεχίσει στην υπηρεσία.").setPositiveButton("Τερματισμός",(d,w)->{put(state,"phase","STOPPED");stop("Τερματισμός από χρήστη");}).setNegativeButton("Άκυρο",null).show();}
  void showHistory(){String h=journal.history();new AlertDialog.Builder(this).setTitle("Ιστορικό τελευταίας συνεδρίας").setMessage(h).setPositiveButton("Αντιγραφή",(d,w)->copy(h)).setNegativeButton("Κλείσιμο",null).show();}
  void openSaved(){if(active||evaluating){status.setText("Πάτησε Παύση πρώτα");return;}JSONArray records=journal.archive();if(records.length()>1){String[] labels=new String[records.length()];for(int i=0;i<records.length();i++){JSONObject x=records.optJSONObject(records.length()-1-i);JSONObject st=x.optJSONObject("state");labels[i]=(st==null?"Έργο":st.optString("project","Έργο"))+" · "+new java.text.SimpleDateFormat("dd/MM HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(x.optLong("updated")));}new AlertDialog.Builder(this).setTitle("Αποθηκευμένες συνεδρίες").setItems(labels,(d,i)->openRecord(records.optJSONObject(records.length()-1-i))).setNegativeButton("Άκυρο",null).show();return;}openRecord(journal.load());}
  void openRecord(JSONObject saved){if(saved==null)return;String route=saved.optString("route");if(!route.matches("/c/[A-Za-z0-9_-]+/?")){status.setText("Δεν υπάρχει αποθηκευμένη συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Ανάκτηση συνεδρίας").setMessage("Άνοιγμα προηγούμενης συνομιλίας χωρίς αυτόματη αποστολή. Έλεγξε το τελευταίο μήνυμα και πάτησε Έναρξη.").setPositiveButton("Άνοιγμα",(d,w)->{if(web!=null)web.loadUrl("https://chatgpt.com"+route);}).setNegativeButton("Άκυρο",null).show();}
