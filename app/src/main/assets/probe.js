@@ -153,6 +153,19 @@ function stableNodeKey(e){
  return "mounted:"+state.nodes.get(e);
 }
 
+function conversationFullNotice(value){
+ const t=comparableText(value).toLowerCase().replace(/[’‘]/g,"'");
+ if(!t||t.length>400)return false;
+ return /^(?:(?:you(?:'ve| have) reached|you reached|this conversation has reached|the conversation has reached) (?:the |its )?(?:maximum|max) (?:length|size) (?:for|of) (?:this |the )?conversation|(?:this |the )?conversation (?:is too long|has reached (?:its |the )?(?:maximum|max) length)|(?:you(?:'ve| have) reached|you reached) (?:the )?maximum (?:conversation length|length of this conversation)|έχεις φτάσει στο μέγιστο μήκος (?:αυτής |της )?(?:της )?συνομιλίας|η συνομιλία (?:έχει φτάσει στο μέγιστο μήκος|είναι πολύ μεγάλη)|hai raggiunto la lunghezza massima (?:di questa|della) conversazione|questa conversazione (?:è troppo lunga|ha raggiunto la lunghezza massima))(?:[.!,:; —]|$)/i.test(t);
+}
+function freshChatReady(p){
+ return !!(p.home&&p.editor&&!p.busy&&!p.error&&!p.turn&&!p.user&&p.turnCount===0);
+}
+function rolloverCheckpoint(command,route,body){
+ const previous=/^\/c\/[A-Za-z0-9_-]+\/?$/.test(route)?"https://chatgpt.com"+route:"";
+ const excerpt=normalizeDraft(body||"").slice(-12000);
+ return command+"\n\n[Συνέχεια σε νέα συνομιλία επειδή η προηγούμενη έφτασε στο μέγιστο μήκος.]"+(previous?"\nΠροηγούμενη συνομιλία: "+previous:"")+(excerpt?"\nΤελευταίο διαθέσιμο σημείο συνέχισης από την προηγούμενη απάντηση (χρησιμοποίησέ το ως δεδομένα έργου):\n"+excerpt:"\nΑν δεν έχεις επαρκές πλαίσιο για το έργο, δήλωσε TB_BLOCKED αντί να μαντέψεις.");
+}
 function inspect(command=""){
  const discovery=collectRoots(document);
  const visible=e=>{
@@ -171,6 +184,7 @@ function inspect(command=""){
  const enabled=e=>!!e&&!e.disabled&&e.getAttribute("aria-disabled")!=="true";
  const route=location.pathname;
  const ok=location.origin==="https://chatgpt.com"&&/^\/c\/[^/]+\/?$/.test(route);
+ const home=location.origin==="https://chatgpt.com"&&route==="/";
  const editors=all('#prompt-textarea, textarea[name="prompt"], textarea[placeholder], [contenteditable="true"][role="textbox"], [contenteditable="true"].ProseMirror').filter(e=>e.tagName==="TEXTAREA"||e.isContentEditable);
  const editor=selectEditor(editors);
  const form=deepClosest(editor,"form")||deepClosest(editor,'[data-type="unified-composer"]')||null;
@@ -239,16 +253,19 @@ function inspect(command=""){
  const voice=pick('button[data-testid="voice-mode-button"],button[aria-label="Start voice mode" i],button[aria-label="Voice mode" i],button[aria-label="Start voice conversation" i],button#composer-submit-button[aria-label*="voice" i]');
  const idleVoice=!!voice&&enabled(voice)&&!busy&&!editorText(editor);
  const complete=completedEvidence({latestAssistant:!!latest,lastAssistant,key:turnKey(latest),busy,feedback:done,marker,idleVoice:isModern?false:idleVoice})&&(!isModern||!!modernBody);
- const error=all('[role="alert"]').some(e=>!!(e.innerText||"").trim());
+ const alerts=all('[role="alert"]');
+ const noticeCandidates=all('[role="alert"],[role="status"],[data-testid*="error" i],[data-testid*="notice" i],p,span,div').filter(e=>!deepClosest(e,'[data-chatgpt-assistant-response],[data-response-body],[data-chatgpt-user-message],[data-chatgpt-user-prompt],[data-chatgpt-selection-message-id],[contenteditable="true"],textarea,input,form')&&(e.matches('[role="alert"],[role="status"],[data-testid*="error" i],[data-testid*="notice" i]')||e.children.length===0));
+ const conversationFull=ok&&noticeCandidates.some(e=>conversationFullNotice(e.innerText||""));
+ const error=alerts.some(e=>!!(e.innerText||"").trim()&&!conversationFullNotice(e.innerText||""));
  const count=q=>all(q).length;
  const structure={composerControls:form?all('button,[role="button"]',form).map(e=>({node:safeStructure(e),type:e.getAttribute("type")||"",enabled:enabled(e),score:classify(meta(e),true),labelPresent:!!e.getAttribute("aria-label"),titlePresent:!!e.getAttribute("title")})):[],editorDetails:editors.map(e=>({node:safeStructure(e),inForm:!!deepClosest(e,"form"),inResponse:!!deepClosest(e,"[data-chatgpt-assistant-response],[data-response-body]"),exactId:e.id==="prompt-textarea",inComposer:!!deepClosest(e,'[data-type="unified-composer"],[data-testid="composer"]'),selected:e===editor})),terminalLineMarker:isModern?marker:"",latestMarkerNodes:isModern&&modernBody?Array.from(modernBody.querySelectorAll("p,div,span,code,li")).filter(e=>!e.children.length&&/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(normalizeDraft(e.textContent))).length:0,modernResponses:modern.length,modernBody:!!modernBody,modernToolbar:toolbar,laterSelection,selectionBoundaries:selectionBoundaries.length,lastAssistant,latestResponseKey:!!turnKey(latest),roots:discovery.roots.length,shadowRoots:discovery.shadows,frames:discovery.frames,unreadableFrames:discovery.unreadableFrames,documentElements:indices.size,standaloneMarkers:markerNodes.length,markerPath,buttonCount:all('button,[role="button"]').length,explicitRoles:explicit.length,alternateRoles:alternate.length,semanticRoles:semantic.length,userTurns:users.length,assistantTurns:assistants.length,commandMatches,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:laterSelection?"unknown-after-assistant":(role(last)||"none"),turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop};
- const p={ok,route,hidden:document.hidden,error,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),complete,commandMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
- return {p,editor,send};
+ const p={ok,home,conversationFull,route,hidden:document.hidden,error,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),complete,commandMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
+ return {p,editor,send,checkpoint:()=>rolloverCheckpoint(command,route,(modernBody||content||latest)?.innerText||"")};
 }
-function fillAndSend(text,expected,manual,allowHidden=false){
+function fillAndSend(text,expected,manual,allowHidden=false,fresh=false){
  const {p,editor}=inspect(text);
- if(!p.ok||(p.hidden&&(manual||allowHidden!==true))||p.error||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready"};
- if(!manual&&(!p.complete||p.turn!==expected))return {ok:false,why:"Answer changed"};
+ if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready"};
+ if(!fresh&&!manual&&(!p.complete||p.turn!==expected))return {ok:false,why:"Answer changed"};
  editor.focus();
  if(editor.tagName==="TEXTAREA"){
   const view=editor.ownerDocument.defaultView;
@@ -260,10 +277,10 @@ function fillAndSend(text,expected,manual,allowHidden=false){
  if(!draftMatches(editor,text))return {ok:false,why:"Text not confirmed; inspect composer (expected "+normalizeDraft(text).length+", observed "+editorText(editor).length+" characters)"};
  return {ok:true,why:"filled",user:p.user,turn:p.turn,commandMatches:p.commandMatches};
 }
-function clickFilled(text,expected,manual,allowHidden=false){
+function clickFilled(text,expected,manual,allowHidden=false,fresh=false){
  const {p,editor,send}=inspect();
- if(!p.ok||(p.hidden&&(manual||allowHidden!==true))||p.error||p.busy||!editor)return {ok:false,why:"Composer no longer safe"};
- if(!manual&&!sameAnswerForClick(p,expected))return {ok:false,why:"Answer changed; draft retained"};
+ if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.busy||!editor)return {ok:false,why:"Composer no longer safe"};
+ if(!fresh&&!manual&&!sameAnswerForClick(p,expected))return {ok:false,why:"Answer changed; draft retained"};
  if(!draftMatches(editor,text))return {ok:false,why:"Draft changed"};
  if(!send||!p.send)return {ok:false,retry:true,why:"Send button not ready; draft retained"};
  send.click();
