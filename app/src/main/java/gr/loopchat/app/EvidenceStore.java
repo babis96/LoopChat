@@ -24,8 +24,20 @@ final class EvidenceStore {
  private static SharedPreferences prefs(Context c){return c.getSharedPreferences("loopchat_evidence",Context.MODE_PRIVATE);}
  static JSONArray load(Context c){try{return new JSONArray(prefs(c).getString("records","[]"));}catch(Exception e){return new JSONArray();}}
  static synchronized boolean add(Context c,JSONObject j){JSONArray a=load(c);a.put(j);JSONArray b=new JSONArray();for(int i=Math.max(0,a.length()-MAX_RECORDS);i<a.length();i++)b.put(a.optJSONObject(i));return prefs(c).edit().putString("records",b.toString()).commit();}
- static String report(Context c,String project){JSONArray a=load(c);StringBuilder out=new StringBuilder();int matches=0,all=0;
-  for(int i=a.length()-1;i>=0;i--){JSONObject j=a.optJSONObject(i);if(j==null||!project.equals(j.optString("project")))continue;all++;if(j.optBoolean("match"))matches++;out.append(j.optBoolean("match")?"MATCH ":"MISMATCH ").append(j.optString("label")).append(" · ").append(j.optLong("bytes")).append(" bytes\nSHA-256: ").append(j.optString("actual")).append("\nExpected: ").append(j.optString("expected")).append("\n\n");}
-  return "Έργο: "+project+"\nΈλεγχοι ταυτότητας αρχείων: "+matches+"/"+all+"\nΗ συμφωνία hash πιστοποιεί την ταυτότητα των bytes με το αναμενόμενο hash, όχι την ορθότητα ή την ολοκλήρωση της εργασίας.\n\n"+out;
+ static final class Summary {int matched,failed,unique;long lastMatchAt;JSONArray latest=new JSONArray();}
+ static Summary summarize(JSONArray records,String project){
+  Summary result=new Summary();java.util.HashSet<String> seen=new java.util.HashSet<>();
+  for(int i=records.length()-1;i>=0;i--){
+   JSONObject j=records.optJSONObject(i);if(j==null||!project.equals(j.optString("project")))continue;
+   String label=j.optString("label");if(label.isEmpty()||!seen.add(label))continue;
+   result.unique++;result.latest.put(j);
+   if(j.optBoolean("match")){result.matched++;result.lastMatchAt=Math.max(result.lastMatchAt,j.optLong("time"));}else result.failed++;
+  }
+  return result;
+ }
+ static Summary summary(Context c,String project){return summarize(load(c),project);}
+ static String report(Context c,String project){Summary s=summary(c,project);StringBuilder out=new StringBuilder();
+  for(int i=0;i<s.latest.length();i++){JSONObject j=s.latest.optJSONObject(i);if(j==null)continue;out.append(j.optBoolean("match")?"MATCH ":"MISMATCH ").append(j.optString("label")).append(" · ").append(j.optLong("bytes")).append(" bytes\nSHA-256: ").append(j.optString("actual")).append("\nExpected: ").append(j.optString("expected")).append("\n\n");}
+  return "Έργο: "+project+"\nΔιακριτά παραδοτέα με συμφωνία hash: "+s.matched+"/"+s.unique+"\nΑποκλίσεις: "+s.failed+"\nΜετρά μόνο ο τελευταίος έλεγχος ανά όνομα παραδοτέου. Η συμφωνία hash πιστοποιεί την ταυτότητα των bytes με το αναμενόμενο hash, όχι την ορθότητα ή την ολοκλήρωση της εργασίας.\n\n"+out;
  }
 }
