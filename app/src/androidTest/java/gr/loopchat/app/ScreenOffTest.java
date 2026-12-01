@@ -39,14 +39,14 @@ public class ScreenOffTest {
   scenario.onActivity(a->activity=a);
   PowerManager pm=(PowerManager)activity.getSystemService(Context.POWER_SERVICE);
   try{
-   ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.getSettings().setBlockNetworkLoads(true);activity.web.loadDataWithBaseURL("https://chatgpt.com/c/loopchat-qa",FIXTURE,"text/html","UTF-8","https://chatgpt.com/c/loopchat-qa");});
+   ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.stopLoading();activity.web.getSettings().setBlockNetworkLoads(true);activity.web.loadDataWithBaseURL("https://chatgpt.com/c/loopchat-qa",FIXTURE,"text/html","UTF-8","https://chatgpt.com/c/loopchat-qa");});
    long until=SystemClock.elapsedRealtime()+30000;
    boolean ready=false;
    while(SystemClock.elapsedRealtime()<until){
     String v=eval("document.readyState==='complete' && typeof window.qaSends==='number' && location.pathname==='/c/loopchat-qa'");
-    if("true".equals(v)){ready=true;break;}SystemClock.sleep(500);
+    if("true".equals(v)&&onUi(()->activity.conversation()&&"https://chatgpt.com/c/loopchat-qa".equals(activity.web.getUrl()))){ready=true;break;}SystemClock.sleep(500);
    }
-   assertTrue("Offline fixture did not load",ready);
+   assertTrue("Offline fixture did not synchronize native and document routes",ready);
    assertTrue("Existing conversation recognized",onUi(()->activity.conversation()));
    assertTrue("Unlimited default",onUi(()->activity.maxSends==0));
    ui(()->{activity.background.setChecked(true);activity.strict.setChecked(true);activity.begin();});
