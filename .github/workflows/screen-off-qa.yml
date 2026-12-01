@@ -53,7 +53,8 @@ jobs:
             adb shell wm dismiss-keyguard
             adb shell am instrument -w gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee screen-off-qa.txt
             grep -q 'OK (7 tests)' screen-off-qa.txt
-            grep -q 'SCREEN_OFF_FIXTURE_PASS' screen-off-qa.txt
+            grep -q 'gr.loopchat.app.ScreenOffTest:' screen-off-qa.txt
+            if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' screen-off-qa.txt; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
