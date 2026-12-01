@@ -29,4 +29,27 @@ public class RuntimeStateTest {
   s.move(MONITOR);rejected=false;try{s.move(HANDOFF_ACK);}catch(IllegalStateException e){rejected=true;}assertTrue(rejected);
   s.move(INSPECT);s.reset();assertFalse(s.active());assertFalse(s.evaluating());
  }
+
+ @Test public void resourcePolicyIsConservative(){
+  assertEquals(1500L,ResourcePolicy.polling(ResourcePolicy.Profile.NORMAL,true,false,false));
+  assertEquals(10000L,ResourcePolicy.polling(ResourcePolicy.Profile.ECONOMY,true,true,false));
+  assertEquals(5000L,ResourcePolicy.polling(ResourcePolicy.Profile.LONG_SESSION,true,true,true));
+  assertEquals("",ResourcePolicy.pauseReason(ResourcePolicy.Profile.NORMAL,80,false,0,false));
+  assertFalse(ResourcePolicy.pauseReason(ResourcePolicy.Profile.NORMAL,10,false,0,false).isEmpty());
+  assertFalse(ResourcePolicy.pauseReason(ResourcePolicy.Profile.ECONOMY,19,false,0,false).isEmpty());
+  assertEquals("",ResourcePolicy.pauseReason(ResourcePolicy.Profile.ECONOMY,19,true,0,false));
+  assertFalse(ResourcePolicy.pauseReason(ResourcePolicy.Profile.NORMAL,100,true,4,false).isEmpty());
+  assertFalse(ResourcePolicy.pauseReason(ResourcePolicy.Profile.NORMAL,100,true,0,true).isEmpty());
+  assertEquals(ResourcePolicy.Profile.NORMAL,ResourcePolicy.parse("bad"));
+ }
+ @Test public void evidenceHashMatchesKnownVectorAndRejectsOversize()throws Exception{
+  byte[] abc="abc".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  String expected="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  EvidenceStore.Result result=EvidenceStore.hash(new java.io.ByteArrayInputStream(abc),3);
+  assertEquals(expected,result.sha256);assertEquals(3L,result.size);
+  assertTrue(EvidenceStore.record("QA","fixture",expected,result).getBoolean("match"));
+  assertFalse(EvidenceStore.record("QA","fixture","0".repeat(64),result).getBoolean("match"));
+  assertFalse(EvidenceStore.validExpected("fake"));
+  boolean rejected=false;try{EvidenceStore.hash(new java.io.ByteArrayInputStream(abc),2);}catch(java.io.IOException e){rejected=true;}assertTrue(rejected);
+ }
 }
