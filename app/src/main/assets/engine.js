@@ -2,6 +2,13 @@ function decide(s,p,now,cfg){
   const out=(state,action,reason)=>({state,action,reason});
   if(!s.running)return out(s,"none","Παύση");
   if(!p.ok||!p.route||p.route!==s.route||p.error||(p.hidden&&cfg.allowHidden!==true))return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας, σφάλμα ή μη ασφαλής κατάσταση");
+  if(p.conversationFull&&!p.busy){
+    if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
+    if(cfg.rollover!==true)return out({...s,running:false},"none","Η συνομιλία έφτασε στο μέγιστο μήκος");
+    if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
+    if(p.draft&&!p.ownDraft)return out({...s,running:false},"none","Παύση: υπάρχει μη αναγνωρισμένο κείμενο στο πεδίο");
+    return out({...s,pending:false,waitingNew:false,stableSince:0,unknownSince:0,staleSince:0},"rollover","Μέγιστο μήκος συνομιλίας — συνέχεια σε νέο chat");
+  }
   if(s.pending){
     if(!p.draft&&(p.busy||(p.turn&&p.turn!==s.sentTurn)||(p.user&&p.user!==s.sentUser)||(Number.isInteger(p.commandMatches)&&Number.isInteger(s.sentMatches)&&p.commandMatches>s.sentMatches))) s={...s,pending:false,waitingNew:true,stableSince:0};
     else if(now-s.sentAt>900000)return out({...s,running:false},"none","Δεν επιβεβαιώθηκε αποστολή. Δεν γίνεται επανάληψη.");
