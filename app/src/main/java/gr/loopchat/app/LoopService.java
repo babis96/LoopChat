@@ -11,7 +11,8 @@ public class LoopService extends Service {
  static final String STOP="gr.loopchat.app.STOP";
  static final int NOTICE=101;
  int session=-1;
- PowerManager.WakeLock wake;
+ PowerManager.WakeLock wake; Handler leaseHandler=new Handler(Looper.getMainLooper());
+ Runnable renewLease=new Runnable(){public void run(){MainActivity a=owner.get();if(a==null||!a.active||a.epoch!=session||!a.backgroundRequested){stopSelf();return;}try{if(wake!=null)wake.acquire(20*60*1000L);}catch(Exception e){a.stop("Αδυναμία διατήρησης υπηρεσίας");stopSelf();return;}leaseHandler.postDelayed(this,15*60*1000L);}};
  static void attach(MainActivity a){owner=new WeakReference<>(a);}
  static void detach(MainActivity a){if(owner.get()==a)owner.clear();}
  static boolean runningFor(int s){return runningSession==s;}
@@ -36,11 +37,11 @@ public class LoopService extends Service {
    Notification n=new Notification.Builder(this,"loop_running").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("LoopChat — ενεργός ΤΒ").setContentText("Παρακολούθηση συνομιλίας · πάτησε Παύση για διακοπή").setContentIntent(show).setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,"Παύση",halt).build()).build();
    if(Build.VERSION.SDK_INT>=34)startForeground(NOTICE,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(NOTICE,n);
    if(wake==null){wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"LoopChat:ActiveLoop");wake.setReferenceCounted(false);}
-   if(!wake.isHeld())wake.acquire();
-   runningSession=session;
+   wake.acquire(20*60*1000L);
+   runningSession=session;leaseHandler.removeCallbacks(renewLease);leaseHandler.postDelayed(renewLease,15*60*1000L);
   }catch(Exception e){if(a.epoch==session)a.stop("Αδυναμία υπηρεσίας παρασκηνίου");stopSelf();}
   return START_NOT_STICKY;
  }
  @Override public void onTaskRemoved(Intent i){MainActivity a=owner.get();if(a!=null&&a.epoch==session)a.stop("Παύση: η εφαρμογή έκλεισε");stopSelf();super.onTaskRemoved(i);}
- @Override public void onDestroy(){if(runningSession==session)runningSession=-1;if(wake!=null&&wake.isHeld())wake.release();stopForeground(STOP_FOREGROUND_REMOVE);MainActivity a=owner.get();if(a!=null)a.serviceStopped(session);super.onDestroy();}
+ @Override public void onDestroy(){leaseHandler.removeCallbacksAndMessages(null);if(runningSession==session)runningSession=-1;if(wake!=null&&wake.isHeld())wake.release();stopForeground(STOP_FOREGROUND_REMOVE);MainActivity a=owner.get();if(a!=null)a.serviceStopped(session);super.onDestroy();}
 }
