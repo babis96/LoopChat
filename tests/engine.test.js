@@ -54,6 +54,21 @@ const tests=function(decide){
  cycle=decide(cycle.state,{...device,turn:"c"},26100,limit3);assert(cycle.action==="send","device third send");
  cycle=decide(cycle.state,{...device,turn:"d",marker:"TB_COMPLETE"},27000,limit3);
  assert(!cycle.state.running&&cycle.state.count===3&&cycle.action==="none","device terminal stop");
- return 39;
+ const unlimited={...cfg,max:0};
+ let infinite={...s,count:20};
+ for(let i=0;i<101;i++){
+  const current={...p,turn:"unlimited"+i,user:"user"+i};
+  const now=100000+i*20000;
+  let a=decide(infinite,current,now,unlimited);
+  a=decide(a.state,current,now+8100,unlimited);
+  assert(a.action==="send","unlimited send "+i);
+  infinite=decide(a.state,{...current,busy:true,turn:"next"+i},now+9000,unlimited).state;
+ }
+ assert(infinite.count===121,"unlimited count above 100");
+ assert(!decide(infinite,{...p,marker:"TB_COMPLETE"},3000000,unlimited).state.running,"unlimited still stops on terminal");
+ assert(decide(s,{...p,hidden:true},100,{...unlimited,allowHidden:true}).state.running,"explicit background permits hidden");
+ assert(!decide(s,{...p,hidden:true,error:true},100,{...unlimited,allowHidden:true}).state.running,"background still stops on error");
+ assert(!decide(s,{...p,hidden:true,route:"/c/other"},100,{...unlimited,allowHidden:true}).state.running,"background route guard");
+ return 145;
 };
 console.log(tests(decide)+' engine assertions PASS');

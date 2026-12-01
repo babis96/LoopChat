@@ -11,25 +11,28 @@ import org.json.*;
 import java.io.*;
 
 public class MainActivity extends Activity {
- WebView web; TextView status,diag; EditText command; Button limit; int maxSends=3; String lastMode="Καμία εκτέλεση"; int beforeMatches=0; CheckBox strict;
+ WebView web; TextView status,diag; EditText command; Button limit; int maxSends=0; String lastMode="Καμία εκτέλεση"; int beforeMatches=0; CheckBox strict,background; boolean backgroundRequested=false; long evaluatingSince=0;
  Button start,pause,test; Handler h=new Handler(Looper.getMainLooper());
- String engine="",probe="",sessionRoute=""; JSONObject state=new JSONObject(); boolean active=false, foreground=false, evaluating=false; int epoch=0; long started=0;
+ String engine="",probe="",sessionRoute=""; JSONObject state=new JSONObject(); boolean active=false, foreground=false, evaluating=false; int epoch=0; 
  static final String DEFAULT="Συνέχισε με το τελευταίο εκκρεμές prompt του ΤΒ. Εκτέλεσέ το άμεσα, κάνε QA και συνέχισε. Τελευταία γραμμή: TB_CONTINUE αν εκκρεμεί εκτελέσιμο prompt, TB_COMPLETE αν ολοκληρώθηκε, TB_BLOCKED αν απαιτείται παρέμβαση.";
  int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  String asset(String name)throws Exception{try(InputStream in=getAssets().open(name);ByteArrayOutputStream b=new ByteArrayOutputStream()){byte[] x=new byte[4096];int n;while((n=in.read(x))!=-1)b.write(x,0,n);return b.toString("UTF-8");}}
  void put(JSONObject j,String k,Object v){try{j.put(k,v);}catch(Exception e){throw new IllegalStateException(e);}}
  Button btn(String t,LinearLayout row,Runnable f){Button b=new Button(this);b.setText(t);b.setAllCaps(false);row.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->f.run());return b;}
  LinearLayout row(){LinearLayout r=new LinearLayout(this);r.setOrientation(0);return r;}
- void stop(String why){active=false;epoch++;evaluating=false;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(status!=null)status.setText(why);if(start!=null)start.setEnabled(true);if(pause!=null)pause.setEnabled(false);if(test!=null)test.setEnabled(true);}
+ boolean backgroundAllowed(){return active&&backgroundRequested&&LoopService.runningFor(epoch);}
+ boolean canRun(){return foreground||backgroundAllowed();}
+ void serviceStopped(int session){if(active&&backgroundRequested&&epoch==session)stop("Παύση: τερματίστηκε η υπηρεσία παρασκηνίου");}
+ void stop(String why){boolean hadBackground=backgroundRequested; backgroundRequested=false;active=false;epoch++;evaluating=false;evaluatingSince=0;if(hadBackground)stopService(new Intent(this,LoopService.class));if(background!=null)background.setEnabled(true);if(strict!=null)strict.setEnabled(true);if(limit!=null)limit.setEnabled(true);if(command!=null)command.setEnabled(true);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(status!=null)status.setText(why);if(start!=null)start.setEnabled(true);if(pause!=null)pause.setEnabled(false);if(test!=null)test.setEnabled(true);}
  boolean chat(){try{Uri u=Uri.parse(web.getUrl());return "https".equals(u.getScheme())&&"chatgpt.com".equals(u.getHost());}catch(Exception e){return false;}}
  boolean conversation(){return chat()&&Uri.parse(web.getUrl()).getPath().matches("/c/[^/]+/?");}
  boolean allowed(String url){try{Uri u=Uri.parse(url);String host=u.getHost();return "https".equals(u.getScheme())&&host!=null&&(host.equals("chatgpt.com")||host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com")||host.equals("openai.com"));}catch(Exception e){return false;}}
- @Override public void onCreate(Bundle b){super.onCreate(b);
+ @Override public void onCreate(Bundle b){super.onCreate(b);LoopService.attach(this);
   try{engine=asset("engine.js");probe=asset("probe.js");}catch(Exception e){throw new RuntimeException(e);}
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(Color.rgb(17,26,38));
   root.setPadding(0,dp(4),0,0);
-  TextView title=new TextView(this);title.setText("LoopChat 0.1.10  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
-  LinearLayout nav=row();btn("Αρχική",nav,()->{stop("Παύση");web.loadUrl("https://chatgpt.com/");});btn("Ανανέωση",nav,()->{stop("Παύση");web.reload();});btn("Διαγνωστικά",nav,()->diagnostic());root.addView(nav);
+  TextView title=new TextView(this);title.setText("LoopChat 0.1.11  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
+  LinearLayout nav=row();btn("Αρχική",nav,()->{stop("Παύση");if(web!=null)web.loadUrl("https://chatgpt.com/");else recreate();});btn("Ανανέωση",nav,()->{stop("Παύση");if(web!=null)web.reload();else recreate();});btn("Διαγνωστικά",nav,()->diagnostic());root.addView(nav);
   web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));web.setBackgroundColor(Color.WHITE);
   WebSettings w=web.getSettings();w.setJavaScriptEnabled(true);w.setDomStorageEnabled(true);w.setAllowFileAccess(false);w.setAllowContentAccess(false);w.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);w.setJavaScriptCanOpenWindowsAutomatically(false);w.setSupportMultipleWindows(false);
   CookieManager.getInstance().setAcceptCookie(true);
@@ -37,6 +40,7 @@ public class MainActivity extends Activity {
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;String url=r.getUrl().toString();if(allowed(url))return false;stop("Εξωτερικός σύνδεσμος — παύση");if("https".equals(r.getUrl().getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception ignored){}return true;}
    @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){stop("Φόρτωση σελίδας — παύση");}
+   @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){stop("Το WebView τερματίστηκε — άνοιξε ξανά την εφαρμογή");ViewGroup parent=(ViewGroup)v.getParent();if(parent!=null)parent.removeView(v);v.destroy();web=null;return true;}
    @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame())stop("Σφάλμα φόρτωσης — παύση");}
    @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){if(r.isForMainFrame())stop("HTTP "+e.getStatusCode()+" — παύση");}
   });
@@ -44,9 +48,10 @@ public class MainActivity extends Activity {
   status=new TextView(this);status.setTextColor(Color.WHITE);status.setText("Συνδέσου και άνοιξε συνομιλία");panel.addView(status);
   diag=new TextView(this);diag.setTextColor(0xffb5c5d6);diag.setTextSize(11);diag.setVisibility(View.GONE);panel.addView(diag);
   LinearLayout options=row();strict=new CheckBox(this);strict.setText("Μόνο σήματα ΤΒ");strict.setTextColor(Color.WHITE);strict.setChecked(true);options.addView(strict,new LinearLayout.LayoutParams(0,-2,1));
-  limit=new Button(this);limit.setAllCaps(false);limit.setTextColor(Color.BLACK);limit.setText("Όριο: 3");limit.setContentDescription("Μέγιστες αποστολές");
-  limit.setOnClickListener(v->{if(active||evaluating)return;final String[] choices={"1","3","5","10","20"};new AlertDialog.Builder(this).setTitle("Μέγιστες αποστολές").setItems(choices,(d,i)->{maxSends=Integer.parseInt(choices[i]);limit.setText("Όριο: "+maxSends);}).show();});
-  options.addView(limit,new LinearLayout.LayoutParams(dp(108),-2));panel.addView(options);
+  limit=new Button(this);limit.setAllCaps(false);limit.setTextColor(Color.BLACK);limit.setText("Απεριόριστα");limit.setContentDescription("Μέγιστες αποστολές");
+  limit.setOnClickListener(v->{if(active||evaluating)return;final String[] choices={"Απεριόριστα","1","3","5","10","20","50","100"};new AlertDialog.Builder(this).setTitle("Μέγιστες αποστολές").setItems(choices,(d,i)->{maxSends=i==0?0:Integer.parseInt(choices[i]);limit.setText(maxSends==0?"Απεριόριστα":"Όριο: "+maxSends);}).show();});
+  options.addView(limit,new LinearLayout.LayoutParams(dp(140),-2));panel.addView(options);
+  background=new CheckBox(this);background.setText("Συνέχεια με σβηστή οθόνη (δοκιμαστικό)");background.setTextColor(Color.WHITE);background.setChecked(true);panel.addView(background);
   command=new EditText(this);command.setText(DEFAULT);command.setTextColor(Color.WHITE);command.setTextSize(13);command.setMaxLines(2);command.setVisibility(View.GONE);panel.addView(command);
   LinearLayout buttons=row();start=btn("Έναρξη",buttons,()->begin());pause=btn("Παύση",buttons,()->stop("Χειροκίνητη παύση"));test=btn("Δοκιμή 1",buttons,()->manual());panel.addView(buttons);pause.setEnabled(false);
   LinearLayout settings=row();btn("Ρύθμιση εντολής",settings,()->command.setVisibility(command.getVisibility()==View.GONE?View.VISIBLE:View.GONE));btn("Αντιγραφή εντολής",settings,()->copy(command.getText().toString()));panel.addView(settings);
@@ -57,19 +62,20 @@ public class MainActivity extends Activity {
  void eval(String body,ValueCallback<String> cb){web.evaluateJavascript("(function(){"+probe+"\n"+body+"})()",cb);}
  void diagnostic(){if(!chat()){status.setText("Άνοιξε chatgpt.com");return;}eval("return JSON.stringify(inspect("+JSONObject.quote(command.getText().toString().trim())+").p);",raw->{try{JSONObject p=parse(raw);String d="mode="+lastMode+"; active="+active+"; max="+maxSends+"; beforeMatches="+beforeMatches+"; status="+status.getText()+"\neditor="+p.optBoolean("editor")+"; candidates="+p.optInt("editorCount")+"; turns="+p.optInt("turnCount")+"; feedback="+p.optInt("feedbackCount")+"; complete="+p.optBoolean("complete")+"; busy="+p.optBoolean("busy")+"; send="+p.optBoolean("send")+"; marker="+p.optString("marker")+"; draft="+p.optBoolean("draft")+"; error="+p.optBoolean("error")+"\nstructure="+p.optJSONObject("structure");diag.setText(d);diag.setVisibility(View.VISIBLE);new AlertDialog.Builder(this).setTitle("Διαγνωστικά (χωρίς κείμενο συνομιλίας)").setMessage(d).setPositiveButton("Αντιγραφή",(a,b)->copy(d)).setNegativeButton("Κλείσιμο",null).show();}catch(Exception e){status.setText("Δεν ήταν διαθέσιμα τα διαγνωστικά");}});}
  void begin(){if(!foreground||!conversation()){status.setText("Άνοιξε υπάρχουσα συνομιλία πρώτα");return;}if(evaluating){status.setText("Εκκρεμεί δοκιμαστική αποστολή");return;}if(command.getText().toString().trim().isEmpty()){status.setText("Κενή εντολή");return;}
-  lastMode="Αυτόματος βρόχος";sessionRoute=Uri.parse(web.getUrl()).getPath();state=new JSONObject();put(state,"running",true);put(state,"route",sessionRoute);put(state,"count",0);epoch++;active=true;started=System.currentTimeMillis();getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);status.setText("Αυτόματος βρόχος — παρακολούθηση…");((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}
- Runnable ticker=new Runnable(){public void run(){if(active&&foreground&&!evaluating)tick();h.postDelayed(this,1500);}};
- void tick(){if(!conversation()||!sessionRoute.equals(Uri.parse(web.getUrl()).getPath())){stop("Αλλαγή συνομιλίας — παύση");return;}if(System.currentTimeMillis()-started>7200000){stop("Όριο συνεδρίας 2 ωρών");return;}
-  evaluating=true;final int token=epoch;JSONObject cfg=new JSONObject();put(cfg,"strict",strict.isChecked());put(cfg,"max",maxSends);put(cfg,"delay",8000);
-  eval(engine+"\nvar p=inspect("+JSONObject.quote(command.getText().toString().trim())+").p;return JSON.stringify(decide("+state+","+ "p,Date.now(),"+cfg+"));",raw->{if(token!=epoch||!active||!foreground)return;evaluating=false;try{JSONObject result=parse(raw);state=result.getJSONObject("state");status.setText(result.optString("reason")+"  •  "+state.optInt("count")+" αποστολές");if(!state.optBoolean("running")){stop(result.optString("reason"));return;}if("send".equals(result.optString("action"))){performSend(false,state.optString("sentTurn"));}}catch(Exception e){stop("Αδυναμία ανάλυσης — πάτησε Διαγνωστικά");}});
+  if(background.isChecked()&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);status.setText("Επίτρεψε ειδοποιήσεις και πάτησε ξανά Έναρξη");return;}
+  lastMode="Αυτόματος βρόχος";sessionRoute=Uri.parse(web.getUrl()).getPath();state=new JSONObject();put(state,"running",true);put(state,"route",sessionRoute);put(state,"count",0);epoch++;active=true;backgroundRequested=background.isChecked();if(backgroundRequested){try{Intent i=new Intent(this,LoopService.class).putExtra("session",epoch);startForegroundService(i);}catch(Exception e){stop("Αδυναμία υπηρεσίας παρασκηνίου");return;}}else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);background.setEnabled(false);strict.setEnabled(false);limit.setEnabled(false);command.setEnabled(false);start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);status.setText("Αυτόματος βρόχος — παρακολούθηση…");((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}
+ Runnable ticker=new Runnable(){public void run(){if(active&&canRun()){if(evaluating&&evaluatingSince>0&&SystemClock.elapsedRealtime()-evaluatingSince>=900000)stop("Το WebView δεν απαντά — δεν γίνεται επανάληψη");else if(!evaluating)tick();}h.postDelayed(this,1500);}};
+ void tick(){if(!conversation()||!sessionRoute.equals(Uri.parse(web.getUrl()).getPath())){stop("Αλλαγή συνομιλίας — παύση");return;}
+  evaluating=true;evaluatingSince=SystemClock.elapsedRealtime();final int token=epoch;JSONObject cfg=new JSONObject();put(cfg,"strict",strict.isChecked());put(cfg,"max",maxSends);put(cfg,"delay",8000);put(cfg,"allowHidden",backgroundAllowed());
+  eval(engine+"\nvar p=inspect("+JSONObject.quote(command.getText().toString().trim())+").p;return JSON.stringify(decide("+state+","+ "p,Date.now(),"+cfg+"));",raw->{if(token!=epoch||!active||!canRun())return;evaluating=false;evaluatingSince=0;try{JSONObject result=parse(raw);state=result.getJSONObject("state");status.setText(result.optString("reason")+"  •  "+state.optInt("count")+" αποστολές");if(!state.optBoolean("running")){stop(result.optString("reason"));return;}if("send".equals(result.optString("action"))){performSend(false,state.optString("sentTurn"));}}catch(Exception e){stop("Αδυναμία ανάλυσης — πάτησε Διαγνωστικά");}});
  }
  void manual(){if(active||evaluating||!foreground||!conversation()){status.setText("Σταμάτησε τον βρόχο και άνοιξε συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Μία δοκιμαστική αποστολή").setMessage("Βεβαιώσου ότι η απάντηση έχει ολοκληρωθεί. Η εφαρμογή θα προσπαθήσει μία φορά να στείλει την εντολή. Σε αποτυχία δεν επαναλαμβάνει.").setPositiveButton("Αποστολή",(d,w)->performSend(true,"")).setNegativeButton("Άκυρο",null).show();}
  void performSend(boolean manual,String expected){
-  if(!foreground||!conversation()||evaluating)return;
-  evaluating=true;pause.setEnabled(true);start.setEnabled(false);test.setEnabled(false);if(manual)lastMode="Μία δοκιμή";
+  if((manual?!foreground:!canRun())||!conversation()||evaluating)return;
+  evaluating=true;evaluatingSince=SystemClock.elapsedRealtime();pause.setEnabled(true);start.setEnabled(false);test.setEnabled(false);if(manual)lastMode="Μία δοκιμή";
   final int token=epoch;final String text=command.getText().toString().trim();final String route=Uri.parse(web.getUrl()).getPath();
   if(text.isEmpty()){stop("Κενή εντολή");return;}
-  final String args=JSONObject.quote(text)+","+JSONObject.quote(expected)+","+manual;
+  final String args=JSONObject.quote(text)+","+JSONObject.quote(expected)+","+manual+","+(!manual&&backgroundAllowed());
   status.setText("Εισαγωγή εντολής…");
   eval("return JSON.stringify(fillAndSend("+args+"));",raw->{if(!validSend(token,route))return;try{
    JSONObject r=parse(raw);if(!r.optBoolean("ok")){stop("Αποτυχία: "+r.optString("why"));return;}
@@ -77,7 +83,7 @@ public class MainActivity extends Activity {
    h.postDelayed(()->attemptClick(token,route,args,manual,r.optString("user"),r.optString("turn"),SystemClock.elapsedRealtime()+7000),350);
   }catch(Exception e){stop("Αποτυχία εισαγωγής");}});
  }
- boolean validSend(int token,String route){return token==epoch&&foreground&&conversation()&&route.equals(Uri.parse(web.getUrl()).getPath());}
+ boolean validSend(int token,String route){return token==epoch&&canRun()&&conversation()&&route.equals(Uri.parse(web.getUrl()).getPath());}
  void attemptClick(int token,String route,String args,boolean manual,String beforeUser,String beforeTurn,long deadline){
   if(!validSend(token,route))return;
   eval("return JSON.stringify(clickFilled("+args+"));",raw->{if(!validSend(token,route))return;try{
@@ -90,7 +96,7 @@ public class MainActivity extends Activity {
    }
    status.setText("Το κουμπί πατήθηκε — αναμονή επιβεβαίωσης");
    if(manual)h.postDelayed(()->verifyManual(token,route,beforeUser,beforeTurn,JSONObject.quote(command.getText().toString().trim()),beforeMatches,SystemClock.elapsedRealtime()+900000),700);
-   else {evaluating=false;put(state,"sentAt",System.currentTimeMillis());}
+   else {evaluating=false;evaluatingSince=0;put(state,"sentAt",System.currentTimeMillis());}
   }catch(Exception e){stop("Αδυναμία επιβεβαίωσης click — δεν επαναλαμβάνεται");}});
  }
  void verifyManual(int token,String route,String beforeUser,String beforeTurn,String quotedCommand,int previousMatches,long deadline){
@@ -107,7 +113,8 @@ public class MainActivity extends Activity {
   }catch(Exception e){stop("Αδυναμία επιβεβαίωσης — δεν επαναλαμβάνεται");}});
  }
  @Override protected void onResume(){super.onResume();foreground=true;if(web!=null)web.onResume();}
- @Override protected void onPause(){foreground=false;stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();super.onPause();}
- @Override protected void onDestroy(){h.removeCallbacksAndMessages(null);stop("Κλείσιμο");if(web!=null)web.destroy();super.onDestroy();}
- @Override public void onBackPressed(){stop("Παύση");if(web.canGoBack())web.goBack();else super.onBackPressed();}
+ @Override protected void onPause(){foreground=false;if(!backgroundAllowed()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}super.onPause();}
+ @Override protected void onDestroy(){h.removeCallbacksAndMessages(null);stop("Κλείσιμο");LoopService.detach(this);if(web!=null)web.destroy();super.onDestroy();}
+ @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==42)status.setText(g.length>0&&g[0]==android.content.pm.PackageManager.PERMISSION_GRANTED?"Ειδοποιήσεις ενεργές — πάτησε Έναρξη":"Χωρίς ειδοποιήσεις: απενεργοποίησε τη συνέχεια παρασκηνίου");}
+ @Override public void onBackPressed(){stop("Παύση");if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
 }

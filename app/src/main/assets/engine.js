@@ -1,7 +1,7 @@
 function decide(s,p,now,cfg){
   const out=(state,action,reason)=>({state,action,reason});
   if(!s.running)return out(s,"none","Παύση");
-  if(!p.ok||!p.route||p.route!==s.route||p.error||p.hidden)return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας, σφάλμα ή μη ασφαλής κατάσταση");
+  if(!p.ok||!p.route||p.route!==s.route||p.error||(p.hidden&&cfg.allowHidden!==true))return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας, σφάλμα ή μη ασφαλής κατάσταση");
   if(s.pending){
     if(!p.draft&&(p.busy||(p.turn&&p.turn!==s.sentTurn)||(p.user&&p.user!==s.sentUser)||(Number.isInteger(p.commandMatches)&&Number.isInteger(s.sentMatches)&&p.commandMatches>s.sentMatches))) s={...s,pending:false,waitingNew:true,stableSince:0};
     else if(now-s.sentAt>900000)return out({...s,running:false},"none","Δεν επιβεβαιώθηκε αποστολή. Δεν γίνεται επανάληψη.");
@@ -23,7 +23,7 @@ function decide(s,p,now,cfg){
   s={...s,staleSince:0};
   if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
   if(cfg.strict&&p.marker!=="TB_CONTINUE")return out({...s,running:false},"none","Δεν υπάρχει τελικό σήμα TB_CONTINUE");
-  if(s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
+  if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
   if(s.lastKey!==p.turn||!s.stableSince)return out({...s,lastKey:p.turn,stableSince:now},"none","Επιβεβαίωση σταθερής κατάστασης");
   if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση σταθερής κατάστασης");
   return out({...s,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentUser:p.user,sentMatches:p.commandMatches??0,modernSent:!!p.structure?.modernResponses,count:s.count+1,stableSince:0},"send","Αποστολή εντολής");

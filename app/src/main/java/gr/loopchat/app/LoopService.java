@@ -1,0 +1,46 @@
+package gr.loopchat.app;
+import android.app.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.os.*;
+import java.lang.ref.WeakReference;
+
+public class LoopService extends Service {
+ static WeakReference<MainActivity> owner=new WeakReference<>(null);
+ static int runningSession=-1;
+ static final String STOP="gr.loopchat.app.STOP";
+ static final int NOTICE=101;
+ int session=-1;
+ PowerManager.WakeLock wake;
+ static void attach(MainActivity a){owner=new WeakReference<>(a);}
+ static void detach(MainActivity a){if(owner.get()==a)owner.clear();}
+ static boolean runningFor(int s){return runningSession==s;}
+ @Override public IBinder onBind(Intent i){return null;}
+ @Override public int onStartCommand(Intent i,int flags,int id){
+  MainActivity a=owner.get();
+  if(i==null){stopSelf();return START_NOT_STICKY;}
+  int requested=i.getIntExtra("session",-1);
+  if(STOP.equals(i.getAction())){
+   if(requested==session){if(a!=null&&a.epoch==session)a.stop("Παύση από ειδοποίηση");stopSelf();}
+   return START_NOT_STICKY;
+  }
+  if(a==null||!a.active||!a.backgroundRequested||a.epoch!=requested){stopSelf();return START_NOT_STICKY;}
+  session=requested;
+  try{
+   NotificationManager nm=getSystemService(NotificationManager.class);
+   nm.createNotificationChannel(new NotificationChannel("loop_running","Ενεργός βρόχος",NotificationManager.IMPORTANCE_LOW));
+   Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+   PendingIntent show=PendingIntent.getActivity(this,session,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+   Intent stop=new Intent(this,LoopService.class).setAction(STOP).putExtra("session",session);
+   PendingIntent halt=PendingIntent.getService(this,session,stop,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+   Notification n=new Notification.Builder(this,"loop_running").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("LoopChat — ενεργός ΤΒ").setContentText("Παρακολούθηση συνομιλίας · πάτησε Παύση για διακοπή").setContentIntent(show).setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,"Παύση",halt).build()).build();
+   if(Build.VERSION.SDK_INT>=34)startForeground(NOTICE,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(NOTICE,n);
+   if(wake==null){wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"LoopChat:ActiveLoop");wake.setReferenceCounted(false);}
+   if(!wake.isHeld())wake.acquire();
+   runningSession=session;
+  }catch(Exception e){if(a.epoch==session)a.stop("Αδυναμία υπηρεσίας παρασκηνίου");stopSelf();}
+  return START_NOT_STICKY;
+ }
+ @Override public void onTaskRemoved(Intent i){MainActivity a=owner.get();if(a!=null&&a.epoch==session)a.stop("Παύση: η εφαρμογή έκλεισε");stopSelf();super.onTaskRemoved(i);}
+ @Override public void onDestroy(){if(runningSession==session)runningSession=-1;if(wake!=null&&wake.isHeld())wake.release();stopForeground(STOP_FOREGROUND_REMOVE);MainActivity a=owner.get();if(a!=null)a.serviceStopped(session);super.onDestroy();}
+}

@@ -222,9 +222,9 @@ function inspect(command=""){
  const p={ok,route,hidden:document.hidden,error,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),complete,commandMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
  return {p,editor,send};
 }
-function fillAndSend(text,expected,manual){
+function fillAndSend(text,expected,manual,allowHidden=false){
  const {p,editor}=inspect(text);
- if(!p.ok||p.hidden||p.error||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready"};
+ if(!p.ok||(p.hidden&&(manual||allowHidden!==true))||p.error||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready"};
  if(!manual&&(!p.complete||p.turn!==expected))return {ok:false,why:"Answer changed"};
  editor.focus();
  if(editor.tagName==="TEXTAREA"){
@@ -238,9 +238,9 @@ function fillAndSend(text,expected,manual){
  if(actual!==normalizeDraft(text))return {ok:false,why:"Text not confirmed; inspect composer"};
  return {ok:true,why:"filled",user:p.user,turn:p.turn,commandMatches:p.commandMatches};
 }
-function clickFilled(text,expected,manual){
+function clickFilled(text,expected,manual,allowHidden=false){
  const {p,editor,send}=inspect();
- if(!p.ok||p.hidden||p.error||p.busy||!editor)return {ok:false,why:"Composer no longer safe"};
+ if(!p.ok||(p.hidden&&(manual||allowHidden!==true))||p.error||p.busy||!editor)return {ok:false,why:"Composer no longer safe"};
  if(!manual&&!sameAnswerForClick(p,expected))return {ok:false,why:"Answer changed; draft retained"};
  if(editorText(editor)!==normalizeDraft(text))return {ok:false,why:"Draft changed"};
  if(!send||!p.send)return {ok:false,retry:true,why:"Send button not ready; draft retained"};
