@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
   try{engine=asset("engine.js");probe=asset("probe.js");}catch(Exception e){throw new RuntimeException(e);}
   LinearLayout root=new LinearLayout(this);rootView=root;root.setOrientation(1);root.setBackgroundColor(Color.rgb(17,26,38));
   root.setPadding(0,dp(4),0,0);
-  TextView title=new TextView(this);title.setText("LoopChat 0.2.0  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
+  TextView title=new TextView(this);title.setText("LoopChat 0.3.0  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
   LinearLayout nav=row();btn("Αρχική",nav,()->{stop("Παύση");if(web!=null)web.loadUrl("https://chatgpt.com/");else recreate();});btn("Ανανέωση",nav,()->{stop("Παύση");if(web!=null)web.reload();else recreate();});btn("Διαγνωστικά",nav,()->diagnostic());root.addView(nav);
   webIndex=root.getChildCount();createWeb();
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(8),dp(4),dp(8),dp(6));root.addView(panel);
@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
   options.addView(limit,new LinearLayout.LayoutParams(dp(140),-2));controls.addView(options);
   background=new CheckBox(this);background.setText("Συνέχεια με σβηστή οθόνη (δοκιμαστικό)");background.setTextColor(Color.WHITE);background.setChecked(true);controls.addView(background);
   autoRollover=new CheckBox(this);autoRollover.setText("Νέο chat όταν γεμίσει η συνομιλία");autoRollover.setTextColor(Color.WHITE);autoRollover.setChecked(true);controls.addView(autoRollover);
-  attachProject=new CheckBox(this);attachProject.setText("Προσθήκη επιλεγμένου project στην εντολή");attachProject.setTextColor(Color.WHITE);attachProject.setChecked(getPreferences(MODE_PRIVATE).getBoolean("attach_project",false));attachProject.setOnCheckedChangeListener((b,v)->getPreferences(MODE_PRIVATE).edit().putBoolean("attach_project",v).apply());controls.addView(attachProject);
+  attachProject=new CheckBox(this);attachProject.setText("Προσθήκη επιλεγμένου project στην εντολή");attachProject.setTextColor(Color.WHITE);attachProject.setChecked(getPreferences(MODE_PRIVATE).getBoolean("attach_project",false));attachProject.setOnCheckedChangeListener((button,v)->getPreferences(MODE_PRIVATE).edit().putBoolean("attach_project",v).apply());controls.addView(attachProject);
   durationMinutes=getPreferences(MODE_PRIVATE).getInt("duration_minutes",0);
   LinearLayout timing=row();duration=btn(durationLabel(),timing,()->chooseDuration());btn("Ουρά έργων",timing,()->ProjectQueue.show(this));controls.addView(timing);
   command=new EditText(this);command.setText(getPreferences(MODE_PRIVATE).getString("loop_command_v2",DEFAULT));command.setTextColor(Color.WHITE);command.setTextSize(13);command.setMaxLines(2);command.setVisibility(View.GONE);controls.addView(command);
