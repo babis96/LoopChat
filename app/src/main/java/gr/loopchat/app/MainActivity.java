@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
   try{engine=asset("engine.js");probe=asset("probe.js");}catch(Exception e){throw new RuntimeException(e);}
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(Color.rgb(17,26,38));
   root.setPadding(0,dp(4),0,0);
-  TextView title=new TextView(this);title.setText("LoopChat  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
+  TextView title=new TextView(this);title.setText("LoopChat 0.1.2  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
   LinearLayout nav=row();btn("Αρχική",nav,()->{stop("Παύση");web.loadUrl("https://chatgpt.com/");});btn("Ανανέωση",nav,()->{stop("Παύση");web.reload();});btn("Διαγνωστικά",nav,()->diagnostic());root.addView(nav);
   web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));web.setBackgroundColor(Color.WHITE);
   WebSettings w=web.getSettings();w.setJavaScriptEnabled(true);w.setDomStorageEnabled(true);w.setAllowFileAccess(false);w.setAllowContentAccess(false);w.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);w.setJavaScriptCanOpenWindowsAutomatically(false);w.setSupportMultipleWindows(false);
@@ -47,14 +47,14 @@ public class MainActivity extends Activity {
   limit=new Spinner(this);limit.setBackgroundColor(0xffe6edf5);limit.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"1","3","5","10","20"}));options.addView(limit,new LinearLayout.LayoutParams(dp(72),-2));panel.addView(options);
   command=new EditText(this);command.setText(DEFAULT);command.setTextColor(Color.WHITE);command.setTextSize(13);command.setMaxLines(2);command.setVisibility(View.GONE);panel.addView(command);
   LinearLayout buttons=row();start=btn("Έναρξη",buttons,()->begin());pause=btn("Παύση",buttons,()->stop("Χειροκίνητη παύση"));test=btn("Δοκιμή 1",buttons,()->manual());panel.addView(buttons);pause.setEnabled(false);
-  LinearLayout settings=row();btn("Εντολή",settings,()->command.setVisibility(command.getVisibility()==View.GONE?View.VISIBLE:View.GONE));btn("Αντιγραφή εντολής",settings,()->copy(command.getText().toString()));panel.addView(settings);
+  LinearLayout settings=row();btn("Ρύθμιση εντολής",settings,()->command.setVisibility(command.getVisibility()==View.GONE?View.VISIBLE:View.GONE));btn("Αντιγραφή εντολής",settings,()->copy(command.getText().toString()));panel.addView(settings);
   setContentView(root);web.loadUrl("https://chatgpt.com/");h.postDelayed(ticker,1500);
  }
  void copy(String s){((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("LoopChat",s));Toast.makeText(this,"Αντιγράφηκε",Toast.LENGTH_SHORT).show();}
  JSONObject parse(String raw)throws Exception{Object o=new JSONTokener(raw).nextValue();if(o instanceof String)return new JSONObject((String)o);if(o instanceof JSONObject)return (JSONObject)o;throw new JSONException("No result");}
  void eval(String body,ValueCallback<String> cb){web.evaluateJavascript("(function(){"+probe+"\n"+body+"})()",cb);}
  void diagnostic(){if(!chat()){status.setText("Άνοιξε chatgpt.com");return;}eval("return JSON.stringify(inspect().p);",raw->{try{JSONObject p=parse(raw);String d="editor="+p.optBoolean("editor")+"; candidates="+p.optInt("editorCount")+"; turns="+p.optInt("turnCount")+"; feedback="+p.optInt("feedbackCount")+"; complete="+p.optBoolean("complete")+"; busy="+p.optBoolean("busy")+"; send="+p.optBoolean("send")+"; marker="+p.optString("marker")+"; draft="+p.optBoolean("draft")+"; error="+p.optBoolean("error")+"\nstructure="+p.optJSONObject("structure");diag.setText(d);diag.setVisibility(View.VISIBLE);new AlertDialog.Builder(this).setTitle("Διαγνωστικά (χωρίς κείμενο συνομιλίας)").setMessage(d).setPositiveButton("Αντιγραφή",(a,b)->copy(d)).setNegativeButton("Κλείσιμο",null).show();}catch(Exception e){status.setText("Δεν ήταν διαθέσιμα τα διαγνωστικά");}});}
- void begin(){if(!foreground||!conversation()){status.setText("Άνοιξε υπάρχουσα συνομιλία πρώτα");return;}if(evaluating||command.getText().toString().trim().isEmpty())return;
+ void begin(){if(!foreground||!conversation()){status.setText("Άνοιξε υπάρχουσα συνομιλία πρώτα");return;}if(evaluating){status.setText("Εκκρεμεί δοκιμαστική αποστολή");return;}if(command.getText().toString().trim().isEmpty()){status.setText("Κενή εντολή");return;}
   sessionRoute=Uri.parse(web.getUrl()).getPath();state=new JSONObject();put(state,"running",true);put(state,"route",sessionRoute);put(state,"count",0);epoch++;active=true;started=System.currentTimeMillis();getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);start.setEnabled(false);pause.setEnabled(true);status.setText("Παρακολούθηση…");}
  Runnable ticker=new Runnable(){public void run(){if(active&&foreground&&!evaluating)tick();h.postDelayed(this,1500);}};
  void tick(){if(!conversation()||!sessionRoute.equals(Uri.parse(web.getUrl()).getPath())){stop("Αλλαγή συνομιλίας — παύση");return;}if(System.currentTimeMillis()-started>7200000){stop("Όριο συνεδρίας 2 ωρών");return;}
@@ -62,8 +62,46 @@ public class MainActivity extends Activity {
   eval(engine+"\nvar p=inspect().p;return JSON.stringify(decide("+state+","+ "p,Date.now(),"+cfg+"));",raw->{if(token!=epoch||!active||!foreground)return;evaluating=false;try{JSONObject result=parse(raw);state=result.getJSONObject("state");status.setText(result.optString("reason")+"  •  "+state.optInt("count")+" αποστολές");if(!state.optBoolean("running")){stop(result.optString("reason"));return;}if("send".equals(result.optString("action"))){performSend(false,state.optString("sentTurn"));}}catch(Exception e){stop("Αδυναμία ανάλυσης — πάτησε Διαγνωστικά");}});
  }
  void manual(){if(active||evaluating||!foreground||!conversation()){status.setText("Σταμάτησε τον βρόχο και άνοιξε συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Μία δοκιμαστική αποστολή").setMessage("Βεβαιώσου ότι η απάντηση έχει ολοκληρωθεί. Η εφαρμογή θα προσπαθήσει μία φορά να στείλει την εντολή. Σε αποτυχία δεν επαναλαμβάνει.").setPositiveButton("Αποστολή",(d,w)->performSend(true,"")).setNegativeButton("Άκυρο",null).show();}
- void performSend(boolean manual,String expected){if(!foreground||!conversation()||evaluating)return;evaluating=true;final int token=epoch;final String text=command.getText().toString().trim();final String route=Uri.parse(web.getUrl()).getPath();String args=JSONObject.quote(text)+","+JSONObject.quote(expected)+","+manual;
-  eval("return JSON.stringify(fillAndSend("+args+"));",raw->{if(token!=epoch||!foreground)return;try{JSONObject r=parse(raw);if(!r.optBoolean("ok")){stop("Αποτυχία: "+r.optString("why"));return;}h.postDelayed(()->{if(token!=epoch||!foreground||!conversation()||!route.equals(Uri.parse(web.getUrl()).getPath()))return;eval("return JSON.stringify(clickFilled("+args+"));",raw2->{if(token!=epoch||!foreground)return;evaluating=false;try{JSONObject r2=parse(raw2);if(!r2.optBoolean("ok")){stop("Αποτυχία: "+r2.optString("why"));return;}status.setText(manual?"Δοκιμή: έγινε click — έλεγξε αν στάλθηκε":"Click αποστολής — αναμονή επιβεβαίωσης");}catch(Exception e){stop("Αποτυχία επιβεβαίωσης click");}});},800);}catch(Exception e){stop("Αποτυχία εισαγωγής");}});
+ void performSend(boolean manual,String expected){
+  if(!foreground||!conversation()||evaluating)return;
+  evaluating=true;pause.setEnabled(true);
+  final int token=epoch;final String text=command.getText().toString().trim();final String route=Uri.parse(web.getUrl()).getPath();
+  if(text.isEmpty()){stop("Κενή εντολή");return;}
+  final String args=JSONObject.quote(text)+","+JSONObject.quote(expected)+","+manual;
+  status.setText("Εισαγωγή εντολής…");
+  eval("return JSON.stringify(fillAndSend("+args+"));",raw->{if(!validSend(token,route))return;try{
+   JSONObject r=parse(raw);if(!r.optBoolean("ok")){stop("Αποτυχία: "+r.optString("why"));return;}
+   status.setText("Το κείμενο εισήχθη — αναμονή κουμπιού αποστολής");
+   h.postDelayed(()->attemptClick(token,route,args,manual,r.optString("user"),r.optString("turn"),SystemClock.elapsedRealtime()+7000),350);
+  }catch(Exception e){stop("Αποτυχία εισαγωγής");}});
+ }
+ boolean validSend(int token,String route){return token==epoch&&foreground&&conversation()&&route.equals(Uri.parse(web.getUrl()).getPath());}
+ void attemptClick(int token,String route,String args,boolean manual,String beforeUser,String beforeTurn,long deadline){
+  if(!validSend(token,route))return;
+  eval("return JSON.stringify(clickFilled("+args+"));",raw->{if(!validSend(token,route))return;try{
+   JSONObject r=parse(raw);
+   if(!r.optBoolean("ok")){
+    if(r.optBoolean("retry")&&SystemClock.elapsedRealtime()<deadline){
+     h.postDelayed(()->attemptClick(token,route,args,manual,beforeUser,beforeTurn,deadline),400);return;
+    }
+    stop("Δεν στάλθηκε: "+r.optString("why")+" — πάτησε Διαγνωστικά");return;
+   }
+   status.setText("Το κουμπί πατήθηκε — αναμονή επιβεβαίωσης");
+   if(manual)h.postDelayed(()->verifyManual(token,route,beforeUser,beforeTurn,SystemClock.elapsedRealtime()+30000),700);
+   else {evaluating=false;put(state,"sentAt",System.currentTimeMillis());}
+  }catch(Exception e){stop("Αδυναμία επιβεβαίωσης click — δεν επαναλαμβάνεται");}});
+ }
+ void verifyManual(int token,String route,String beforeUser,String beforeTurn,long deadline){
+  if(!validSend(token,route))return;
+  eval("return JSON.stringify(inspect().p);",raw->{if(!validSend(token,route))return;try{
+   JSONObject p=parse(raw);
+   if(p.optBoolean("error")){stop("Σφάλμα μετά το click — δεν επαναλαμβάνεται");return;}
+   boolean newUser=!p.optString("user").isEmpty()&&!p.optString("user").equals(beforeUser);
+   boolean newTurn=!p.optString("turn").isEmpty()&&!p.optString("turn").equals(beforeTurn);
+   if(!p.optBoolean("draft")&&(newUser||newTurn||p.optBoolean("busy"))){stop("Δοκιμή: παρατηρήθηκε νέα δραστηριότητα — έλεγξε την απάντηση");return;}
+   if(SystemClock.elapsedRealtime()>=deadline){stop("Μη επιβεβαιωμένη αποστολή — δεν επαναλαμβάνεται");return;}
+   h.postDelayed(()->verifyManual(token,route,beforeUser,beforeTurn,deadline),800);
+  }catch(Exception e){stop("Αδυναμία επιβεβαίωσης — δεν επαναλαμβάνεται");}});
  }
  @Override protected void onResume(){super.onResume();foreground=true;if(web!=null)web.onResume();}
  @Override protected void onPause(){foreground=false;stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();super.onPause();}
