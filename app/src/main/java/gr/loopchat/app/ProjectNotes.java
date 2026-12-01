@@ -12,6 +12,16 @@ final class ProjectNotes {
  static JSONObject load(Context c,String name){try{return new JSONObject(prefs(c).getString(key(name),"{}"));}catch(Exception e){return new JSONObject();}}
  static String current(Context c){return prefs(c).getString("current","LoopChat");}
  static String export(Context c){String name=current(c);JSONObject j=load(c,name);return "PROJECT: "+name+"\nMODE: "+j.optString("mode","Implementation")+"\nMISSION: "+j.optString("mission")+"\nCHECKPOINT: "+j.optString("checkpoint")+"\nNEXT TASK: "+j.optString("next")+"\nCONSTRAINTS: "+j.optString("constraints")+"\nUSER-VERIFIED MILESTONES: "+j.optInt("done")+"/"+j.optInt("total");}
+ static String commandFor(Context c,String base,boolean attach){
+  if(!attach)return base;
+  JSONObject j=load(c,current(c));String mode=j.optString("mode","Implementation");
+  String scope="Respect the project scope and do not perform unapproved external actions.";
+  if("Design".equals(mode))scope="Design only. Do not edit repositories, deploy, publish or perform external changes.";
+  else if("Deep research".equals(mode)||"Verification".equals(mode))scope="Research and verification only. Do not modify external systems or publish.";
+  String notes=export(c);
+  if(notes.length()>20000)throw new IllegalArgumentException("Project notes exceed 20000 characters");
+  return base+"\n\n[User-selected project context]\n"+notes+"\nSCOPE: "+scope;
+ }
  private static EditText field(Activity a,LinearLayout box,String hint,String value,int lines){EditText e=new EditText(a);e.setHint(hint);e.setText(value);e.setGravity(Gravity.TOP);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);e.setMinLines(lines);box.addView(e);return e;}
  static void show(Activity a,boolean active,Runnable copy){
   String name=current(a);
