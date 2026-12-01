@@ -68,4 +68,24 @@ public class RuntimeStateTest {
   assertTrue(ConnectivityGate.httpReason(401).contains("σύνδεσης"));
   assertTrue(ConnectivityGate.httpReason(403).contains("πρόσβασης"));
  }
+
+ @Test public void projectPolicyEnforcesLocalActions()throws Exception{
+  ProjectPolicy legacy=ProjectPolicy.read(new org.json.JSONObject());
+  assertEquals("",legacy.startBlock(true));assertEquals("",legacy.sendBlock(false));assertTrue(legacy.rollover(true));
+  ProjectPolicy restricted=ProjectPolicy.read(new org.json.JSONObject().put("allowAuto",false).put("allowManual",true));
+  assertFalse(restricted.startBlock(false).isEmpty());assertFalse(restricted.sendBlock(false).isEmpty());assertEquals("",restricted.sendBlock(true));assertFalse(restricted.rollover(true));
+  ProjectPolicy scoped=ProjectPolicy.read(new org.json.JSONObject().put("allowBackground",false).put("allowHandoff",false).put("allowManual",false));
+  assertEquals("",scoped.startBlock(false));assertFalse(scoped.startBlock(true).isEmpty());assertFalse(scoped.sendBlock(true).isEmpty());assertFalse(scoped.rollover(true));assertFalse(legacy.fingerprint().equals(scoped.fingerprint()));
+ }
+ @Test public void evidenceCountsLatestDistinctArtifacts()throws Exception{
+  org.json.JSONArray items=new org.json.JSONArray();
+  items.put(new org.json.JSONObject().put("project","A").put("label","one").put("match",true).put("time",1));
+  items.put(new org.json.JSONObject().put("project","A").put("label","one").put("match",false).put("time",2));
+  items.put(new org.json.JSONObject().put("project","A").put("label","two").put("match",true).put("time",3));
+  items.put(new org.json.JSONObject().put("project","A").put("label","two").put("match",true).put("time",4));
+  items.put(new org.json.JSONObject().put("project","B").put("label","one").put("match",true).put("time",5));
+  EvidenceStore.Summary a=EvidenceStore.summarize(items,"A");
+  assertEquals(2,a.unique);assertEquals(1,a.matched);assertEquals(1,a.failed);assertEquals(4L,a.lastMatchAt);
+  assertEquals(1,EvidenceStore.summarize(items,"B").matched);
+ }
 }
