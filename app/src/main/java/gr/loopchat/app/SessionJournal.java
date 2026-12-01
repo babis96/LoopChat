@@ -37,6 +37,19 @@ final class SessionJournal {
  static boolean recoverable(JSONObject snapshot,String route){
   return snapshot.optInt("schema")==1&&route!=null&&route.equals(snapshot.optString("route"))&&snapshot.optJSONObject("state")!=null&&snapshot.optInt("phase")==0&&!snapshot.optString("id").isEmpty();
  }
+ static boolean handoffReviewable(JSONObject snapshot,String route){
+  if(snapshot==null||route==null||!route.matches("/c/[A-Za-z0-9_-]+/?"))return false;
+  JSONObject st=snapshot.optJSONObject("state");
+  return snapshot.optInt("schema")==1&&snapshot.optInt("phase")>=2&&st!=null&&!snapshot.optString("id").isEmpty()&&route.equals(st.optString("handoffTarget"))&&!route.equals(snapshot.optString("route"));
+ }
+ static JSONObject reconciledHandoffState(JSONObject snapshot,String route){
+  if(!handoffReviewable(snapshot,route))throw new IllegalArgumentException("Unverified handoff target");
+  JSONObject old=snapshot.optJSONObject("state"),st=new JSONObject();
+  for(String k:new String[]{"project","commandDigest","configMax","configStrict","configRollover","observedCompleted"})if(old.has(k))put(st,k,old.opt(k));
+  put(st,"count",old.optInt("count")+1);put(st,"confirmed",old.optInt("confirmed"));put(st,"lastConfirmedAttempt",old.optInt("lastConfirmedAttempt"));
+  put(st,"running",false);put(st,"route",route);put(st,"phase","PAUSED");put(st,"pending",true);put(st,"sentTurn","");put(st,"sentUser","");put(st,"sentMatches",0);put(st,"sentAt",0);put(st,"operationStage","HANDOFF_REVIEWED");
+  return st;
+ }
  static boolean ambiguous(JSONObject snapshot){
   JSONObject s=snapshot.optJSONObject("state");
   return snapshot.optInt("phase")!=0||(s!=null&&(s.optBoolean("pending")||(s.optBoolean("waitingNew")&&s.optInt("lastConfirmedAttempt")<s.optInt("count"))));
