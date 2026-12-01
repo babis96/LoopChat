@@ -1,6 +1,11 @@
 package gr.loopchat.app;
 
-import android.test.ActivityInstrumentationTestCase2;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.*;
 import android.content.Context;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -10,14 +15,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-public class ScreenOffTest extends ActivityInstrumentationTestCase2<MainActivity> {
- public ScreenOffTest(){super(MainActivity.class);}
+@RunWith(AndroidJUnit4.class)
+public class ScreenOffTest {
  private MainActivity activity;
  private static final String FIXTURE="<html><body>"
   +"<article data-chatgpt-assistant-response><div data-response-body><p data-chatgpt-selection-message-id='qa-first'>TB_CONTINUE</p></div><div><button>A</button><button>B</button><button>C</button></div></article>"
   +"<form><textarea id='prompt-textarea' name='prompt'></textarea><button type='button' data-testid='send-button' onclick='sent()'>Send</button></form>"
   +"<script>window.qaSends=0;function sent(){window.qaSends++;document.getElementById('prompt-textarea').value='';const p=document.querySelector('[data-chatgpt-selection-message-id]');p.setAttribute('data-chatgpt-selection-message-id','qa-next');p.innerText='TB_COMPLETE';}</script></body></html>";
- private void ui(Runnable r){getInstrumentation().runOnMainSync(r);}
+ private void ui(Runnable r){InstrumentationRegistry.getInstrumentation().runOnMainSync(r);}
  private String eval(String code)throws Exception{
   AtomicReference<String> result=new AtomicReference<>("");
   CountDownLatch done=new CountDownLatch(1);
@@ -28,9 +33,10 @@ public class ScreenOffTest extends ActivityInstrumentationTestCase2<MainActivity
  private boolean onUi(java.util.function.BooleanSupplier f){
   AtomicBoolean r=new AtomicBoolean();ui(()->r.set(f.getAsBoolean()));return r.get();
  }
- private void shell(String cmd)throws Exception{try(ParcelFileDescriptor p=getInstrumentation().getUiAutomation().executeShellCommand(cmd)){try(java.io.InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(p)){byte[] b=new byte[512];while(in.read(b)!=-1){}}}}
- public void testScreenOffLoopAndTerminalStop()throws Exception{
-  activity=getActivity();
+ private void shell(String cmd)throws Exception{try(ParcelFileDescriptor p=InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(cmd)){try(java.io.InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(p)){byte[] b=new byte[512];while(in.read(b)!=-1){}}}}
+ @Test public void testScreenOffLoopAndTerminalStop()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+  scenario.onActivity(a->activity=a);
   PowerManager pm=(PowerManager)activity.getSystemService(Context.POWER_SERVICE);
   try{
    ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.getSettings().setBlockNetworkLoads(true);activity.web.loadDataWithBaseURL("https://chatgpt.com/c/loopchat-qa",FIXTURE,"text/html","UTF-8","https://chatgpt.com/c/loopchat-qa");});
@@ -65,5 +71,6 @@ public class ScreenOffTest extends ActivityInstrumentationTestCase2<MainActivity
    assertFalse("Service released",onUi(()->activity.backgroundAllowed()));
    System.out.println("SCREEN_OFF_FIXTURE_PASS");
   }finally{shell("input keyevent 224");shell("wm dismiss-keyguard");ui(()->activity.stop("QA ended"));}
+  }
  }
 }
