@@ -12,7 +12,7 @@ public class LoopService extends Service {
  static final int NOTICE=101;
  int session=-1;
  PowerManager.WakeLock wake; Handler leaseHandler=new Handler(Looper.getMainLooper());
- Runnable renewLease=new Runnable(){public void run(){MainActivity a=owner.get();if(a==null||!a.active||a.epoch!=session||!a.backgroundRequested){stopSelf();return;}try{if(wake!=null)wake.acquire(20*60*1000L);}catch(Exception e){a.stop("Αδυναμία διατήρησης υπηρεσίας");stopSelf();return;}leaseHandler.postDelayed(this,15*60*1000L);}};
+ Runnable renewLease=new Runnable(){public void run(){MainActivity a=owner.get();if(a==null||!a.active()||a.epoch!=session||!a.backgroundRequested){stopSelf();return;}try{if(wake!=null)wake.acquire(20*60*1000L);}catch(Exception e){a.stop("Αδυναμία διατήρησης υπηρεσίας");stopSelf();return;}leaseHandler.postDelayed(this,15*60*1000L);}};
  static void attach(MainActivity a){owner=new WeakReference<>(a);}
  static void detach(MainActivity a){if(owner.get()==a)owner.clear();}
  static boolean runningFor(int s){return runningSession==s;}
@@ -25,7 +25,7 @@ public class LoopService extends Service {
    if(requested==session){if(a!=null&&a.epoch==session)a.stop("Παύση από ειδοποίηση");stopSelf();}
    return START_NOT_STICKY;
   }
-  if(a==null||!a.active||!a.backgroundRequested||a.epoch!=requested){stopSelf();return START_NOT_STICKY;}
+  if(a==null||!a.active()||!a.backgroundRequested||a.epoch!=requested){stopSelf();return START_NOT_STICKY;}
   session=requested;
   try{
    NotificationManager nm=getSystemService(NotificationManager.class);
