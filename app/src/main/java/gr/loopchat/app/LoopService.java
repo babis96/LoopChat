@@ -10,7 +10,17 @@ public class LoopService extends Service {
  static int runningSession=-1;
  static final String STOP="gr.loopchat.app.STOP";
  static final int NOTICE=101;
- int session=-1;
+ int session=-1; String lastNotice=""; static WeakReference<LoopService> instance=new WeakReference<>(null);
+ static void health(int session,String message){LoopService s=instance.get();if(s!=null&&s.session==session)s.updateNotice(message);}
+ void updateNotice(String message){String text=message.isEmpty()?"Παρακολούθηση συνομιλίας · πάτησε Παύση για διακοπή":message;if(text.equals(lastNotice))return;try{getSystemService(NotificationManager.class).notify(NOTICE,notice(text));lastNotice=text;}catch(Exception ignored){}}
+ Notification notice(String message){
+   Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+   PendingIntent show=PendingIntent.getActivity(this,session,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+   Intent stop=new Intent(this,LoopService.class).setAction(STOP).putExtra("session",session);
+   PendingIntent halt=PendingIntent.getService(this,session,stop,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+   return new Notification.Builder(this,"loop_running").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("LoopChat — ενεργός ΤΒ").setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message)).setContentIntent(show).setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,"Παύση",halt).build()).build();
+ }
+
  PowerManager.WakeLock wake; Handler leaseHandler=new Handler(Looper.getMainLooper());
  Runnable renewLease=new Runnable(){public void run(){MainActivity a=owner.get();if(a==null||!a.active()||a.epoch!=session||!a.backgroundRequested){stopSelf();return;}try{if(wake!=null)wake.acquire(20*60*1000L);}catch(Exception e){a.stop("Αδυναμία διατήρησης υπηρεσίας");stopSelf();return;}leaseHandler.postDelayed(this,15*60*1000L);}};
  static void attach(MainActivity a){owner=new WeakReference<>(a);}
@@ -26,15 +36,11 @@ public class LoopService extends Service {
    return START_NOT_STICKY;
   }
   if(a==null||!a.active()||!a.backgroundRequested||a.epoch!=requested){stopSelf();return START_NOT_STICKY;}
-  session=requested;
+  session=requested;instance=new WeakReference<>(this);lastNotice="";
   try{
    NotificationManager nm=getSystemService(NotificationManager.class);
    nm.createNotificationChannel(new NotificationChannel("loop_running","Ενεργός βρόχος",NotificationManager.IMPORTANCE_LOW));
-   Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
-   PendingIntent show=PendingIntent.getActivity(this,session,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-   Intent stop=new Intent(this,LoopService.class).setAction(STOP).putExtra("session",session);
-   PendingIntent halt=PendingIntent.getService(this,session,stop,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-   Notification n=new Notification.Builder(this,"loop_running").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("LoopChat — ενεργός ΤΒ").setContentText("Παρακολούθηση συνομιλίας · πάτησε Παύση για διακοπή").setContentIntent(show).setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,"Παύση",halt).build()).build();
+   Notification n=notice("Παρακολούθηση συνομιλίας · πάτησε Παύση για διακοπή");
    if(Build.VERSION.SDK_INT>=34)startForeground(NOTICE,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(NOTICE,n);
    if(wake==null){wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"LoopChat:ActiveLoop");wake.setReferenceCounted(false);}
    wake.acquire(20*60*1000L);
@@ -43,5 +49,5 @@ public class LoopService extends Service {
   return START_NOT_STICKY;
  }
  @Override public void onTaskRemoved(Intent i){MainActivity a=owner.get();if(a!=null&&a.epoch==session)a.stop("Παύση: η εφαρμογή έκλεισε");stopSelf();super.onTaskRemoved(i);}
- @Override public void onDestroy(){leaseHandler.removeCallbacksAndMessages(null);if(runningSession==session)runningSession=-1;if(wake!=null&&wake.isHeld())wake.release();stopForeground(STOP_FOREGROUND_REMOVE);MainActivity a=owner.get();if(a!=null)a.serviceStopped(session);super.onDestroy();}
+ @Override public void onDestroy(){if(instance.get()==this)instance.clear();leaseHandler.removeCallbacksAndMessages(null);if(runningSession==session)runningSession=-1;if(wake!=null&&wake.isHeld())wake.release();stopForeground(STOP_FOREGROUND_REMOVE);MainActivity a=owner.get();if(a!=null)a.serviceStopped(session);super.onDestroy();}
 }
