@@ -38,9 +38,68 @@ function commandMatchCount(text,values){
  const target=comparableText(text);
  return target?values.filter(v=>comparableText(v)===target).length:0;
 }
+
+function collectRoots(doc){
+ const roots=[],seen=new Set();let frames=0,unreadableFrames=0,shadows=0;
+ function add(root){
+  if(!root||seen.has(root))return;seen.add(root);roots.push(root);
+  for(const e of root.querySelectorAll("*")){
+   if(e.shadowRoot){shadows++;add(e.shadowRoot);}
+   if(e.tagName==="IFRAME"){
+    frames++;try{const d=e.contentDocument;if(d)add(d);else unreadableFrames++;}catch(_){unreadableFrames++;}
+   }
+  }
+ }
+ add(doc);return {roots,frames,unreadableFrames,shadows};
+}
+function composedParent(e){
+ if(!e)return null;
+ if(e.parentElement)return e.parentElement;
+ const r=e.getRootNode?.();if(r?.host)return r.host;
+ try{return r?.defaultView?.frameElement||null;}catch(_){return null;}
+}
+function composedContains(a,b){for(let e=b;e;e=composedParent(e))if(e===a)return true;return false;}
+function deepClosest(e,q){for(;e;e=composedParent(e))if(e.matches?.(q))return e;return null;}
+function deepOrder(a,b,indices){return (indices.get(a)??0)-(indices.get(b)??0);}
+function roleFromAttributes(e){
+ const names=["data-message-author-role","data-turn","data-author-role","data-role","data-message-role","data-author","data-sender","data-message-author","data-speaker"];
+ for(const n of names){const r=semanticRole(e?.getAttribute(n));if(r)return r;}
+ const test=e?.getAttribute("data-testid")||"";
+ if(/^(?:assistant|chatgpt)[-_]message(?:[-_]\d+)?$/i.test(test))return "assistant";
+ if(/^user[-_]message(?:[-_]\d+)?$/i.test(test))return "user";
+ return "";
+}
+function safeStructure(e){
+ const names=Array.from(e.attributes||[]).map(a=>a.name).filter(n=>/^(?:id|class|role|aria-[a-z-]+|data-[a-z0-9_-]+)$/.test(n)).slice(0,20);
+ const known=roleFromAttributes(e)||semanticRole(e.getAttribute?.("aria-label"));
+ return {tag:e.tagName||"unknown",attributes:names,recognizedRole:known||"none",children:e.children?.length||0};
+}
+function markerAncestors(e){const a=[];for(let i=0;e&&i<7;i++,e=composedParent(e))a.push(safeStructure(e));return a;}
+function stableNodeKey(e){
+ if(!e)return "";
+ const root=deepClosest(e,'[data-message-id],[data-turn-id],[data-testid^="conversation-turn-"],[data-id]');
+ const id=root?.getAttribute("data-message-id")||root?.getAttribute("data-turn-id")||root?.getAttribute("data-testid")||root?.getAttribute("data-id");
+ if(id)return "dom:"+id;
+ // Stable for the lifetime of a mounted element, without storing message content.
+ const state=window.__loopchatNodeKeys||(window.__loopchatNodeKeys={nodes:new WeakMap(),next:0});
+ if(!state.nodes.has(e))state.nodes.set(e,++state.next);
+ return "mounted:"+state.nodes.get(e);
+}
+
 function inspect(command=""){
- const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden"&&getComputedStyle(e).display!=="none";
- const all=(q,root=document)=>Array.from(root.querySelectorAll(q)).filter(visible);
+ const discovery=collectRoots(document);
+ const visible=e=>{
+  if(!e||!e.getClientRects().length)return false;
+  try{const css=e.ownerDocument.defaultView.getComputedStyle(e);if(css.visibility==="hidden"||css.display==="none")return false;
+   for(let p=composedParent(e);p;p=composedParent(p))if(p.tagName==="IFRAME"&&!p.getClientRects().length)return false;
+   return true;
+  }catch(_){return false;}
+ };
+ const all=(q,root=document)=>[...new Set(discovery.roots.flatMap(r=>Array.from(r.querySelectorAll(q))))].filter(e=>(root===document||composedContains(root,e))&&visible(e));
+ // Walk the composed tree to preserve the order of turns across open shadow roots and accessible frames.
+ const indices=new Map();let order=0;
+ function indexTree(root){for(const e of root.children||[]){indices.set(e,++order);if(e.shadowRoot)indexTree(e.shadowRoot);else if(e.tagName==="IFRAME"){try{if(e.contentDocument)indexTree(e.contentDocument);}catch(_){}}else indexTree(e);}}
+ indexTree(document);
  const pick=q=>all(q).at(-1);
  const enabled=e=>!!e&&!e.disabled&&e.getAttribute("aria-disabled")!=="true";
  const route=location.pathname;
@@ -48,24 +107,24 @@ function inspect(command=""){
  const editors=all('#prompt-textarea, textarea[name="prompt"], textarea[placeholder], [contenteditable="true"][role="textbox"], [contenteditable="true"].ProseMirror').filter(e=>e.tagName==="TEXTAREA"||e.isContentEditable);
  const exact=editors.filter(e=>e.id==="prompt-textarea");
  const editor=exact.length===1?exact[0]:(exact.length===0&&editors.length===1?editors[0]:null);
- const form=editor?.closest("form")||editor?.closest('[data-type="unified-composer"]')||null;
+ const form=deepClosest(editor,"form")||deepClosest(editor,'[data-type="unified-composer"]')||null;
  const stop=pick('button[data-testid="stop-button"], button[aria-label*="Stop generating" i], button[aria-label*="Stop response" i],button[aria-label*="Διακοπή"],button[aria-label*="Interrompi" i],button#composer-submit-button[aria-label="Stop" i],button[title*="Stop generating" i]');
  const near=form||editor?.closest('[data-testid="composer"],[data-type="unified-composer"]')||null;
  const meta=e=>({id:e.id||"",testid:e.getAttribute("data-testid")||"",label:e.getAttribute("aria-label")||"",title:e.getAttribute("title")||"",type:e.getAttribute("type")||""});
  // Only a positively identified send control; no blind Enter, coordinates or ambiguous clicks.
  const candidates=all('button,[role="button"]').map(e=>{
   const m=meta(e);
-  let scoped=!!near&&near.contains(e);
+  let scoped=!!near&&composedContains(near,e);
   if(!near&&editor){let a=editor.parentElement;for(let i=0;a&&i<6;i++,a=a.parentElement){if(a===document.body||a===document.documentElement)break;if(a.contains(e)){scoped=true;break;}}}
   return {e,m,score:classify(m,scoped)};
  });
  const selected=choose(candidates);
  const send=selected?.e||null;
- const busy=!!stop||!!pick('[data-is-streaming="true"],[data-message-streaming="true"]');
+ const busy=!!stop||!!pick('[data-is-streaming="true"],[data-message-streaming="true"],[data-streaming="true"],[aria-busy="true"][data-message-role]');
  const explicit=all('[data-message-author-role="assistant"],[data-message-author-role="user"]');
  const alternate=all('[data-turn="assistant"],[data-turn="user"],[data-author-role="assistant"],[data-author-role="user"],[data-role="assistant"],[data-role="user"]');
- const containers=all('article,[data-testid^="conversation-turn-"],[data-turn-id]');
- const directRole=e=>{const r=e?.getAttribute("data-message-author-role")||e?.getAttribute("data-turn")||e?.getAttribute("data-author-role")||e?.getAttribute("data-role");return r==="user"||r==="assistant"?r:"";};
+ const containers=all('article,[role="article"],[data-testid^="conversation-turn-"],[data-turn-id],[data-message-role],[data-author],[data-sender],[data-message-author],[data-speaker],[data-testid^="assistant-message"],[data-testid^="user-message"]');
+ const directRole=roleFromAttributes;
  const role=e=>{
   if(!e)return "";
   const d=directRole(e);if(d)return d;
@@ -74,37 +133,42 @@ function inspect(command=""){
  };
  const semantic=containers.filter(e=>role(e));
  const rawTurns=[...new Set([...explicit,...alternate,...semantic])];
- rawTurns.sort((a,b)=>a===b?0:a.compareDocumentPosition(b)&2?1:-1);
- const turns=rawTurns.filter(e=>!rawTurns.some(other=>other!==e&&other.contains(e)&&role(other)===role(e)));
+ rawTurns.sort((a,b)=>deepOrder(a,b,indices));
+ const turns=rawTurns.filter(e=>!rawTurns.some(other=>other!==e&&composedContains(other,e)&&role(other)===role(e)));
 
  const last=turns.at(-1);
  const assistants=turns.filter(e=>role(e)==="assistant");
  const users=turns.filter(e=>role(e)==="user");
  const latest=assistants.at(-1);
  const userBodies=users.flatMap(u=>{
-  const nested=Array.from(u.querySelectorAll('[data-message-author-role="user"],[data-message-content],.whitespace-pre-wrap,.user-message')).filter(visible);
+  const nested=all('[data-message-author-role="user"],[data-message-content],.whitespace-pre-wrap,.user-message',u);
   // One match per user turn. Never count the command in assistant messages or input fields.
   const variants=[u.innerText||"",...nested.map(n=>n.innerText||"")];
   const clone=u.cloneNode(true);clone.querySelectorAll('button,[role="button"],h5,h6,[role="heading"],[aria-hidden="true"]').forEach(n=>n.remove());variants.push(clone.textContent||"");
   return commandMatchCount(command,variants)>0?[command]:[];
  });
  const commandMatches=userBodies.length;
- const section=latest?.closest('[data-testid^="conversation-turn-"],[data-turn-id],article')||latest?.parentElement;
+ const section=deepClosest(latest,'[data-testid^="conversation-turn-"],[data-turn-id],article,[role="article"]')||composedParent(latest);
  const feedback='button[data-testid="good-response-turn-action-button"],button[data-testid="bad-response-turn-action-button"],button[aria-label*="Good response" i],button[aria-label*="Bad response" i],button[aria-label*="Thumbs up" i],button[aria-label*="Thumbs down" i],button[title*="Good response" i],button[title*="Bad response" i],button[aria-label*="Καλή απάντηση"],button[aria-label*="Κακή απάντηση"]';
  let feedbackScope=section;
  // Allow sibling action toolbar only within a parent containing no other recognized turn.
  if(section&&!all(feedback,section).length&&section.parentElement&&turns.filter(e=>section.parentElement.contains(e)).length===1)feedbackScope=section.parentElement;
  const done=!!feedbackScope&&all(feedback,feedbackScope).length>0;
- const turnKey=e=>e?.getAttribute("data-message-id")||e?.closest('[data-turn-id]')?.getAttribute("data-turn-id")||e?.closest('[data-testid^="conversation-turn-"]')?.getAttribute("data-testid")||"";
+ const turnKey=stableNodeKey;
  // Read only the terminal control line; never return reply text to Android.
- const content=latest?Array.from(latest.querySelectorAll(".markdown,[data-message-content],.prose")).filter(visible).at(-1):null;
+ const content=latest?all(".markdown,[data-message-content],.prose",latest).at(-1):null;
  const marker=markerLine((content||latest)?.innerText||"");
+ // Diagnostic only: a marker outside a verified assistant turn never authorizes sending.
+ const markerNodes=all("p,div,span,code,li").filter(e=>e.children.length===0&&/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test((e.textContent||"").trim())&&!deepClosest(e,'[contenteditable="true"],textarea,input,pre'));
+ markerNodes.sort((a,b)=>deepOrder(a,b,indices));
+ const lastMarkerNode=markerNodes.at(-1);
+ const markerPath=lastMarkerNode?markerAncestors(lastMarkerNode):[];
  const voice=pick('button[data-testid="voice-mode-button"],button[aria-label="Start voice mode" i],button[aria-label="Voice mode" i],button[aria-label="Start voice conversation" i],button#composer-submit-button[aria-label*="voice" i]');
  const idleVoice=!!voice&&enabled(voice)&&!busy&&!editorText(editor);
  const complete=completedEvidence({latestAssistant:!!latest,lastAssistant:last===latest,key:turnKey(latest),busy,feedback:done,marker,idleVoice});
  const error=all('[role="alert"]').some(e=>!!(e.innerText||"").trim());
  const count=q=>all(q).length;
- const structure={explicitRoles:explicit.length,alternateRoles:alternate.length,semanticRoles:semantic.length,userTurns:users.length,assistantTurns:assistants.length,commandMatches,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:role(last)||"none",turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop};
+ const structure={roots:discovery.roots.length,shadowRoots:discovery.shadows,frames:discovery.frames,unreadableFrames:discovery.unreadableFrames,documentElements:indices.size,standaloneMarkers:markerNodes.length,markerPath,buttonCount:all('button,[role="button"]').length,explicitRoles:explicit.length,alternateRoles:alternate.length,semanticRoles:semantic.length,userTurns:users.length,assistantTurns:assistants.length,commandMatches,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:role(last)||"none",turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop};
  const p={ok,route,hidden:document.hidden,error,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),complete,commandMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
  return {p,editor,send};
 }
@@ -114,10 +178,11 @@ function fillAndSend(text,expected,manual){
  if(!manual&&(!p.complete||p.turn!==expected))return {ok:false,why:"Answer changed"};
  editor.focus();
  if(editor.tagName==="TEXTAREA"){
-  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(editor,text);
-  editor.dispatchEvent(new Event("input",{bubbles:true}));
+  const view=editor.ownerDocument.defaultView;
+  Object.getOwnPropertyDescriptor(view.HTMLTextAreaElement.prototype,"value").set.call(editor,text);
+  editor.dispatchEvent(new view.Event("input",{bubbles:true}));
  }else{
-  if(!document.execCommand("insertText",false,text))return {ok:false,why:"Editor insertion not supported"};
+  if(!editor.ownerDocument.execCommand("insertText",false,text))return {ok:false,why:"Editor insertion not supported"};
  }
  const actual=editorText(editor);
  if(actual!==normalizeDraft(text))return {ok:false,why:"Text not confirmed; inspect composer"};
