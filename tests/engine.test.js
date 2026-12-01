@@ -103,6 +103,26 @@ const tests=function(decide){
  assert(decide(unknownAlert.state,p,2000,unlimited).state.alertSince===0,"clear transient alert state");
  assert(!decide(s,{...p,error:true,alertUnconfirmed:true},100,unlimited).state.running,"real error stops immediately");
  assert(!decide(afterHandoff,{...newChat,route:"/c/wrong"},2000,unlimited).state.running,"wrong conversation still stops");
- return 169;
+ // V0.2 reliability gates: attempted vs verified, revision changes, restored state.
+ const first=decide(decide(s,{...p,revision:"r1"},100,unlimited).state,{...p,revision:"r1"},8200,unlimited);
+ assert(first.action==="send"&&first.state.count===1&&!first.state.confirmed,"intent is not confirmed delivery");
+ let pending=decide(first.state,{...p,revision:"r1",busy:true},9000,unlimited);
+ assert(!pending.state.confirmed,"busy alone is not delivery proof");
+ let received=decide(pending.state,{...p,turn:"t2",revision:"r2",busy:false},10000,unlimited);
+ assert(received.state.confirmed===1,"new turn confirms delivery");
+ received=decide(received.state,{...p,turn:"t2",revision:"r2"},11000,unlimited);
+ assert(received.state.confirmed===1,"delivery counted only once");
+ let changing=decide(s,{...p,revision:"r1"},100,unlimited);
+ changing=decide(changing.state,{...p,revision:"r2"},8200,unlimited);
+ assert(changing.action==="none","changed text resets stable time even with same turn");
+ changing=decide(changing.state,{...p,revision:"r2"},16300,unlimited);
+ assert(changing.action==="send","stable revision can proceed");
+ const restored=JSON.parse(JSON.stringify(first.state));
+ assert(decide(restored,{...p,revision:"r1"},9000,unlimited).action==="none","restored pending submission not repeated");
+ assert(decide(restored,{...p,revision:"r1"},910000,unlimited).state.running===false,"uncertain restored submission stops without resend");
+ const busyStart=decide(s,{...p,busy:true,revision:"b1"},100,unlimited);
+ assert(decide(busyStart.state,{...p,busy:true,revision:"b2"},910000,unlimited).state.running,"observed progress resets busy watchdog");
+ assert(decide(busyStart.state,{...p,busy:true,revision:"b1"},910000,unlimited).state.running===false,"inactive generation watchdog");
+ return 179;
 };
 console.log(tests(decide)+' engine assertions PASS');
