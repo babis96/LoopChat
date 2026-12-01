@@ -11,6 +11,7 @@ function markerLine(value){
  const line=String(value??"").trim().split(/\n/).at(-1)?.trim().replace(/^\x60|\x60$/g,"")||"";
  return /^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(line)?line:"";
 }
+function sameAnswerForClick(p,expected){return !!(expected&&p.turn===expected&&!p.busy&&(p.complete||(p.marker==="TB_CONTINUE"&&p.structure?.lastRole==="assistant")));}
 function completedEvidence(p){
  return !!(p.latestAssistant&&p.lastAssistant&&p.key&&!p.busy&&(p.feedback||(p.marker&&p.idleVoice)));
 }
@@ -96,7 +97,7 @@ function fillAndSend(text,expected,manual){
 function clickFilled(text,expected,manual){
  const {p,editor,send}=inspect();
  if(!p.ok||p.hidden||p.error||p.busy||!editor)return {ok:false,why:"Composer no longer safe"};
- if(!manual&&(!p.complete||p.turn!==expected))return {ok:false,why:"Answer changed; draft retained"};
+ if(!manual&&!sameAnswerForClick(p,expected))return {ok:false,why:"Answer changed; draft retained"};
  if(editorText(editor)!==normalizeDraft(text))return {ok:false,why:"Draft changed"};
  if(!send||!p.send)return {ok:false,retry:true,why:"Send button not ready; draft retained"};
  send.click();
