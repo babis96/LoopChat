@@ -31,6 +31,7 @@ jobs:
           node --check app/src/main/assets/probe.js
           node tests/send.test.js
           node tests/detection.test.js
+          node tests/reliability.test.js
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Sign APK with permanent LoopChat key
