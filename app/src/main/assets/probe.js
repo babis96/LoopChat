@@ -30,6 +30,11 @@ function draftMatches(editor,expected){
  // Never remove a word, punctuation mark or space separating words.
  return comparableText(actual)===comparableText(wanted);
 }
+function responseRevision(value){
+ const t=String(value??"");let h=2166136261;
+ for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}
+ return t.length+":"+(h>>>0).toString(16);
+}
 function markerLine(value){
  const line=String(value??"").trim().split(/\n/).at(-1)?.trim().replace(/^\x60|\x60$/g,"")||"";
  return /^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(line)?line:"";
@@ -47,7 +52,7 @@ function classify(meta,scoped){
  const label=(meta.label+" "+meta.title).trim().toLowerCase();
  const negative=/voice|audio|microphone|dictat|stop|cancel|attach|φων|μικρόφων|διακοπ|ακύρω|allega|voce|interrompi|annulla/.test(label);
  if(negative||/stop|voice|audio|dictat|attach/i.test(meta.testid))return 0;
- if(meta.testid==="send-button")return 4;
+ if(meta.testid==="send-button")return scoped?4:0;
  if(/^(send|send prompt|send message|submit prompt|αποστολή|αποστολή μηνύματος|invia|invia messaggio|invia prompt)$/.test(meta.label.trim().toLowerCase())||/^(send|send prompt|send message|αποστολή|invia)$/.test(meta.title.trim().toLowerCase()))return scoped||meta.id==="composer-submit-button"?3:0;
  if(scoped&&meta.type==="submit"&&meta.id==="composer-submit-button")return 2;
  if(scoped&&meta.type==="submit"&&!label)return 1;
@@ -277,7 +282,7 @@ function inspect(command=""){
  const alertUnconfirmed=alertKinds.includes("unknown");
  const count=q=>all(q).length;
  const structure={finalResponse,completionEvidence:toolbar?"toolbar":done?"feedback":finalResponse&&marker?"final-response-marker":idleVoice&&marker&&!isModern?"idle-voice-marker":"none",alertKinds,composerControls:form?all('button,[role="button"]',form).map(e=>({node:safeStructure(e),type:e.getAttribute("type")||"",enabled:enabled(e),score:classify(meta(e),true),labelPresent:!!e.getAttribute("aria-label"),titlePresent:!!e.getAttribute("title")})):[],editorDetails:editors.map(e=>({node:safeStructure(e),inForm:!!deepClosest(e,"form"),inResponse:!!deepClosest(e,"[data-chatgpt-assistant-response],[data-response-body]"),exactId:e.id==="prompt-textarea",inComposer:!!deepClosest(e,'[data-type="unified-composer"],[data-testid="composer"]'),selected:e===editor})),terminalLineMarker:isModern?marker:"",latestMarkerNodes:isModern&&modernBody?Array.from(modernBody.querySelectorAll("p,div,span,code,li")).filter(e=>!e.children.length&&/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(normalizeDraft(e.textContent))).length:0,modernResponses:modern.length,modernBody:!!modernBody,modernToolbar:toolbar,laterSelection,selectionBoundaries:selectionBoundaries.length,lastAssistant,latestResponseKey:!!turnKey(latest),roots:discovery.roots.length,shadowRoots:discovery.shadows,frames:discovery.frames,unreadableFrames:discovery.unreadableFrames,documentElements:indices.size,standaloneMarkers:markerNodes.length,markerPath,buttonCount:all('button,[role="button"]').length,explicitRoles:explicit.length,alternateRoles:alternate.length,semanticRoles:semantic.length,userTurns:users.length,assistantTurns:assistants.length,commandMatches,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:laterSelection?"unknown-after-assistant":(role(last)||"none"),turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop};
- const p={ok,home,conversationFull,route,hidden:document.hidden,error,alertUnconfirmed,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),ownDraft:!!command&&draftMatches(editor,command),complete,commandMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
+ const p={revision:responseRevision((modernBody||content||latest)?.innerText||""),ok,home,conversationFull,route,hidden:document.hidden,error,alertUnconfirmed,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),ownDraft:!!command&&draftMatches(editor,command),complete,commandMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
  return {p,editor,send,checkpoint:()=>rolloverCheckpoint(command,route,(modernBody||content||latest)?.innerText||"")};
 }
 function fillAndSend(text,expected,manual,allowHidden=false,fresh=false){
