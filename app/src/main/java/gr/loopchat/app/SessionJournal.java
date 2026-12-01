@@ -8,13 +8,17 @@ import java.util.UUID;
 final class SessionJournal {
  private final SharedPreferences prefs;
  private static final String KEY="session_v1";
- private static final int MAX_EVENTS=150;
+ private static final int MAX_EVENTS=150, MAX_SESSIONS=20;
+ private static final String ARCHIVE="sessions_v1";
  SessionJournal(Context context){prefs=context.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE);}
  static void put(JSONObject o,String k,Object v){try{o.put(k,v);}catch(JSONException e){throw new IllegalStateException(e);}}
  JSONObject load(){try{return new JSONObject(prefs.getString(KEY,"{}"));}catch(Exception e){return new JSONObject();}}
+ JSONArray archive(){try{return new JSONArray(prefs.getString(ARCHIVE,"[]"));}catch(Exception e){return new JSONArray();}}
+ JSONObject loadForRoute(String route){JSONArray a=archive();for(int i=a.length()-1;i>=0;i--){JSONObject j=a.optJSONObject(i);if(j!=null&&route.equals(j.optString("route")))return j;}JSONObject last=load();return route.equals(last.optString("route"))?last:new JSONObject();}
  boolean save(String id,String route,JSONObject state,int rollovers,int phase,String event,boolean active){
   try{
    JSONObject previous=load();
+   if(!id.equals(previous.optString("id"))){JSONArray a=archive();for(int i=a.length()-1;i>=0;i--){JSONObject x=a.optJSONObject(i);if(x!=null&&id.equals(x.optString("id"))){previous=x;break;}}}
    JSONArray events=previous.optJSONArray("events");
    if(events==null||!id.equals(previous.optString("id")))events=new JSONArray();
    JSONObject last=events.optJSONObject(events.length()-1);
@@ -23,16 +27,19 @@ final class SessionJournal {
    }
    JSONArray bounded=new JSONArray();for(int i=Math.max(0,events.length()-MAX_EVENTS);i<events.length();i++)bounded.put(events.get(i));
    JSONObject snapshot=new JSONObject();put(snapshot,"schema",1);put(snapshot,"id",id);put(snapshot,"route",route);put(snapshot,"state",new JSONObject(state.toString()));put(snapshot,"rollovers",rollovers);put(snapshot,"phase",phase);put(snapshot,"active",active);put(snapshot,"events",bounded);put(snapshot,"updated",System.currentTimeMillis());
-   return prefs.edit().putString(KEY,snapshot.toString()).commit();
+   JSONArray all=archive(),next=new JSONArray();for(int i=0;i<all.length();i++){JSONObject x=all.optJSONObject(i);if(x!=null&&!id.equals(x.optString("id")))next.put(x);}next.put(snapshot);
+   JSONArray limited=new JSONArray();for(int i=Math.max(0,next.length()-MAX_SESSIONS);i<next.length();i++)limited.put(next.get(i));
+   return prefs.edit().putString(KEY,snapshot.toString()).putString(ARCHIVE,limited.toString()).commit();
   }catch(Exception e){return false;}
  }
+ static String digest(String text){try{byte[] bytes=java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));StringBuilder out=new StringBuilder();for(byte b:bytes)out.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return out.toString();}catch(Exception e){throw new IllegalStateException(e);}}
  static String newId(){return UUID.randomUUID().toString();}
  static boolean recoverable(JSONObject snapshot,String route){
   return snapshot.optInt("schema")==1&&route!=null&&route.equals(snapshot.optString("route"))&&snapshot.optJSONObject("state")!=null&&snapshot.optInt("phase")==0&&!snapshot.optString("id").isEmpty();
  }
  static boolean ambiguous(JSONObject snapshot){
   JSONObject s=snapshot.optJSONObject("state");
-  return snapshot.optInt("phase")!=0||(s!=null&&s.optBoolean("pending"));
+  return snapshot.optInt("phase")!=0||(s!=null&&(s.optBoolean("pending")||(s.optBoolean("waitingNew")&&s.optInt("lastConfirmedAttempt")<s.optInt("count"))));
  }
  String history(){
   JSONObject s=load();JSONArray events=s.optJSONArray("events");if(events==null||events.length()==0)return "Δεν υπάρχει αποθηκευμένη συνεδρία.";
