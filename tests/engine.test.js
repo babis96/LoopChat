@@ -22,6 +22,10 @@ const tests=function(decide){
  assert(!decide({...s,count:2},p,100,cfg).state.running,"limit");
  assert(!decide(s,{...p,hidden:true},100,cfg).state.running,"hidden");
  assert(decide(s,{...p,complete:false},100,cfg).action==="none","uncertain");
- return 17;
+ let unknown=decide(s,{...p,complete:false},100,cfg);
+ assert(unknown.state.running,"unknown temporary");
+ assert(!decide(unknown.state,{...p,complete:false},120101,cfg).state.running,"unknown timeout");
+ assert(decide(unknown.state,{...p,busy:true},120101,cfg).state.unknownSince===0,"busy resets unknown");
+ return 20;
 };
 console.log(tests(decide)+' engine assertions PASS');

@@ -8,8 +8,13 @@ function decide(s,p,now,cfg){
     else if(now-s.sentAt>45000)return out({...s,running:false},"none","Δεν επιβεβαιώθηκε αποστολή. Δεν γίνεται επανάληψη.");
     else return out(s,"none","Αναμονή επιβεβαίωσης αποστολής");
   }
-  if(p.busy)return out({...s,sawBusy:true,stableSince:0},"none","Παραγωγή απάντησης…");
-  if(!p.complete||!p.turn||!p.editor)return out({...s,stableSince:0},"none","Αναμονή επιβεβαίωσης ολοκλήρωσης");
+  if(p.busy)return out({...s,sawBusy:true,stableSince:0,unknownSince:0},"none","Παραγωγή απάντησης…");
+  if(!p.complete||!p.turn||!p.editor){
+    const unknownSince=s.unknownSince||now;
+    if(now-unknownSince>=120000)return out({...s,running:false},"none","Μη αναγνωρίσιμη κατάσταση — πάτησε Διαγνωστικά");
+    return out({...s,stableSince:0,unknownSince},"none","Αναμονή επιβεβαίωσης ολοκλήρωσης");
+  }
+  s={...s,unknownSince:0};
   if(s.waitingNew&&p.turn===s.sentTurn)return out({...s,stableSince:0},"none","Αναμονή νέας απάντησης");
   if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
   if(cfg.strict&&p.marker!=="TB_CONTINUE")return out({...s,running:false},"none","Δεν υπάρχει τελικό σήμα TB_CONTINUE");

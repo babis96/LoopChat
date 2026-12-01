@@ -12,12 +12,15 @@ function inspect(){
  const stop=pick('button[data-testid="stop-button"], button[aria-label*="Stop generating" i], button[aria-label*="Stop response" i],button[aria-label*="Διακοπή"]');
  const send=pick('button[data-testid="send-button"], button#composer-submit-button[aria-label*="Send" i], button[aria-label="Send prompt" i], button[aria-label="Send message" i],button[aria-label="Αποστολή"]');
  const busy=!!stop||!!pick('[data-is-streaming="true"],[data-message-streaming="true"]');
- const turns=all('[data-message-author-role="assistant"],[data-message-author-role="user"]');
+ const explicit=all('[data-message-author-role="assistant"],[data-message-author-role="user"]');
+ const alternate=all('[data-turn="assistant"],[data-turn="user"],[data-author-role="assistant"],[data-author-role="user"]');
+ const role=e=>e?.getAttribute("data-message-author-role")||e?.getAttribute("data-turn")||e?.getAttribute("data-author-role");
+ const turns=explicit.length?explicit:alternate;
  const last=turns.at(-1);
- const assistants=turns.filter(e=>e.getAttribute("data-message-author-role")==="assistant");
- const users=turns.filter(e=>e.getAttribute("data-message-author-role")==="user");
+ const assistants=turns.filter(e=>role(e)==="assistant");
+ const users=turns.filter(e=>role(e)==="user");
  const latest=assistants.at(-1);
- const section=latest?.closest('[data-testid^="conversation-turn-"],article,section,[data-turn-id]')||latest?.parentElement;
+ const section=latest?.closest('[data-testid^="conversation-turn-"],[data-turn-id],article')||latest?.parentElement;
  const feedback='button[data-testid="good-response-turn-action-button"],button[data-testid="bad-response-turn-action-button"],button[aria-label*="Good response" i],button[aria-label*="Bad response" i],button[aria-label*="Thumbs up" i],button[aria-label*="Thumbs down" i]';
  const done=!!section&&all(feedback,section).length>0;
  const turnKey=e=>e?.getAttribute("data-message-id")||e?.closest('[data-turn-id]')?.getAttribute("data-turn-id")||e?.closest('[data-testid^="conversation-turn-"]')?.getAttribute("data-testid")||"";
@@ -27,7 +30,9 @@ function inspect(){
  const line=(lines.at(-1)||"").trim().replace(/^\x60|\x60$/g,"");
  const marker=/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(line)?line:"";
  const error=all('[role="alert"]').some(e=>!!(e.innerText||"").trim());
- const p={ok,route,hidden:document.hidden,error,busy,editor:!!editor,editorCount:editors.length,draft:!!(editor&&(editor.value||editor.innerText||"").replace(/\u200b/g,"").trim()),complete:!!latest&&last===latest&&done&&!busy,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
+ const count=q=>all(q).length;
+ const structure={explicitRoles:explicit.length,alternateRoles:alternate.length,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:role(last)||"none",turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0};
+ const p={ok,route,hidden:document.hidden,error,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!(editor&&(editor.value||editor.innerText||"").replace(/\u200b/g,"").trim()),complete:!!latest&&last===latest&&done&&!busy,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:all(feedback).length,stop:!!stop,form:!!form};
  return {p,editor,send};
 }
 function fillAndSend(text,expected,manual){
