@@ -12,6 +12,7 @@ import java.io.*;
 
 public class MainActivity extends Activity {
  WebView web; TextView status,diag; EditText command; Button limit; int maxSends=0; String lastMode="Καμία εκτέλεση"; int beforeMatches=0; CheckBox strict,background,autoRollover; int rolloverPhase=0,rolloverCount=0; long rolloverDeadline=0; String rolloverOldRoute="",rolloverText="",rolloverNewRoute=""; int rolloverReadySamples=0; boolean backgroundRequested=false; long evaluatingSince=0;
+ SessionJournal journal; String sessionId="",journalSignature=""; boolean journalFault=false;
  Button start,pause,test; Handler h=new Handler(Looper.getMainLooper());
  String engine="",probe="",sessionRoute=""; JSONObject state=new JSONObject(); boolean active=false, foreground=false, evaluating=false; int epoch=0; 
  static final String DEFAULT="Συνέχισε με το τελευταίο εκκρεμές prompt του ΤΒ. Εκτέλεσέ το άμεσα, κάνε QA, συγκάλεσε ξανά την επιτροπή, δημιούργησε νέο prompt και ΕΚΤΕΛΕΣΕ ΚΑΙ ΑΥΤΟ στην ίδια απάντηση, σαν να το είχα υποβάλει εγώ.\n\nΣτόχευσε σε τουλάχιστον 5 πλήρεις εσωτερικούς κύκλους ανά απάντηση και συνέχισε πέρα από τους 5 όσο υπάρχουν διαθέσιμοι πόροι και εκτελέσιμη εργασία.\n\nΜην τερματίζεις απλώς επειδή ολοκληρώθηκε ένας κύκλος ή δημιουργήθηκε νέο prompt. Αν αποτύχει μια μέθοδος, δοκίμασε αμέσως την επόμενη. Στο τέλος ανέφερε τον πραγματικό αριθμό εκτελεσμένων prompts και τον συγκεκριμένο λόγο τερματισμού.\n\nΤελευταία γραμμή: TB_CONTINUE αν εκκρεμεί εκτελέσιμο prompt, TB_COMPLETE αν ολοκληρώθηκε το έργο, TB_BLOCKED αν απαιτείται παρέμβαση.";
@@ -23,15 +24,15 @@ public class MainActivity extends Activity {
  boolean backgroundAllowed(){return active&&backgroundRequested&&LoopService.runningFor(epoch);}
  boolean canRun(){return foreground||backgroundAllowed();}
  void serviceStopped(int session){if(active&&backgroundRequested&&epoch==session)stop("Παύση: τερματίστηκε η υπηρεσία παρασκηνίου");}
- void stop(String why){boolean hadBackground=backgroundRequested; backgroundRequested=false;active=false;rolloverPhase=0;rolloverText="";rolloverNewRoute="";rolloverReadySamples=0;epoch++;evaluating=false;evaluatingSince=0;if(hadBackground)stopService(new Intent(this,LoopService.class));if(background!=null)background.setEnabled(true);if(autoRollover!=null)autoRollover.setEnabled(true);if(strict!=null)strict.setEnabled(true);if(limit!=null)limit.setEnabled(true);if(command!=null)command.setEnabled(true);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(status!=null)status.setText(why);if(start!=null)start.setEnabled(true);if(pause!=null)pause.setEnabled(false);if(test!=null)test.setEnabled(true);}
+ void stop(String why){if(active&&!sessionId.isEmpty()&&!journalFault){put(state,"running",false);persist("STOP: "+why,false,true);}boolean hadBackground=backgroundRequested; backgroundRequested=false;active=false;rolloverPhase=0;rolloverText="";rolloverNewRoute="";rolloverReadySamples=0;epoch++;evaluating=false;evaluatingSince=0;if(hadBackground)stopService(new Intent(this,LoopService.class));if(background!=null)background.setEnabled(true);if(autoRollover!=null)autoRollover.setEnabled(true);if(strict!=null)strict.setEnabled(true);if(limit!=null)limit.setEnabled(true);if(command!=null)command.setEnabled(true);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(status!=null)status.setText(why);if(start!=null)start.setEnabled(true);if(pause!=null)pause.setEnabled(false);if(test!=null)test.setEnabled(true);}
  boolean chat(){try{Uri u=Uri.parse(web.getUrl());return "https".equals(u.getScheme())&&"chatgpt.com".equals(u.getHost());}catch(Exception e){return false;}}
  boolean conversation(){return chat()&&Uri.parse(web.getUrl()).getPath().matches("/c/[^/]+/?");}
  boolean allowed(String url){try{Uri u=Uri.parse(url);String host=u.getHost();return "https".equals(u.getScheme())&&host!=null&&(host.equals("chatgpt.com")||host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com")||host.equals("openai.com"));}catch(Exception e){return false;}}
- @Override public void onCreate(Bundle b){super.onCreate(b);LoopService.attach(this);
+ @Override public void onCreate(Bundle b){super.onCreate(b);LoopService.attach(this);journal=new SessionJournal(this);
   try{engine=asset("engine.js");probe=asset("probe.js");}catch(Exception e){throw new RuntimeException(e);}
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(Color.rgb(17,26,38));
   root.setPadding(0,dp(4),0,0);
-  TextView title=new TextView(this);title.setText("LoopChat 0.1.15  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
+  TextView title=new TextView(this);title.setText("LoopChat 0.2.0  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
   LinearLayout nav=row();btn("Αρχική",nav,()->{stop("Παύση");if(web!=null)web.loadUrl("https://chatgpt.com/");else recreate();});btn("Ανανέωση",nav,()->{stop("Παύση");if(web!=null)web.reload();else recreate();});btn("Διαγνωστικά",nav,()->diagnostic());root.addView(nav);
   web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));web.setBackgroundColor(Color.WHITE);
   WebSettings w=web.getSettings();w.setJavaScriptEnabled(true);w.setDomStorageEnabled(true);w.setAllowFileAccess(false);w.setAllowContentAccess(false);w.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);w.setJavaScriptCanOpenWindowsAutomatically(false);w.setSupportMultipleWindows(false);
@@ -56,6 +57,7 @@ public class MainActivity extends Activity {
   command=new EditText(this);command.setText(getPreferences(MODE_PRIVATE).getString("loop_command_v2",DEFAULT));command.setTextColor(Color.WHITE);command.setTextSize(13);command.setMaxLines(2);command.setVisibility(View.GONE);panel.addView(command);
   LinearLayout buttons=row();start=btn("Έναρξη",buttons,()->begin());pause=btn("Παύση",buttons,()->stop("Χειροκίνητη παύση"));test=btn("Δοκιμή 1",buttons,()->manual());panel.addView(buttons);pause.setEnabled(false);
   LinearLayout settings=row();btn("Ρύθμιση εντολής",settings,()->editCommand());btn("Αντιγραφή εντολής",settings,()->copy(command.getText().toString()));panel.addView(settings);
+  LinearLayout tools=row();btn("Ιστορικό",tools,()->showHistory());btn("Ανάκτηση",tools,()->openSaved());btn("Έργο",tools,()->editProject());panel.addView(tools);
   setContentView(root);web.loadUrl("https://chatgpt.com/");h.postDelayed(ticker,1500);
  }
  void editCommand(){
@@ -69,14 +71,43 @@ public class MainActivity extends Activity {
  void copy(String s){((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("LoopChat",s));Toast.makeText(this,"Αντιγράφηκε",Toast.LENGTH_SHORT).show();}
  JSONObject parse(String raw)throws Exception{Object o=new JSONTokener(raw).nextValue();if(o instanceof String)return new JSONObject((String)o);if(o instanceof JSONObject)return (JSONObject)o;throw new JSONException("No result");}
  void eval(String body,ValueCallback<String> cb){web.evaluateJavascript("(function(){"+probe+"\n"+body+"})()",cb);}
- void diagnostic(){if(!chat()){status.setText("Άνοιξε chatgpt.com");return;}eval("return JSON.stringify(inspect("+JSONObject.quote(command.getText().toString().trim())+").p);",raw->{try{JSONObject p=parse(raw);String d="mode="+lastMode+"; active="+active+"; max="+maxSends+"; beforeMatches="+beforeMatches+"; rollovers="+rolloverCount+"; rolloverPhase="+rolloverPhase+"; status="+status.getText()+"\neditor="+p.optBoolean("editor")+"; candidates="+p.optInt("editorCount")+"; turns="+p.optInt("turnCount")+"; feedback="+p.optInt("feedbackCount")+"; complete="+p.optBoolean("complete")+"; busy="+p.optBoolean("busy")+"; send="+p.optBoolean("send")+"; marker="+p.optString("marker")+"; draft="+p.optBoolean("draft")+"; error="+p.optBoolean("error")+"; alertUnconfirmed="+p.optBoolean("alertUnconfirmed")+"; routeMatches="+sessionRoute.equals(p.optString("route"))+"\nstructure="+p.optJSONObject("structure");diag.setText(d);diag.setVisibility(View.VISIBLE);new AlertDialog.Builder(this).setTitle("Διαγνωστικά (χωρίς κείμενο συνομιλίας)").setMessage(d).setPositiveButton("Αντιγραφή",(a,b)->copy(d)).setNegativeButton("Κλείσιμο",null).show();}catch(Exception e){status.setText("Δεν ήταν διαθέσιμα τα διαγνωστικά");}});}
+ void diagnostic(){if(!chat()){status.setText("Άνοιξε chatgpt.com");return;}eval("return JSON.stringify(inspect("+JSONObject.quote(command.getText().toString().trim())+").p);",raw->{try{JSONObject p=parse(raw);String d="mode="+lastMode+"; active="+active+"; max="+maxSends+"; beforeMatches="+beforeMatches+"; rollovers="+rolloverCount+"; rolloverPhase="+rolloverPhase+"; confirmed="+state.optInt("confirmed")+"; attempts="+state.optInt("count")+"; status="+status.getText()+"\neditor="+p.optBoolean("editor")+"; candidates="+p.optInt("editorCount")+"; turns="+p.optInt("turnCount")+"; feedback="+p.optInt("feedbackCount")+"; complete="+p.optBoolean("complete")+"; busy="+p.optBoolean("busy")+"; send="+p.optBoolean("send")+"; marker="+p.optString("marker")+"; draft="+p.optBoolean("draft")+"; error="+p.optBoolean("error")+"; alertUnconfirmed="+p.optBoolean("alertUnconfirmed")+"; routeMatches="+sessionRoute.equals(p.optString("route"))+"\nstructure="+p.optJSONObject("structure");diag.setText(d);diag.setVisibility(View.GONE);new AlertDialog.Builder(this).setTitle("Διαγνωστικά (χωρίς κείμενο συνομιλίας)").setMessage(d).setPositiveButton("Αντιγραφή",(a,b)->copy(d)).setNegativeButton("Κλείσιμο",null).show();}catch(Exception e){status.setText("Δεν ήταν διαθέσιμα τα διαγνωστικά");}});}
+ boolean persist(String event,boolean running,boolean force){
+  if(journal==null||sessionId.isEmpty())return false;
+  put(state,"configMax",maxSends);put(state,"configStrict",strict.isChecked());put(state,"configRollover",autoRollover.isChecked());
+  String sig=event+"|"+running+"|"+rolloverPhase+"|"+state.optInt("count")+"|"+state.optInt("confirmed")+"|"+state.optBoolean("pending")+"|"+state.optBoolean("waitingNew")+"|"+state.optString("sentTurn")+"|"+sessionRoute;
+  if(!force&&sig.equals(journalSignature))return true;
+  if(!journal.save(sessionId,sessionRoute,state,rolloverCount,rolloverPhase,event,running)){journalFault=true;return false;}
+  journalSignature=sig;return true;
+ }
+ boolean requireJournal(String event){if(persist(event,true,true))return true;stop("Αδυναμία αποθήκευσης συνεδρίας — ασφαλής παύση");return false;}
+ void showHistory(){String h=journal.history();new AlertDialog.Builder(this).setTitle("Ιστορικό συνεδρίας").setMessage(h).setPositiveButton("Αντιγραφή",(d,w)->copy(h)).setNegativeButton("Κλείσιμο",null).show();}
+ void openSaved(){if(active||evaluating){status.setText("Πάτησε Παύση πρώτα");return;}JSONObject saved=journal.load();String route=saved.optString("route");if(!route.matches("/c/[A-Za-z0-9_-]+/?")){status.setText("Δεν υπάρχει αποθηκευμένη συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Ανάκτηση συνεδρίας").setMessage("Άνοιγμα προηγούμενης συνομιλίας χωρίς αυτόματη αποστολή. Έλεγξε το τελευταίο μήνυμα και πάτησε Έναρξη.").setPositiveButton("Άνοιγμα",(d,w)->{if(web!=null)web.loadUrl("https://chatgpt.com"+route);}).setNegativeButton("Άκυρο",null).show();}
+ void editProject(){ProjectNotes.show(this,active,()->copy(ProjectNotes.export(this)));}
  void begin(){if(!foreground||!conversation()){status.setText("Άνοιξε υπάρχουσα συνομιλία πρώτα");return;}if(evaluating){status.setText("Εκκρεμεί δοκιμαστική αποστολή");return;}if(command.getText().toString().trim().isEmpty()){status.setText("Κενή εντολή");return;}
   if(background.isChecked()&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);status.setText("Επίτρεψε ειδοποιήσεις και πάτησε ξανά Έναρξη");return;}
-  lastMode="Αυτόματος βρόχος";rolloverCount=0;rolloverPhase=0;sessionRoute=Uri.parse(web.getUrl()).getPath();state=new JSONObject();put(state,"running",true);put(state,"route",sessionRoute);put(state,"count",0);epoch++;active=true;backgroundRequested=background.isChecked();if(backgroundRequested){try{Intent i=new Intent(this,LoopService.class).putExtra("session",epoch);startForegroundService(i);}catch(Exception e){stop("Αδυναμία υπηρεσίας παρασκηνίου");return;}}else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);background.setEnabled(false);autoRollover.setEnabled(false);strict.setEnabled(false);limit.setEnabled(false);command.setEnabled(false);start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);status.setText("Αυτόματος βρόχος — παρακολούθηση…");((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}
+  String route=Uri.parse(web.getUrl()).getPath();JSONObject saved=journal.load();
+  if(SessionJournal.recoverable(saved,route)){
+   new AlertDialog.Builder(this).setTitle("Αποθηκευμένη συνεδρία").setMessage(SessionJournal.ambiguous(saved)?"Υπάρχει αμφίβολη αποστολή. Η ανάκτηση θα περιμένει απόδειξη παραλαβής, χωρίς επανάληψη.":"Συνέχιση με τον προηγούμενο μετρητή και την κατάσταση του έργου;").setPositiveButton("Συνέχεια",(d,w)->startSession(saved)).setNeutralButton("Νέα συνεδρία",(d,w)->confirmNew()).setNegativeButton("Άκυρο",null).show();return;
+  }
+  if(SessionJournal.ambiguous(saved)){confirmNew();return;}
+  startSession(null);
+ }
+ void confirmNew(){new AlertDialog.Builder(this).setTitle("Νέα συνεδρία").setMessage("Η προηγούμενη κατάσταση θα αντικατασταθεί. Επιβεβαίωσε ότι δεν εκκρεμεί αμφίβολη αποστολή στην προηγούμενη συνομιλία.").setPositiveButton("Νέα συνεδρία",(d,w)->startSession(null)).setNegativeButton("Άκυρο",null).show();}
+ void startSession(JSONObject saved){
+  if(active||evaluating||!foreground||!conversation())return;
+  lastMode="Αυτόματος βρόχος";rolloverPhase=0;sessionRoute=Uri.parse(web.getUrl()).getPath();journalFault=false;journalSignature="";
+  if(saved!=null&&SessionJournal.recoverable(saved,sessionRoute)){
+   sessionId=saved.optString("id");state=saved.optJSONObject("state");rolloverCount=saved.optInt("rollovers");maxSends=state.optInt("configMax",maxSends);limit.setText(maxSends==0?"Απεριόριστα":"Όριο: "+maxSends);strict.setChecked(state.optBoolean("configStrict",true));autoRollover.setChecked(state.optBoolean("configRollover",true));
+   for(String k:new String[]{"stableSince","unknownSince","staleSince","alertSince","busySince"})put(state,k,0);
+   if(state.optBoolean("pending"))put(state,"sentAt",SystemClock.elapsedRealtime());
+  }else{sessionId=SessionJournal.newId();rolloverCount=0;state=new JSONObject();put(state,"count",0);put(state,"confirmed",0);}
+  put(state,"running",true);put(state,"route",sessionRoute);epoch++;active=true;
+  if(!requireJournal(saved==null?"SESSION_START":"SESSION_RESUME"))return;backgroundRequested=background.isChecked();if(backgroundRequested){try{Intent i=new Intent(this,LoopService.class).putExtra("session",epoch);startForegroundService(i);}catch(Exception e){stop("Αδυναμία υπηρεσίας παρασκηνίου");return;}}else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);background.setEnabled(false);autoRollover.setEnabled(false);strict.setEnabled(false);limit.setEnabled(false);command.setEnabled(false);start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);status.setText("Αυτόματος βρόχος — παρακολούθηση…");((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}
  Runnable ticker=new Runnable(){public void run(){if(active&&canRun()){if(evaluating&&evaluatingSince>0&&SystemClock.elapsedRealtime()-evaluatingSince>=900000)stop("Το WebView δεν απαντά — δεν γίνεται επανάληψη");else if(!evaluating)tick();}h.postDelayed(this,1500);}};
  void tick(){if(rolloverPhase>0){tickRollover();return;}if(!conversation()||!sessionRoute.equals(Uri.parse(web.getUrl()).getPath())){stop("Αλλαγή συνομιλίας — παύση");return;}
   evaluating=true;evaluatingSince=SystemClock.elapsedRealtime();final int token=epoch;JSONObject cfg=new JSONObject();put(cfg,"strict",strict.isChecked());put(cfg,"max",maxSends);put(cfg,"delay",8000);put(cfg,"allowHidden",backgroundAllowed());put(cfg,"rollover",autoRollover.isChecked());
-  eval(engine+"\nvar p=inspect("+JSONObject.quote(command.getText().toString().trim())+").p;return JSON.stringify(decide("+state+","+ "p,Date.now(),"+cfg+"));",raw->{if(token!=epoch||!active||!canRun())return;evaluating=false;evaluatingSince=0;try{JSONObject result=parse(raw);state=result.getJSONObject("state");status.setText(result.optString("reason")+"  •  "+state.optInt("count")+" αποστολές");if(!state.optBoolean("running")){stop(result.optString("reason"));return;}if("send".equals(result.optString("action"))){performSend(false,state.optString("sentTurn"));}else if("rollover".equals(result.optString("action"))){beginRollover();}}catch(Exception e){stop("Αδυναμία ανάλυσης — πάτησε Διαγνωστικά");}});
+  eval(engine+"\nvar p=inspect("+JSONObject.quote(command.getText().toString().trim())+").p;return JSON.stringify(decide("+state+","+ "p,"+SystemClock.elapsedRealtime()+","+cfg+"));",raw->{if(token!=epoch||!active||!canRun())return;evaluating=false;evaluatingSince=0;try{JSONObject result=parse(raw);state=result.getJSONObject("state");status.setText(result.optString("reason")+" • "+state.optInt("confirmed")+"/"+state.optInt("count")+" επιβεβαιωμένες/προσπάθειες");if(!persist(result.optString("reason"),state.optBoolean("running"),false)){stop("Αδυναμία αποθήκευσης — ασφαλής παύση");return;}if(!state.optBoolean("running")){stop(result.optString("reason"));return;}if("send".equals(result.optString("action"))){performSend(false,state.optString("sentTurn"));}else if("rollover".equals(result.optString("action"))){beginRollover();}}catch(Exception e){stop("Αδυναμία ανάλυσης — πάτησε Διαγνωστικά");}});
  }
  boolean allowedRolloverNavigation(String url){
   if(!active||rolloverPhase==0)return false;
@@ -92,7 +123,7 @@ public class MainActivity extends Activity {
    try{JSONObject r=parse(raw);if(!r.optBoolean("ok")||!conversation()||!old.equals(Uri.parse(web.getUrl()).getPath())){stop("Δεν επιβεβαιώθηκε το όριο συνομιλίας");return;}
     rolloverText=r.optString("text");if(rolloverText.isEmpty()){stop("Δεν δημιουργήθηκε εντολή συνέχειας");return;}
     rolloverOldRoute=old;rolloverNewRoute="";rolloverReadySamples=0;rolloverPhase=1;rolloverDeadline=SystemClock.elapsedRealtime()+900000;evaluating=false;evaluatingSince=0;
-    status.setText("Μέγιστο μήκος — άνοιγμα νέας συνομιλίας");web.loadUrl("https://chatgpt.com/");
+    if(!requireJournal("HANDOFF_START"))return;status.setText("Μέγιστο μήκος — άνοιγμα νέας συνομιλίας");web.loadUrl("https://chatgpt.com/");
    }catch(Exception e){stop("Αδυναμία μεταφοράς σημείου συνέχισης");}
   });
  }
@@ -114,9 +145,9 @@ public class MainActivity extends Activity {
       if(r.optBoolean("error")){stop("Επιβεβαιωμένο σφάλμα στο νέο chat — δεν γίνεται επανάληψη");return;}
       if(!expected.equals(Uri.parse(web.getUrl()).getPath())||!r.optBoolean("ready")){rolloverReadySamples=0;status.setText("Νέο chat — αναμονή συγχρονισμού");return;}
       if(++rolloverReadySamples<2){status.setText("Νέο chat — επιβεβαίωση συνέχειας");return;}
-      int count=state.optInt("count")+1;
-      sessionRoute=expected;state=new JSONObject();put(state,"running",true);put(state,"route",expected);put(state,"count",count);put(state,"pending",true);put(state,"sentAt",System.currentTimeMillis());put(state,"sentTurn","");put(state,"sentUser","");put(state,"sentMatches",0);
-      rolloverPhase=0;rolloverText="";rolloverNewRoute="";rolloverReadySamples=0;rolloverCount++;status.setText("Νέα συνομιλία "+rolloverCount+" — "+count+" αποστολές");
+      int count=state.optInt("count")+1;int confirmed=state.optInt("confirmed");int lastConfirmed=state.optInt("lastConfirmedAttempt");
+      sessionRoute=expected;state=new JSONObject();put(state,"confirmed",confirmed);put(state,"lastConfirmedAttempt",lastConfirmed);put(state,"running",true);put(state,"route",expected);put(state,"count",count);put(state,"pending",true);put(state,"sentAt",SystemClock.elapsedRealtime());put(state,"sentTurn","");put(state,"sentUser","");put(state,"sentMatches",0);
+      rolloverPhase=0;rolloverText="";rolloverNewRoute="";rolloverReadySamples=0;rolloverCount++;if(!requireJournal("HANDOFF_COMMIT"))return;status.setText("Νέα συνομιλία "+rolloverCount+" — "+count+" αποστολές");
      }catch(Exception e){stop("Αδυναμία επιβεβαίωσης νέου chat — δεν γίνεται επανάληψη");}
     });
     return;
@@ -132,7 +163,7 @@ public class MainActivity extends Activity {
    if(!rolloverValid(token))return;
    try{JSONObject r=parse(raw);evaluating=false;evaluatingSince=0;if(r.optBoolean("error")||r.optBoolean("draft")){stop("Η νέα συνομιλία δεν είναι κενή ή εμφανίζει σφάλμα");return;}if(!r.optBoolean("ready"))return;
     if(!"/".equals(Uri.parse(web.getUrl()).getPath())){stop("Αλλαγή σελίδας πριν την εισαγωγή");return;}
-    rolloverPhase=2;evaluating=true;evaluatingSince=SystemClock.elapsedRealtime();
+    rolloverPhase=2;if(!requireJournal("HANDOFF_PREPARE"))return;evaluating=true;evaluatingSince=SystemClock.elapsedRealtime();
     final String args=JSONObject.quote(rolloverText)+",\"\",false,"+backgroundAllowed()+",true";
     eval("return JSON.stringify(fillAndSend("+args+"));",filled->{if(!rolloverValid(token))return;try{JSONObject result=parse(filled);if(!result.optBoolean("ok")){stop("Νέο chat: "+result.optString("why"));return;}h.postDelayed(()->clickRollover(token,args,SystemClock.elapsedRealtime()+7000),350);}catch(Exception e){stop("Αδυναμία εισαγωγής σε νέο chat");}});
    }catch(Exception e){stop("Αδυναμία αναγνώρισης νέου chat");}
@@ -143,7 +174,7 @@ public class MainActivity extends Activity {
   if(!"/".equals(Uri.parse(web.getUrl()).getPath())){stop("Αλλαγή σελίδας πριν την αποστολή");return;}
   eval("return JSON.stringify(clickFilled("+args+"));",raw->{if(!rolloverValid(token))return;try{
    JSONObject r=parse(raw);if(!r.optBoolean("ok")){if(r.optBoolean("retry")&&SystemClock.elapsedRealtime()<deadline){h.postDelayed(()->clickRollover(token,args,deadline),400);return;}stop("Νέο chat: "+r.optString("why"));return;}
-   rolloverPhase=3;evaluating=false;evaluatingSince=0;status.setText("Εντολή νέου chat στάλθηκε — αναμονή νέου αναγνωριστικού");
+   rolloverPhase=3;if(!requireJournal("HANDOFF_CLICK"))return;evaluating=false;evaluatingSince=0;status.setText("Εντολή νέου chat στάλθηκε — αναμονή νέου αναγνωριστικού");
   }catch(Exception e){stop("Μη επιβεβαιωμένη αποστολή νέου chat — δεν γίνεται επανάληψη");}});
  }
  void manual(){if(active||evaluating||!foreground||!conversation()){status.setText("Σταμάτησε τον βρόχο και άνοιξε συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Μία δοκιμαστική αποστολή").setMessage("Βεβαιώσου ότι η απάντηση έχει ολοκληρωθεί. Η εφαρμογή θα προσπαθήσει μία φορά να στείλει την εντολή. Σε αποτυχία δεν επαναλαμβάνει.").setPositiveButton("Αποστολή",(d,w)->performSend(true,"")).setNegativeButton("Άκυρο",null).show();}
@@ -153,6 +184,7 @@ public class MainActivity extends Activity {
   final int token=epoch;final String text=command.getText().toString().trim();final String route=Uri.parse(web.getUrl()).getPath();
   if(text.isEmpty()){stop("Κενή εντολή");return;}
   final String args=JSONObject.quote(text)+","+JSONObject.quote(expected)+","+manual+","+(!manual&&backgroundAllowed());
+  if(!manual&&!requireJournal("SUBMISSION_INTENT"))return;
   status.setText("Εισαγωγή εντολής…");
   eval("return JSON.stringify(fillAndSend("+args+"));",raw->{if(!validSend(token,route))return;try{
    JSONObject r=parse(raw);if(!r.optBoolean("ok")){stop("Αποτυχία: "+r.optString("why"));return;}
@@ -173,7 +205,7 @@ public class MainActivity extends Activity {
    }
    status.setText("Το κουμπί πατήθηκε — αναμονή επιβεβαίωσης");
    if(manual)h.postDelayed(()->verifyManual(token,route,beforeUser,beforeTurn,JSONObject.quote(command.getText().toString().trim()),beforeMatches,SystemClock.elapsedRealtime()+900000),700);
-   else {evaluating=false;evaluatingSince=0;put(state,"sentAt",System.currentTimeMillis());}
+   else {evaluating=false;evaluatingSince=0;put(state,"sentAt",SystemClock.elapsedRealtime());requireJournal("CLICK_OBSERVED");}
   }catch(Exception e){stop("Αδυναμία επιβεβαίωσης click — δεν επαναλαμβάνεται");}});
  }
  void verifyManual(int token,String route,String beforeUser,String beforeTurn,String quotedCommand,int previousMatches,long deadline){
