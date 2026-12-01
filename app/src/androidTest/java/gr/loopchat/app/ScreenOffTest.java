@@ -59,9 +59,9 @@ public class ScreenOffTest {
    assertFalse("Emulator screen is off",pm.isInteractive());
    assertTrue("Loop not yet sent at screen lock",onUi(()->activity.state.optInt("count")==0));
    until=SystemClock.elapsedRealtime()+60000;
-   while(SystemClock.elapsedRealtime()<until&&onUi(()->activity.active))SystemClock.sleep(250);
+   while(SystemClock.elapsedRealtime()<until&&onUi(()->activity.active()))SystemClock.sleep(250);
    assertFalse("Screen remains off",pm.isInteractive());
-   assertFalse("Terminal response stopped the loop",onUi(()->activity.active));
+   assertFalse("Terminal response stopped the loop",onUi(()->activity.active()));
    assertTrue("One send counted",onUi(()->activity.state.optInt("count")==1));
    assertTrue("One verified delivery",onUi(()->activity.state.optInt("confirmed")==1));
    assertTrue("Durable terminal state",onUi(()->!activity.journal.load().optBoolean("active")&&activity.journal.load().optJSONObject("state").optInt("confirmed")==1));
