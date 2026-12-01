@@ -35,6 +35,10 @@ const tests=function(decide){
  assert(decide(sc,{...p,commandMatches:2},9000,cfg).state.pending,"same command count not ack");
  assert(decide(sc,{...p,commandMatches:1},9000,cfg).state.pending,"older count not ack");
  assert(decide(sc,{...p,draft:true,commandMatches:3},9000,cfg).state.pending,"draft not cleared");
- return 28;
+ const modernSent={...sent,modernSent:true};
+ assert(decide(modernSent,p,55000,cfg).state.pending,"modern waits for new response if user ID unrecognized");
+ assert(!decide(modernSent,p,620000,cfg).state.running,"modern times out without resend");
+ assert(decide(modernSent,{...p,turn:"new"},80000,cfg).state.pending===false,"new response acknowledges click");
+ return 31;
 };
 console.log(tests(decide)+' engine assertions PASS');
