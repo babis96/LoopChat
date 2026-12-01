@@ -18,19 +18,19 @@ Progress = fully implemented source-level gates / 20 equally weighted gates. Thi
 | 12 Compact mobile control panel and distinct termination | SOURCE | MainActivity |
 | 13 Renderer/process recreation and reconciliation | SOURCE | automatic renderer recreation, saved-session startup hints, explicit recovery, recorded-target handoff review without resending; unknown targets deliberately require user review |
 | 14 Long-run power and background management | SOURCE | adaptive polling, bounded wake lease, timed pause, three resource profiles, battery/thermal/low-memory gates and device diagnostics; physical measurement is part of gate 20 |
-| 15 Network interruption and authentication recovery | PARTIAL | offline wait, fresh check on reconnect, fail-closed connectivity gate, explicit authentication/access/429 notices; main-frame errors and login recovery require review; end-to-end fault injection pending |
+| 15 Network interruption and authentication recovery | SOURCE | ConnectivityGate explicitly tests wait, timeout and reconnect revalidation; pending operations preserved, connectivity failure is fail-closed; authentication/access/429 and main-frame failures require explicit user review, never automatic retry; real network fault testing belongs to gate 20 |
 | 16 Evidence-backed progress and stagnation detection | PARTIAL | completed/repeated-reply telemetry, user-declared milestones, user-selected local SHA-256 evidence matched against independent expected digest; semantic progress and artifact correctness not independently verified |
 | 17 Project queue, scheduling and advanced reporting | SOURCE | persistent local queue with due dates, optional scheduled pause and copyable reports; no autonomous launch of queued tasks |
 | 18 Supported execution interface/API integration | BLOCKED | requires explicit choice of supported service, credentials and billing |
 | 19 Synthetic 1000-cycle and 100 handoff-state tests | SOURCE | tests/reliability.test.js |
-| 20 Full Android integration and physical-device release certification | BLOCKED | earlier V0.3.0 passed 7/7 instrumentation tests; 13-test V0.4.0 suite added; final emulator result and physical-device acceptance pending |
+| 20 Full Android integration and physical-device release certification | BLOCKED | earlier V0.3.0 passed 7/7 instrumentation tests; 14-test V0.4.0 suite added; final emulator result and physical-device acceptance pending |
 
-Source-level gates: 15/20 = 75%. Remaining 5 gates: 3 partial (11,15,16) and 2 blocked (18,20). This is source-level coverage, not a certified reliability percentage. The score is a tracking convention, not a measured percentage of effort or reliability.
+Source-level gates: 16/20 = 80%. Remaining 4 gates: 2 partial (11,16) and 2 blocked (18,20). This is source-level coverage, not a certified reliability percentage. The score is a tracking convention, not a measured percentage of effort or reliability.
 
 ## QA
 - 141 detection, 194 decision and 20 send-selection assertions executed against current JS.
 - 1000 synthetic normal cycles plus 100 synthetic handoff states; 7305 assertions.
-- V0.3.0 signed APK build succeeded; AndroidX runner reported OK (7 tests), including ScreenOffTest, on run 46753100178. The redundant stdout check caused the workflow failure and was replaced by the runner result and class-presence checks. V0.4.0 adds six instrumentation tests (13 total), including lifecycle transitions, resource policy, known SHA-256 vectors and recorded-target handoff reconciliation. Final build and emulator status must be checked before release.
+- V0.3.0 signed APK build succeeded; AndroidX runner reported OK (7 tests), including ScreenOffTest, on run 46753100178. The redundant stdout check caused the workflow failure and was replaced by the runner result and class-presence checks. V0.4.0 adds seven instrumentation tests (14 total), including lifecycle transitions, resource policy, known SHA-256 vectors recorded-target handoff reconciliation and offline/reconnect policy. The fixture now waits for both native and document route synchronization; the new suite still needs a green end-to-end run. Final build and emulator status must be checked before release.
 - Real device, live service behavior, energy and network recovery remain uncertified.
 - No service quota bypass or new paid API integration is included.
 
