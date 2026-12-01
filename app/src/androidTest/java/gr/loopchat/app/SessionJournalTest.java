@@ -34,4 +34,21 @@ public class SessionJournalTest {
   assertEquals(150,journal.load().getJSONArray("events").length());assertEquals(2,journal.archive().length());
  }
  @Test public void testCommandFingerprint(){assertEquals(SessionJournal.digest("test"),SessionJournal.digest("test"));assertFalse(SessionJournal.digest("test").equals(SessionJournal.digest("other")));}
+
+ @Test public void testQueueDueAndDone()throws Exception{
+  JSONObject a=ProjectQueue.item("QA","ready",100),b=ProjectQueue.item("QA","later",1000);JSONArray items=new JSONArray().put(a).put(b);
+  assertEquals(1,ProjectQueue.dueCount(items,500));
+  JSONArray completed=ProjectQueue.update(items,a.getString("id"),false);
+  assertEquals(0,ProjectQueue.dueCount(completed,500));
+  assertTrue(completed.getJSONObject(0).getBoolean("done"));
+  assertEquals(1,ProjectQueue.update(completed,b.getString("id"),true).length());
+ }
+ @Test public void testProjectContextRequiresOptIn()throws Exception{
+  Context c=getContext();android.content.SharedPreferences prefs=c.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE);
+  String previous=prefs.getString("current","LoopChat"),name="QA-"+SessionJournal.newId();
+  try{JSONObject j=new JSONObject().put("mode","Design").put("mission","Fixture mission");assertTrue(prefs.edit().putString("current",name).putString("project:"+name,j.toString()).commit());
+   assertEquals("base",ProjectNotes.commandFor(c,"base",false));
+   String prompt=ProjectNotes.commandFor(c,"base",true);assertTrue(prompt.startsWith("base"));assertTrue(prompt.contains("Fixture mission"));assertTrue(prompt.contains("Design only."));
+  }finally{prefs.edit().putString("current",previous).remove("project:"+name).commit();}
+ }
 }
