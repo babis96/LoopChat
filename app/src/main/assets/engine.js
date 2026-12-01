@@ -1,7 +1,15 @@
 function decide(s,p,now,cfg){
   const out=(state,action,reason)=>({state,action,reason});
   if(!s.running)return out(s,"none","Παύση");
-  if(!p.ok||!p.route||p.route!==s.route||p.error||(p.hidden&&cfg.allowHidden!==true))return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας, σφάλμα ή μη ασφαλής κατάσταση");
+  if(!p.ok||!p.route||p.route!==s.route)return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας ή μη έγκυρη διεύθυνση");
+  if(p.error)return out({...s,running:false},"none","Παύση: επιβεβαιωμένο σφάλμα ιστοσελίδας");
+  if(p.hidden&&cfg.allowHidden!==true)return out({...s,running:false},"none","Παύση: μη επιτρεπόμενη λειτουργία στο παρασκήνιο");
+  if(p.alertUnconfirmed){
+    const alertSince=s.alertSince||now;
+    if(now-alertSince>=30000)return out({...s,running:false},"none","Παύση: επίμονη μη αναγνωρίσιμη ειδοποίηση");
+    return out({...s,alertSince,stableSince:0},"none","Αναμονή εκκαθάρισης προσωρινής ειδοποίησης");
+  }
+  s={...s,alertSince:0};
   if(p.conversationFull&&!p.busy){
     if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
     if(cfg.rollover!==true)return out({...s,running:false},"none","Η συνομιλία έφτασε στο μέγιστο μήκος");
