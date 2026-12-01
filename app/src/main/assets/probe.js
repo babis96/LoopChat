@@ -1,11 +1,34 @@
 
 function normalizeDraft(value){return String(value??"").replace(/[\u200b-\u200f\u2060\ufeff]/g,"").trim();}
+function editablePlainText(node){
+ if(!node)return "";
+ if(node.nodeType===3)return node.nodeValue||"";
+ if(node.tagName==="BR")return "\n";
+ if(!node.childNodes)return node.textContent||"";
+ const block=/^(DIV|P|LI|UL|OL|PRE|BLOCKQUOTE|H[1-6]|SECTION|ARTICLE)$/;
+ let out="",previousBlock=false;
+ for(const child of Array.from(node.childNodes)){
+   const currentBlock=block.test(child.tagName||"");
+   if(out&&(currentBlock||previousBlock)&&!out.endsWith("\n"))out+="\n";
+   out+=editablePlainText(child);
+   previousBlock=currentBlock;
+ }
+ return out;
+}
 function editorText(editor){
  if(!editor)return "";
  if(typeof editor.value==="string")return normalizeDraft(editor.value);
  const clone=editor.cloneNode(true);
  clone.querySelectorAll('[data-placeholder-only="true"],[data-is-placeholder="true"],[aria-hidden="true"],.ProseMirror-trailingBreak,.placeholder-decoration').forEach(e=>e.remove());
- return normalizeDraft(clone.textContent);
+ return normalizeDraft(editablePlainText(clone));
+}
+function draftMatches(editor,expected){
+ const wanted=normalizeDraft(expected);
+ const actual=editorText(editor);
+ if(!wanted||!actual)return false;
+ // Web editors can render a paragraph break as a newline, blank line or other whitespace.
+ // Never remove a word, punctuation mark or space separating words.
+ return comparableText(actual)===comparableText(wanted);
 }
 function markerLine(value){
  const line=String(value??"").trim().split(/\n/).at(-1)?.trim().replace(/^\x60|\x60$/g,"")||"";
@@ -234,15 +257,14 @@ function fillAndSend(text,expected,manual,allowHidden=false){
  }else{
   if(!editor.ownerDocument.execCommand("insertText",false,text))return {ok:false,why:"Editor insertion not supported"};
  }
- const actual=editorText(editor);
- if(actual!==normalizeDraft(text))return {ok:false,why:"Text not confirmed; inspect composer"};
+ if(!draftMatches(editor,text))return {ok:false,why:"Text not confirmed; inspect composer (expected "+normalizeDraft(text).length+", observed "+editorText(editor).length+" characters)"};
  return {ok:true,why:"filled",user:p.user,turn:p.turn,commandMatches:p.commandMatches};
 }
 function clickFilled(text,expected,manual,allowHidden=false){
  const {p,editor,send}=inspect();
  if(!p.ok||(p.hidden&&(manual||allowHidden!==true))||p.error||p.busy||!editor)return {ok:false,why:"Composer no longer safe"};
  if(!manual&&!sameAnswerForClick(p,expected))return {ok:false,why:"Answer changed; draft retained"};
- if(editorText(editor)!==normalizeDraft(text))return {ok:false,why:"Draft changed"};
+ if(!draftMatches(editor,text))return {ok:false,why:"Draft changed"};
  if(!send||!p.send)return {ok:false,retry:true,why:"Send button not ready; draft retained"};
  send.click();
  return {ok:true,why:"clicked"};
