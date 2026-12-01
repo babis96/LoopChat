@@ -39,7 +39,19 @@ public class ScreenOffTest {
   scenario.onActivity(a->activity=a);
   PowerManager pm=(PowerManager)activity.getSystemService(Context.POWER_SERVICE);
   try{
-   ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.stopLoading();activity.web.getSettings().setBlockNetworkLoads(true);activity.web.loadDataWithBaseURL("https://chatgpt.com/c/loopchat-qa",FIXTURE,"text/html","UTF-8","https://chatgpt.com/c/loopchat-qa");});
+   ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.stopLoading();
+    // Intercept the fixture only in instrumentation; no request is sent to ChatGPT.
+    android.webkit.WebViewClient production=activity.web.getWebViewClient();
+    activity.web.setWebViewClient(new android.webkit.WebViewClient(){
+     @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView v,android.webkit.WebResourceRequest r){
+      byte[] bytes=(r.isForMainFrame()&&"https://chatgpt.com/c/loopchat-qa".equals(r.getUrl().toString())?FIXTURE:"").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+      return new android.webkit.WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream(bytes));
+     }
+     @Override public void onPageStarted(android.webkit.WebView v,String url,android.graphics.Bitmap icon){production.onPageStarted(v,url,icon);}
+     @Override public void onReceivedError(android.webkit.WebView v,android.webkit.WebResourceRequest r,android.webkit.WebResourceError e){production.onReceivedError(v,r,e);}
+    });
+    activity.web.getSettings().setBlockNetworkLoads(false);
+    activity.web.loadUrl("https://chatgpt.com/c/loopchat-qa");});
    long until=SystemClock.elapsedRealtime()+30000;
    boolean ready=false;
    while(SystemClock.elapsedRealtime()<until){
