@@ -8,7 +8,7 @@ const tests=function(decide){
  a=decide(a.state,p,8200,cfg);assert(a.action==="send","stable send");
  const sent=a.state;
  assert(decide(sent,p,9000,cfg).action==="none","duplicate");
- assert(!decide(sent,p,55000,cfg).state.running,"timeout");
+ assert(!decide(sent,p,910000,cfg).state.running,"timeout");
  let b=decide(sent,{...p,busy:true},9000,cfg);assert(b.action==="none","busy");
  b=decide(b.state,p,18000,cfg);assert(b.action==="none","old answer");
  b=decide(b.state,{...p,turn:"b"},19000,cfg);assert(b.action==="none","new stable");
@@ -24,11 +24,11 @@ const tests=function(decide){
  assert(decide(s,{...p,complete:false},100,cfg).action==="none","uncertain");
  let unknown=decide(s,{...p,complete:false},100,cfg);
  assert(unknown.state.running,"unknown temporary");
- assert(!decide(unknown.state,{...p,complete:false},120101,cfg).state.running,"unknown timeout");
+ assert(!decide(unknown.state,{...p,complete:false},900101,cfg).state.running,"unknown timeout");
  assert(decide(unknown.state,{...p,busy:true},120101,cfg).state.unknownSince===0,"busy resets unknown");
  assert(decide(sent,{...p,draft:true},9000,cfg).state.running,"pending own draft transient");
  assert(decide(sent,{...p,draft:true},9000,cfg).action==="none","pending draft no repeat");
- assert(!decide(sent,{...p,draft:true},55000,cfg).state.running,"pending draft timeout");
+ assert(!decide(sent,{...p,draft:true},910000,cfg).state.running,"pending draft timeout");
  assert(decide(sent,{...p,turn:"",user:""},9000,cfg).state.pending,"missing IDs not acknowledgment");
  const sc={...sent,sentMatches:2};
  assert(decide(sc,{...p,commandMatches:3},9000,cfg).state.pending===false,"new exact command acknowledgment");
@@ -37,8 +37,12 @@ const tests=function(decide){
  assert(decide(sc,{...p,draft:true,commandMatches:3},9000,cfg).state.pending,"draft not cleared");
  const modernSent={...sent,modernSent:true};
  assert(decide(modernSent,p,55000,cfg).state.pending,"modern waits for new response if user ID unrecognized");
- assert(!decide(modernSent,p,620000,cfg).state.running,"modern times out without resend");
+ assert(!decide(modernSent,p,910000,cfg).state.running,"modern times out without resend");
  assert(decide(modernSent,{...p,turn:"new"},80000,cfg).state.pending===false,"new response acknowledges click");
- return 31;
+ assert(decide(sent,p,899000,cfg).state.pending,"legacy acknowledges for 15 minutes");
+ assert(decide(modernSent,p,899000,cfg).state.pending,"modern acknowledges for 15 minutes");
+ assert(decide(unknown.state,{...p,complete:false},899000,cfg).state.running,"unknown waits 15 minutes");
+ assert(decide(s,{...p,editor:false},100,cfg).reason==="Αναμονή αναγνώρισης πεδίου εισαγωγής","precise editor status");
+ return 35;
 };
 console.log(tests(decide)+' engine assertions PASS');
