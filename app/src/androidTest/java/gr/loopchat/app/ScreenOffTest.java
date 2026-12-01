@@ -1,0 +1,67 @@
+package gr.loopchat.app;
+
+import android.test.ActivityInstrumentationTestCase2;
+import android.content.Context;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.os.ParcelFileDescriptor;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+public class ScreenOffTest extends ActivityInstrumentationTestCase2<MainActivity> {
+ public ScreenOffTest(){super(MainActivity.class);}
+ private MainActivity activity;
+ private static final String FIXTURE="<html><body>"
+  +"<article data-chatgpt-assistant-response><div data-response-body><p data-chatgpt-selection-message-id='qa-first'>TB_CONTINUE</p></div><div><button>A</button><button>B</button><button>C</button></div></article>"
+  +"<form><textarea id='prompt-textarea' name='prompt'></textarea><button type='button' data-testid='send-button' onclick='sent()'>Send</button></form>"
+  +"<script>window.qaSends=0;function sent(){window.qaSends++;document.getElementById('prompt-textarea').value='';const p=document.querySelector('[data-chatgpt-selection-message-id]');p.setAttribute('data-chatgpt-selection-message-id','qa-next');p.innerText='TB_COMPLETE';}</script></body></html>";
+ private void ui(Runnable r){getInstrumentation().runOnMainSync(r);}
+ private String eval(String code)throws Exception{
+  AtomicReference<String> result=new AtomicReference<>("");
+  CountDownLatch done=new CountDownLatch(1);
+  ui(()->activity.web.evaluateJavascript(code,v->{result.set(v);done.countDown();}));
+  assertTrue("WebView evaluation timed out",done.await(15,TimeUnit.SECONDS));
+  return result.get();
+ }
+ private boolean onUi(java.util.function.BooleanSupplier f){
+  AtomicBoolean r=new AtomicBoolean();ui(()->r.set(f.getAsBoolean()));return r.get();
+ }
+ private void shell(String cmd)throws Exception{try(ParcelFileDescriptor p=getInstrumentation().getUiAutomation().executeShellCommand(cmd)){try(java.io.InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(p)){byte[] b=new byte[512];while(in.read(b)!=-1){}}}}
+ public void testScreenOffLoopAndTerminalStop()throws Exception{
+  activity=getActivity();
+  PowerManager pm=(PowerManager)activity.getSystemService(Context.POWER_SERVICE);
+  try{
+   ui(()->{activity.stop("Fixture");activity.web.getSettings().setBlockNetworkLoads(true);activity.web.loadDataWithBaseURL("https://chatgpt.com/c/loopchat-qa",FIXTURE,"text/html","UTF-8","https://chatgpt.com/c/loopchat-qa");});
+   long until=SystemClock.elapsedRealtime()+30000;
+   boolean ready=false;
+   while(SystemClock.elapsedRealtime()<until){
+    String v=eval("document.readyState==='complete' && typeof window.qaSends==='number' && location.pathname==='/c/loopchat-qa'");
+    if("true".equals(v)){ready=true;break;}SystemClock.sleep(500);
+   }
+   assertTrue("Offline fixture did not load",ready);
+   assertTrue("Existing conversation recognized",onUi(()->activity.conversation()));
+   assertTrue("Unlimited default",onUi(()->activity.maxSends==0));
+   ui(()->{activity.background.setChecked(true);activity.strict.setChecked(true);activity.begin();});
+   until=SystemClock.elapsedRealtime()+5000;
+   while(SystemClock.elapsedRealtime()<until&&!onUi(()->activity.backgroundAllowed()))SystemClock.sleep(100);
+   assertTrue("Foreground service started",onUi(()->activity.backgroundAllowed()));
+   shell("input keyevent 223");
+   until=SystemClock.elapsedRealtime()+5000;
+   while(SystemClock.elapsedRealtime()<until&&pm.isInteractive())SystemClock.sleep(100);
+   assertFalse("Emulator screen is off",pm.isInteractive());
+   assertTrue("Loop not yet sent at screen lock",onUi(()->activity.state.optInt("count")==0));
+   until=SystemClock.elapsedRealtime()+60000;
+   while(SystemClock.elapsedRealtime()<until&&onUi(()->activity.active))SystemClock.sleep(250);
+   assertFalse("Screen remains off",pm.isInteractive());
+   assertFalse("Terminal response stopped the loop",onUi(()->activity.active));
+   assertTrue("One send counted",onUi(()->activity.state.optInt("count")==1));
+   assertTrue("TB_COMPLETE detected",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
+   shell("input keyevent 224");shell("wm dismiss-keyguard");SystemClock.sleep(1500);
+   assertEquals("Fixture received exactly one click","1",eval("window.qaSends"));
+   assertFalse("Service released",onUi(()->activity.backgroundAllowed()));
+   System.out.println("SCREEN_OFF_FIXTURE_PASS");
+  }finally{shell("input keyevent 224");shell("wm dismiss-keyguard");ui(()->activity.stop("QA ended"));}
+ }
+}
