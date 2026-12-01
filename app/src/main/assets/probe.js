@@ -1,4 +1,4 @@
-function(meta,scoped){
+function classify(meta,scoped){
  const label=(meta.label+" "+meta.title).trim().toLowerCase();
  const negative=/voice|audio|microphone|dictat|stop|cancel|attach|φων|μικρόφων|διακοπ|ακύρω|allega|voce|interrompi|annulla/.test(label);
  if(negative||/stop|voice|audio|dictat|attach/i.test(meta.testid))return 0;
@@ -8,7 +8,7 @@ function(meta,scoped){
  if(scoped&&meta.type==="submit"&&!label)return 1;
  return 0;
 }
-function(candidates){const sorted=candidates.filter(x=>x.score>0).sort((a,b)=>b.score-a.score);return sorted.length&&(!sorted[1]||sorted[0].score>sorted[1].score)?sorted[0]:null;}
+function choose(candidates){const sorted=candidates.filter(x=>x.score>0).sort((a,b)=>b.score-a.score);return sorted.length&&(!sorted[1]||sorted[0].score>sorted[1].score)?sorted[0]:null;}
 
 function inspect(){
  const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden"&&getComputedStyle(e).display!=="none";
