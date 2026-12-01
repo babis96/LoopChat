@@ -17,13 +17,23 @@ function decide(s,p,now,cfg){
     if(p.draft&&!p.ownDraft)return out({...s,running:false},"none","Παύση: υπάρχει μη αναγνωρισμένο κείμενο στο πεδίο");
     return out({...s,pending:false,waitingNew:false,stableSince:0,unknownSince:0,staleSince:0},"rollover","Μέγιστο μήκος συνομιλίας — συνέχεια σε νέο chat");
   }
+  const newEvidence=!!((p.turn&&p.turn!==s.sentTurn)||(p.user&&p.user!==s.sentUser)||(Number.isInteger(p.commandMatches)&&Number.isInteger(s.sentMatches)&&p.commandMatches>s.sentMatches));
+  if((s.pending||s.waitingNew)&&!p.draft&&newEvidence&&(s.lastConfirmedAttempt||0)<s.count){
+    s={...s,confirmed:(s.confirmed||0)+1,lastConfirmedAttempt:s.count};
+  }
   if(s.pending){
-    if(!p.draft&&(p.busy||(p.turn&&p.turn!==s.sentTurn)||(p.user&&p.user!==s.sentUser)||(Number.isInteger(p.commandMatches)&&Number.isInteger(s.sentMatches)&&p.commandMatches>s.sentMatches))) s={...s,pending:false,waitingNew:true,stableSince:0};
+    if(!p.draft&&(p.busy||newEvidence)) s={...s,pending:false,waitingNew:true,stableSince:0};
     else if(now-s.sentAt>900000)return out({...s,running:false},"none","Δεν επιβεβαιώθηκε αποστολή. Δεν γίνεται επανάληψη.");
     else return out(s,"none","Αναμονή επιβεβαίωσης αποστολής");
   }
   if(p.draft)return out({...s,running:false},"none","Παύση: υπάρχει κείμενο στο πεδίο");
-  if(p.busy)return out({...s,sawBusy:true,stableSince:0,unknownSince:0},"none","Παραγωγή απάντησης…");
+  if(p.busy){
+    const changed=s.busyRevision!==(p.revision||"");
+    const busySince=changed||!s.busySince?now:s.busySince;
+    if(now-busySince>=900000)return out({...s,running:false},"none","Παύση: δεν επιβεβαιώθηκε πρόοδος παραγωγής για 15 λεπτά");
+    return out({...s,sawBusy:true,busySince,busyRevision:p.revision||"",stableSince:0,unknownSince:0},"none","Παραγωγή απάντησης…");
+  }
+  s={...s,busySince:0};
   if(!p.complete||!p.turn||!p.editor){
     const unknownSince=s.unknownSince||now;
     if(now-unknownSince>=900000)return out({...s,running:false},"none","Μη αναγνωρίσιμη κατάσταση — πάτησε Διαγνωστικά");
@@ -39,7 +49,7 @@ function decide(s,p,now,cfg){
   if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
   if(cfg.strict&&p.marker!=="TB_CONTINUE")return out({...s,running:false},"none","Δεν υπάρχει τελικό σήμα TB_CONTINUE");
   if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
-  if(s.lastKey!==p.turn||!s.stableSince)return out({...s,lastKey:p.turn,stableSince:now},"none","Επιβεβαίωση σταθερής κατάστασης");
+  if(s.lastKey!==p.turn||s.lastRevision!==(p.revision||"")||!s.stableSince)return out({...s,lastKey:p.turn,lastRevision:p.revision||"",stableSince:now},"none","Επιβεβαίωση σταθερής κατάστασης");
   if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση σταθερής κατάστασης");
   return out({...s,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentUser:p.user,sentMatches:p.commandMatches??0,modernSent:!!p.structure?.modernResponses,count:s.count+1,stableSince:0},"send","Αποστολή εντολής");
 }
