@@ -74,4 +74,18 @@ const scoped=(q,scope)=>q==='button,[role="button"]'?(scope===outer?actions:[]):
 eq(ctx.responseToolbar(latest,body2,scoped,()=>true),true);
 eq(ctx.responseToolbar(latest,body2,(q,scope)=>q==='[data-chatgpt-assistant-response]'&&scope===outer?[latest,{}]:scoped(q,scope),()=>true),false);
 eq(ctx.responseToolbar(latest,body2,(q,scope)=>q.startsWith('form,')&&scope===outer?[{}]:scoped(q,scope),()=>true),false);
+const paragraph={children:[{}],innerText:"TB_CONTINUE",matches:q=>q==="p,li"};
+const contentsSpan={...leaf,parentElement:paragraph};
+eq(ctx.terminalResponseMarker({...body,querySelectorAll:()=>[contentsSpan]},e=>e===paragraph),"TB_CONTINUE");
+eq(ctx.terminalResponseMarker({...body,querySelectorAll:()=>[contentsSpan]},()=>false),"");
+eq(ctx.terminalResponseMarker({...body,querySelectorAll:()=>[{...contentsSpan,parentElement:{...paragraph,innerText:"quoted TB_CONTINUE"}}]},()=>true),"");
+const composer={matches:q=>q.startsWith("form,")},message={matches:q=>q.includes("data-chatgpt-assistant-response")};
+const edit1={parentElement:composer},edit2={parentElement:message};
+eq(ctx.selectEditor([edit1,edit2]),edit1);
+eq(ctx.selectEditor([edit1,{}]),edit1);
+eq(ctx.selectEditor([edit1,{parentElement:composer}]),null);
+const nestedEdit={parentElement:edit1};
+eq(ctx.selectEditor([edit1,nestedEdit]),nestedEdit);
+const identified={id:"prompt-textarea",parentElement:composer};
+eq(ctx.selectEditor([edit1,identified]),identified);
 console.log(n+" detection assertions PASS");
