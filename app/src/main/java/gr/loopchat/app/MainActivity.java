@@ -14,7 +14,7 @@ public class MainActivity extends Activity {
  WebView web; TextView status,diag; EditText command; Button limit; int maxSends=0; String lastMode="Καμία εκτέλεση"; int beforeMatches=0; CheckBox strict,background; boolean backgroundRequested=false; long evaluatingSince=0;
  Button start,pause,test; Handler h=new Handler(Looper.getMainLooper());
  String engine="",probe="",sessionRoute=""; JSONObject state=new JSONObject(); boolean active=false, foreground=false, evaluating=false; int epoch=0; 
- static final String DEFAULT="Συνέχισε με το τελευταίο εκκρεμές prompt του ΤΒ. Εκτέλεσέ το άμεσα, κάνε QA και συνέχισε. Τελευταία γραμμή: TB_CONTINUE αν εκκρεμεί εκτελέσιμο prompt, TB_COMPLETE αν ολοκληρώθηκε, TB_BLOCKED αν απαιτείται παρέμβαση.";
+ static final String DEFAULT="Συνέχισε με το τελευταίο εκκρεμές prompt του ΤΒ. Εκτέλεσέ το άμεσα, κάνε QA, συγκάλεσε ξανά την επιτροπή, δημιούργησε νέο prompt και ΕΚΤΕΛΕΣΕ ΚΑΙ ΑΥΤΟ στην ίδια απάντηση, σαν να το είχα υποβάλει εγώ.\n\nΣτόχευσε σε τουλάχιστον 5 πλήρεις εσωτερικούς κύκλους ανά απάντηση και συνέχισε πέρα από τους 5 όσο υπάρχουν διαθέσιμοι πόροι και εκτελέσιμη εργασία.\n\nΜην τερματίζεις απλώς επειδή ολοκληρώθηκε ένας κύκλος ή δημιουργήθηκε νέο prompt. Αν αποτύχει μια μέθοδος, δοκίμασε αμέσως την επόμενη. Στο τέλος ανέφερε τον πραγματικό αριθμό εκτελεσμένων prompts και τον συγκεκριμένο λόγο τερματισμού.\n\nΤελευταία γραμμή: TB_CONTINUE αν εκκρεμεί εκτελέσιμο prompt, TB_COMPLETE αν ολοκληρώθηκε το έργο, TB_BLOCKED αν απαιτείται παρέμβαση.";
  int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  String asset(String name)throws Exception{try(InputStream in=getAssets().open(name);ByteArrayOutputStream b=new ByteArrayOutputStream()){byte[] x=new byte[4096];int n;while((n=in.read(x))!=-1)b.write(x,0,n);return b.toString("UTF-8");}}
  void put(JSONObject j,String k,Object v){try{j.put(k,v);}catch(Exception e){throw new IllegalStateException(e);}}
@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
   try{engine=asset("engine.js");probe=asset("probe.js");}catch(Exception e){throw new RuntimeException(e);}
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(Color.rgb(17,26,38));
   root.setPadding(0,dp(4),0,0);
-  TextView title=new TextView(this);title.setText("LoopChat 0.1.11  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
+  TextView title=new TextView(this);title.setText("LoopChat 0.1.12  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
   LinearLayout nav=row();btn("Αρχική",nav,()->{stop("Παύση");if(web!=null)web.loadUrl("https://chatgpt.com/");else recreate();});btn("Ανανέωση",nav,()->{stop("Παύση");if(web!=null)web.reload();else recreate();});btn("Διαγνωστικά",nav,()->diagnostic());root.addView(nav);
   web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));web.setBackgroundColor(Color.WHITE);
   WebSettings w=web.getSettings();w.setJavaScriptEnabled(true);w.setDomStorageEnabled(true);w.setAllowFileAccess(false);w.setAllowContentAccess(false);w.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);w.setJavaScriptCanOpenWindowsAutomatically(false);w.setSupportMultipleWindows(false);
@@ -52,10 +52,18 @@ public class MainActivity extends Activity {
   limit.setOnClickListener(v->{if(active||evaluating)return;final String[] choices={"Απεριόριστα","1","3","5","10","20","50","100"};new AlertDialog.Builder(this).setTitle("Μέγιστες αποστολές").setItems(choices,(d,i)->{maxSends=i==0?0:Integer.parseInt(choices[i]);limit.setText(maxSends==0?"Απεριόριστα":"Όριο: "+maxSends);}).show();});
   options.addView(limit,new LinearLayout.LayoutParams(dp(140),-2));panel.addView(options);
   background=new CheckBox(this);background.setText("Συνέχεια με σβηστή οθόνη (δοκιμαστικό)");background.setTextColor(Color.WHITE);background.setChecked(true);panel.addView(background);
-  command=new EditText(this);command.setText(DEFAULT);command.setTextColor(Color.WHITE);command.setTextSize(13);command.setMaxLines(2);command.setVisibility(View.GONE);panel.addView(command);
+  command=new EditText(this);command.setText(getPreferences(MODE_PRIVATE).getString("loop_command_v2",DEFAULT));command.setTextColor(Color.WHITE);command.setTextSize(13);command.setMaxLines(2);command.setVisibility(View.GONE);panel.addView(command);
   LinearLayout buttons=row();start=btn("Έναρξη",buttons,()->begin());pause=btn("Παύση",buttons,()->stop("Χειροκίνητη παύση"));test=btn("Δοκιμή 1",buttons,()->manual());panel.addView(buttons);pause.setEnabled(false);
-  LinearLayout settings=row();btn("Ρύθμιση εντολής",settings,()->command.setVisibility(command.getVisibility()==View.GONE?View.VISIBLE:View.GONE));btn("Αντιγραφή εντολής",settings,()->copy(command.getText().toString()));panel.addView(settings);
+  LinearLayout settings=row();btn("Ρύθμιση εντολής",settings,()->editCommand());btn("Αντιγραφή εντολής",settings,()->copy(command.getText().toString()));panel.addView(settings);
   setContentView(root);web.loadUrl("https://chatgpt.com/");h.postDelayed(ticker,1500);
+ }
+ void editCommand(){
+  if(active||evaluating){status.setText("Πάτησε Παύση πριν αλλάξεις εντολή");return;}
+  LinearLayout layout=new LinearLayout(this);layout.setOrientation(1);layout.setPadding(dp(16),dp(8),dp(16),0);
+  EditText field=new EditText(this);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setGravity(Gravity.TOP);field.setText(command.getText().toString());field.setMinLines(5);field.setMaxLines(10);layout.addView(field,new LinearLayout.LayoutParams(-1,-2));
+  Button paste=new Button(this);paste.setText("Επικόλληση");paste.setOnClickListener(v->{android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(c.hasPrimaryClip()&&c.getPrimaryClip()!=null&&c.getPrimaryClip().getItemCount()>0)field.setText(c.getPrimaryClip().getItemAt(0).coerceToText(this));});layout.addView(paste);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Εντολή ΤΒ").setView(layout).setPositiveButton("Αποθήκευση",null).setNeutralButton("Προεπιλογή",null).setNegativeButton("Άκυρο",null).create();
+  dialog.setOnShowListener(d->{dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->field.setText(DEFAULT));dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String value=field.getText().toString().trim();if(value.isEmpty()){field.setError("Η εντολή δεν μπορεί να είναι κενή");return;}command.setText(value);getPreferences(MODE_PRIVATE).edit().putString("loop_command_v2",value).apply();dialog.dismiss();status.setText("Η εντολή αποθηκεύτηκε");});});dialog.show();
  }
  void copy(String s){((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("LoopChat",s));Toast.makeText(this,"Αντιγράφηκε",Toast.LENGTH_SHORT).show();}
  JSONObject parse(String raw)throws Exception{Object o=new JSONTokener(raw).nextValue();if(o instanceof String)return new JSONObject((String)o);if(o instanceof JSONObject)return (JSONObject)o;throw new JSONException("No result");}
