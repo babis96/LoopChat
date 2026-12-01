@@ -1,0 +1,20 @@
+package gr.loopchat.app;
+
+final class ResourcePolicy {
+ enum Profile { NORMAL, ECONOMY, LONG_SESSION }
+ static long polling(Profile p,boolean active,boolean generating,boolean offline){
+  if(!active)return 5000;
+  if(offline)return 5000;
+  if(p==Profile.ECONOMY)return generating?10000:3000;
+  if(p==Profile.LONG_SESSION)return generating?8000:2000;
+  return generating?5000:1500;
+ }
+ static String pauseReason(Profile p,int battery,boolean charging,int thermal,boolean lowMemory){
+  if(lowMemory)return "Χαμηλή διαθέσιμη μνήμη — ασφαλής παύση";
+  if(thermal>=4)return "Υπερθέρμανση συσκευής — ασφαλής παύση";
+  int min=p==Profile.ECONOMY?20:p==Profile.LONG_SESSION?15:10;
+  if(!charging&&battery>=0&&battery<=min)return "Χαμηλή μπαταρία ("+battery+"%) — ασφαλής παύση";
+  return "";
+ }
+ static Profile parse(String p){try{return Profile.valueOf(p);}catch(Exception e){return Profile.NORMAL;}}
+}
