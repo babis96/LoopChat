@@ -1,6 +1,7 @@
 const fs=require('node:fs');const vm=require('node:vm');const assert=require('node:assert/strict');const ctx={};vm.createContext(ctx);vm.runInContext(fs.readFileSync('app/src/main/assets/probe.js','utf8'),ctx);
 const m={id:'',testid:'',label:'',title:'',type:''};let n=0;const eq=(a,b)=>{assert.equal(a,b);n++};
-eq(ctx.classify({...m,testid:'send-button'},false),4);
+eq(ctx.classify({...m,testid:'send-button'},false),0);
+eq(ctx.classify({...m,testid:'send-button'},true),4);
 eq(ctx.classify({...m,label:'Send'},true),3);
 eq(ctx.classify({...m,label:'In via'},true),0);
 eq(ctx.classify({...m,label:'Αποστολή'},true),3);
