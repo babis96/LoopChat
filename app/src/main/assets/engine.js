@@ -31,7 +31,9 @@ function decide(s,p,now,cfg){
       const sameUser=!!s.recoveryUser&&p.user===s.recoveryUser&&!String(p.user).startsWith("mounted:");
       const answerChanged=!!p.turn&&!String(p.turn).startsWith("mounted:")&&!!p.revision&&
         (p.turn!==s.recoveryTurn||p.revision!==s.recoveryRevision);
-      if(s.count!==0||s.pending||s.waitingNew||!sameUser||!answerChanged||!p.complete||!p.editor||p.busy)
+      const sameBusyAssistant=s.recoverySawBusy===true&&!s.recoveryUser&&!!s.recoveryTurn&&p.turn===s.recoveryTurn&&
+        !String(p.turn).startsWith("mounted:")&&!!s.recoveryRevision&&!!p.revision&&p.revision!==s.recoveryRevision;
+      if(s.count!==0||s.pending||s.waitingNew||(!sameUser&&!sameBusyAssistant)||!answerChanged||!p.complete||!p.editor||p.busy)
         return out({...s,stableSince:0},"none","Ανάκτηση πρώτης απάντησης: αναμονή ασφαλούς ολοκλήρωσης");
       if(p.conversationFull)return out({...s,running:false},"none","Ανάκτηση: όριο συνομιλίας — ασφαλής παύση");
     }else{
@@ -100,6 +102,6 @@ function decide(s,p,now,cfg){
   if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
   if(s.lastKey!==p.turn||s.lastRevision!==(p.revision||"")||!s.stableSince)return out({...s,lastKey:p.turn,lastRevision:p.revision||"",stableSince:now},"none","Επιβεβαίωση σταθερής κατάστασης");
   if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση σταθερής κατάστασης");
-  return out({...s,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
+  return out({...s,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",recoverySawBusy:false,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
 }
 if(typeof module!=='undefined')module.exports=decide;
