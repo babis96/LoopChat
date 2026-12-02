@@ -6,10 +6,11 @@ final class ConnectivityGate {
  private long since=-1;
  boolean offline(){return since>=0;}
  void reset(){since=-1;}
- Result observe(boolean connected,long now){
+ Result observe(boolean connected,long now){return observe(connected,now,false);}
+ Result observe(boolean connected,long now,boolean keepWaiting){
   if(!connected){
    if(since<0||now<since)since=now;
-   return now-since>=900000L?Result.TIMEOUT:Result.WAIT;
+   return !keepWaiting&&now-since>=900000L?Result.TIMEOUT:Result.WAIT;
   }
   if(since>=0){since=-1;return Result.REVALIDATE;}
   return Result.READY;
