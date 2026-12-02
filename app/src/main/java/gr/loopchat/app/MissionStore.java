@@ -9,7 +9,8 @@ final class MissionStore {
  static final int MAX_MISSIONS=50, MAX_BYTES=256000;
  private final SharedPreferences prefs;
  private static final Object LOCK=new Object();
- MissionStore(Context c){prefs=c.getSharedPreferences("loopchat_missions_v1",Context.MODE_PRIVATE);}
+ MissionStore(Context c){this(c,"loopchat_missions_v1");}
+ MissionStore(Context c,String preferenceName){prefs=c.getSharedPreferences(preferenceName,Context.MODE_PRIVATE);}
  private static String key(String id){MissionModel.check(MissionModel.id(id),"Μη έγκυρο ID");return "mission:"+id;}
  List<String> ids(){List<String> ids=new ArrayList<>();for(String k:prefs.getAll().keySet())if(k.startsWith("mission:"))ids.add(k.substring(8));Collections.sort(ids);return ids;}
  JSONObject get(String id)throws JSONException{
