@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
   LinearLayout evidence=row();btn("Έλεγχος αρχείου",evidence,()->pickEvidence());btn("Αποδεικτικά",evidence,()->showEvidence());controls.addView(evidence);
   ScrollView settingsScroll=new ScrollView(this);settingsScroll.setFillViewport(false);settingsScroll.addView(controls,new ScrollView.LayoutParams(-1,-2));
   LinearLayout extra=row();btn("Ρυθμίσεις / Έργα",extra,()->settingsScroll.setVisibility(settingsScroll.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));btn("Τερματισμός",extra,()->finishSession());panel.addView(extra);panel.addView(settingsScroll,new LinearLayout.LayoutParams(-1,dp(240)));settingsScroll.setVisibility(View.GONE);
-  setContentView(root);web.loadUrl("https://chatgpt.com/");JSONObject savedOnLaunch=journal.load();if(savedOnLaunch.optJSONObject("state")!=null)status.setText(SessionJournal.ambiguous(savedOnLaunch)?"Υπάρχει αμφίβολη προηγούμενη ενέργεια — έλεγξε την Ανάκτηση":"Υπάρχει αποθηκευμένη συνεδρία — άνοιξε Ανάκτηση ή νέο έργο");h.postDelayed(ticker,1500);
+  setContentView(root);JSONObject savedOnLaunch=journal.load();String reopen=b==null?"":SessionJournal.reopenRoute(savedOnLaunch,b.getString("loop_session_id",""),b.getString("loop_session_route",""));web.loadUrl("https://chatgpt.com"+(reopen.isEmpty()?"/":reopen));if(savedOnLaunch.optJSONObject("state")!=null)status.setText(SessionJournal.ambiguous(savedOnLaunch)?"Υπάρχει αμφίβολη προηγούμενη ενέργεια — έλεγξε την Ανάκτηση":"Υπάρχει αποθηκευμένη συνεδρία — άνοιξε Ανάκτηση ή νέο έργο");h.postDelayed(ticker,1500);
  }
  String configuredCommand(){return ProjectNotes.commandFor(this,command.getText().toString().trim(),attachProject.isChecked());}
  String activeCommand(){return active()&&!sessionCommand.isEmpty()?sessionCommand:configuredCommand();}
@@ -404,6 +404,12 @@ public class MainActivity extends Activity {
   memoryGate.signal(SystemClock.elapsedRealtime());
   // Do not cancel a working renderer, discard a draft, or invalidate an in-flight receipt.
   if(active()&&backgroundAllowed())LoopService.health(epoch,"Πίεση RAM — μειωμένη συχνότητα ελέγχων");
+ }
+ @Override protected void onSaveInstanceState(Bundle out){
+  super.onSaveInstanceState(out);
+  if(active()&&!sessionId.isEmpty()&&web!=null&&exactSessionUrl(web.getUrl())){
+   out.putString("loop_session_id",sessionId);out.putString("loop_session_route",sessionRoute);
+  }
  }
  @Override protected void onDestroy(){destroying=true;h.removeCallbacksAndMessages(null);stop("Κλείσιμο");LoopService.detach(this);if(web!=null)web.destroy();super.onDestroy();}
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==42)status.setText(g.length>0&&g[0]==android.content.pm.PackageManager.PERMISSION_GRANTED?"Ειδοποιήσεις ενεργές — πάτησε Έναρξη":"Χωρίς ειδοποιήσεις: απενεργοποίησε τη συνέχεια παρασκηνίου");}
