@@ -26,6 +26,14 @@ function decide(s,p,now,cfg){
   if(s.recoveryGuard){
     if(!p.documentReady||!p.documentStamp||p.documentStamp===s.recoveryDocument)return out({...s,stableSince:0},"none","Ανάκτηση: αναμονή νέου εγγράφου");
     if(p.draft)return out({...s,running:false},"none","Παύση: κείμενο στο πεδίο μετά την ανάκτηση");
+    if(s.initialRecovery){
+      const sameUser=!!s.recoveryUser&&p.user===s.recoveryUser&&!String(p.user).startsWith("mounted:");
+      const answerChanged=!!p.turn&&!String(p.turn).startsWith("mounted:")&&!!p.revision&&
+        (p.turn!==s.recoveryTurn||p.revision!==s.recoveryRevision);
+      if(s.count!==0||s.pending||s.waitingNew||!sameUser||!answerChanged||!p.complete||!p.editor||p.busy)
+        return out({...s,stableSince:0},"none","Ανάκτηση πρώτης απάντησης: αναμονή ασφαλούς ολοκλήρωσης");
+      if(p.conversationFull)return out({...s,running:false},"none","Ανάκτηση: όριο συνομιλίας — ασφαλής παύση");
+    }else{
     // A changed assistant node alone is not delivery evidence after a page reload.
     const exactReceipt=p.latestUserMatches===true&&!!p.user&&!String(p.user).startsWith("mounted:")&&
       p.user!==s.sentUser&&Number.isInteger(p.commandMatches)&&Number.isInteger(s.sentMatches)&&p.commandMatches>s.sentMatches;
@@ -41,6 +49,7 @@ function decide(s,p,now,cfg){
       return out({...s,stableSince:0,busySince:p.busy?(changed||!s.busySince?now:s.busySince):0,busyRevision:p.revision||""},"none","Ανάκτηση: αναμονή ασφαλούς παραλαβής και νέας ολοκληρωμένης απάντησης");
     }
     if(p.conversationFull)return out({...s,running:false},"none","Ανάκτηση: όριο συνομιλίας — ασφαλής παύση");
+    }
   }
   if(p.conversationFull&&!p.busy){
     if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
@@ -90,6 +99,6 @@ function decide(s,p,now,cfg){
   if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
   if(s.lastKey!==p.turn||s.lastRevision!==(p.revision||"")||!s.stableSince)return out({...s,lastKey:p.turn,lastRevision:p.revision||"",stableSince:now},"none","Επιβεβαίωση σταθερής κατάστασης");
   if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση σταθερής κατάστασης");
-  return out({...s,recoveryGuard:false,recoveryDocument:"",pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
+  return out({...s,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
 }
 if(typeof module!=='undefined')module.exports=decide;
