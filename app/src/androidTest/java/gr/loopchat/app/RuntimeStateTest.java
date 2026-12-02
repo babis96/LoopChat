@@ -197,4 +197,17 @@ public class RuntimeStateTest {
   assertFalse(n.hungReload(2,2,180000,45000,t+299999));
   assertTrue(n.hungReload(2,2,180000,45000,t+300000));
  }
+
+ @Test public void initialRecoveryRequiresNoAttemptAndStableIdentity(){
+  assertTrue(NightRecovery.initial(true,true,true,0,0,0,false,"","user:stable","","",false));
+  assertTrue(NightRecovery.initial(true,true,true,0,0,0,false,"","","message:stable","partial",true));
+  assertFalse(NightRecovery.initial(true,true,true,0,0,0,false,"","","message:stable","partial",false));
+  assertFalse(NightRecovery.initial(true,true,true,0,0,0,false,"","mounted:1","mounted:2","partial",true));
+  assertFalse(NightRecovery.initial(true,true,true,0,1,0,false,"","user:stable","","",false));
+  assertFalse(NightRecovery.initial(true,true,true,0,0,0,true,"","user:stable","","",false));
+  assertFalse(NightRecovery.initial(true,true,false,0,0,0,false,"","user:stable","","",false));
+  assertFalse(NightRecovery.initial(true,false,true,0,0,0,false,"","user:stable","","",false));
+  NightRecovery n=new NightRecovery();assertTrue(n.reload(0,900000,1000000));
+  assertFalse(n.reload(0,900000,1300000));assertTrue(n.reload(1,900000,1300000));
+ }
 }
