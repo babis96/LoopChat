@@ -107,4 +107,13 @@ public class RuntimeStateTest {
   RuntimeState s=new RuntimeState();s.move(MONITOR);s.move(INSPECT);s.move(MONITOR);
   assertTrue(s.active());assertFalse(s.evaluating());
  }
+
+ @Test public void delayedInspectionCannotAuthorizeNextAction(){
+  assertTrue(ViewHealth.freshObservation(1000,1000));
+  assertTrue(ViewHealth.freshObservation(1000,16000));
+  assertFalse(ViewHealth.freshObservation(1000,16001));
+  assertFalse(ViewHealth.freshObservation(1000,999));
+  assertFalse(ViewHealth.freshObservation(-1,1000));
+  assertFalse(ViewHealth.freshObservation(1000,900000));
+ }
 }
