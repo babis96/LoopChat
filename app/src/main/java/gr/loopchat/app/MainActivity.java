@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
  }
  boolean safeNightRecovery(boolean sameRoute){
   if(!active()||!backgroundAllowed()||autoRecover==null||!autoRecover.isChecked()||observedDocument.isEmpty()||state.optBoolean("recoveryGuard")||observedAttempt!=state.optInt("count"))return false;
-  if(state.optInt("count")==0)return NightRecovery.initial(true,sameRoute,lastObservedNoDraft,rolloverPhase(),0,state.optInt("confirmed"),state.optBoolean("pending")||state.optBoolean("waitingNew"),state.optString("operationStage"),observedUser);
+  if(state.optInt("count")==0)return NightRecovery.initial(true,sameRoute,lastObservedNoDraft,rolloverPhase(),0,state.optInt("confirmed"),state.optBoolean("pending")||state.optBoolean("waitingNew"),state.optString("operationStage"),observedUser,observedTurn,observedRevision,state.optBoolean("sawBusy"));
   if(state.optString("sentRevision").isEmpty())return false;
   boolean acknowledged=NightRecovery.safe(true,sameRoute,lastObservedNoDraft,state.optBoolean("pending"),rolloverPhase(),state.optInt("count"),state.optInt("confirmed"),state.optInt("lastConfirmedAttempt"))&&state.optBoolean("waitingNew");
   boolean uncertain=NightRecovery.readOnlyUncertain(true,sameRoute,lastObservedNoDraft,rolloverPhase(),state.optInt("count"),state.optInt("confirmed"),state.optBoolean("pending")||state.optBoolean("waitingNew"),state.optString("operationStage"));
@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
   inspectSerial++;if(runtime.phase()==RuntimeState.Phase.INSPECT)move(RuntimeState.Phase.MONITOR);
   if(runtime.phase()!=RuntimeState.Phase.MONITOR)return false;
   recoveryLoading=true;recoveryPageFinished=false;recoveryStarted=SystemClock.elapsedRealtime();recoveryReadyAt=0;lastObservedNoDraft=false;recoveryCount++;
-  put(state,"recoveryGuard",true);put(state,"recoveryDocument",observedDocument);put(state,"initialRecovery",state.optInt("count")==0);put(state,"recoveryUser",observedUser);put(state,"recoveryTurn",observedTurn);put(state,"recoveryRevision",observedRevision);put(state,"stableSince",0);put(state,"unknownSince",0);put(state,"staleSince",0);put(state,"busySince",0);
+  put(state,"recoveryGuard",true);put(state,"recoveryDocument",observedDocument);put(state,"initialRecovery",state.optInt("count")==0);put(state,"recoveryUser",observedUser);put(state,"recoveryTurn",observedTurn);put(state,"recoveryRevision",observedRevision);put(state,"recoverySawBusy",state.optBoolean("sawBusy"));put(state,"stableSince",0);put(state,"unknownSince",0);put(state,"staleSince",0);put(state,"busySince",0);
   return requireJournal(event);
  }
  boolean maybeRecoverStale(){
@@ -263,7 +263,7 @@ public class MainActivity extends Activity {
    recoverReadOnlyInspection();refreshHealth();
    if(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline&&!evaluating())stop("Προγραμματισμένη παύση — διατηρήθηκε η συνεδρία");
    else if(evaluating()&&evaluatingSince>0&&SystemClock.elapsedRealtime()-evaluatingSince>=900000)stop("Το WebView δεν απαντά — δεν γίνεται επανάληψη");
-   else if(!evaluating()&&monitorResources()&&networkGate()&&recoveryGate()&&!maybeRecoverStale())tick();
+   else if(!evaluating()&&networkGate()&&recoveryGate()&&!maybeRecoverStale())tick();
   }
  }
  Runnable ticker=new Runnable(){public void run(){if(destroying||backgroundAllowed())return;driveTick();h.removeCallbacks(this);if(!destroying&&!backgroundAllowed())h.postDelayed(this,driverInterval());}};
