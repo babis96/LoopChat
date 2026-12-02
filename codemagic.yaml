@@ -1,0 +1,55 @@
+# Manual fallback only. Use a PERSONAL free Codemagic account with billing disabled.
+# mac_mini_m2 is the free-tier runner; never select paid Linux, Windows or M4.
+workflows:
+  loopchat-free-apk:
+    name: LoopChat - manual free APK
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    environment:
+      java: 17
+      node: 22
+      groups:
+        - loopchat_signing
+    scripts:
+      - name: Validate prerequisites and run local regression tests
+        script: |
+          set -euo pipefail
+          test -n "${LOOPCHAT_SIGNING_B64:-}" || { echo "Missing private signing variable. Stop without building."; exit 1; }
+          node tests/engine.test.js
+          node --check app/src/main/assets/probe.js
+          node tests/send.test.js
+          node tests/detection.test.js
+          node tests/reliability.test.js
+      - name: Build with pinned Gradle and Android SDK
+        script: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$sdk" && test -d "$sdk"
+          printf 'sdk.dir=%s\n' "$sdk" > local.properties
+          sdkmanager 'platforms;android-35' 'build-tools;34.0.0'
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          curl --fail --silent --show-error --location --retry 2 -o "$tmp/gradle.zip" https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          curl --fail --silent --show-error --location --retry 2 -o "$tmp/gradle.sha256" https://services.gradle.org/distributions/gradle-8.9-bin.zip.sha256
+          expected="$(tr -d '[:space:]' < "$tmp/gradle.sha256")"
+          printf '%s  %s\n' "$expected" "$tmp/gradle.zip" | shasum -a 256 -c -
+          unzip -q "$tmp/gradle.zip" -d "$tmp"
+          "$tmp/gradle-8.9/bin/gradle" --no-daemon :app:assembleDebug
+      - name: Sign and verify existing LoopChat certificate
+        script: |
+          set -euo pipefail
+          set +x
+          umask 077
+          ks="$(mktemp)"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$LOOPCHAT_SIGNING_B64" | base64 -D > "$ks"
+          unset LOOPCHAT_SIGNING_B64
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          signer="$sdk/build-tools/34.0.0/apksigner"
+          mkdir -p dist
+          "$signer" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out dist/LoopChat.apk app/build/outputs/apk/debug/app-debug.apk
+          verification="$("$signer" verify --verbose --print-certs dist/LoopChat.apk)"
+          printf '%s\n' "$verification"
+          printf '%s\n' "$verification" | grep -Fx 'Signer #1 certificate SHA-256 digest: a2f8ac077cbfb48e0e30326e5df6f3b571126bc1199fcb2ed171f0844e99b296' || { rm -f dist/LoopChat.apk; exit 1; }
+    artifacts:
+      - dist/LoopChat.apk
