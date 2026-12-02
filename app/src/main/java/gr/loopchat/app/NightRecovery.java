@@ -17,8 +17,12 @@ final class NightRecovery {
  static boolean readOnlyUncertain(boolean enabled,boolean sameRoute,boolean observedNoDraft,int handoff,int attempts,int confirmed,boolean pendingOrWaiting,String stage){
   return enabled&&sameRoute&&observedNoDraft&&handoff==0&&attempts>0&&confirmed==attempts-1&&pendingOrWaiting&&("CLICK_OBSERVED".equals(stage)||"CLICK_REQUESTED".equals(stage));
  }
+ static boolean stableIdentity(String value){return value!=null&&!value.isEmpty()&&!value.startsWith("mounted:");}
+ static boolean initial(boolean enabled,boolean sameRoute,boolean observedNoDraft,int handoff,int attempts,int confirmed,boolean pendingOrWaiting,String stage,String user){
+  return enabled&&sameRoute&&observedNoDraft&&handoff==0&&attempts==0&&confirmed==0&&!pendingOrWaiting&&(stage==null||stage.isEmpty())&&stableIdentity(user);
+ }
  boolean reload(int attempt,long busyAge,long now){
-  if(attempt<=0||attempt==lastReloadAttempt||busyAge<STALE_MS||!room(reloads,now,3))return false;
+  if(attempt<0||attempt==lastReloadAttempt||busyAge<STALE_MS||!room(reloads,now,3))return false;
   lastReloadAttempt=attempt;reloads.addLast(now);return true;
  }
  boolean hungReload(int attempt,int retries,long age,long currentAge,long now){
