@@ -14,6 +14,9 @@ final class NightRecovery {
  static boolean safe(boolean enabled,boolean sameRoute,boolean observedNoDraft,boolean pending,int handoff,int attempts,int confirmed,int lastConfirmed){
   return enabled&&sameRoute&&observedNoDraft&&!pending&&handoff==0&&attempts>0&&attempts==confirmed&&attempts==lastConfirmed;
  }
+ static boolean readOnlyUncertain(boolean enabled,boolean sameRoute,boolean observedNoDraft,int handoff,int attempts,int confirmed,boolean pendingOrWaiting,String stage){
+  return enabled&&sameRoute&&observedNoDraft&&handoff==0&&attempts>0&&confirmed==attempts-1&&pendingOrWaiting&&("CLICK_OBSERVED".equals(stage)||"CLICK_REQUESTED".equals(stage));
+ }
  boolean reload(int attempt,long busyAge,long now){
   if(attempt<=0||attempt==lastReloadAttempt||busyAge<STALE_MS||!room(reloads,now,3))return false;
   lastReloadAttempt=attempt;reloads.addLast(now);return true;
