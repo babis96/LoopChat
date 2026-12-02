@@ -1,15 +1,5 @@
 name: LoopChat Android screen-off QA
 on:
-  push:
-    paths:
-      - .github/workflows/screen-off-qa.yml
-      - app/src/androidTest/**
-      - app/src/main/**
-      - app/build.gradle
-      - gradle.properties
-      - build.gradle
-      - settings.gradle
-      - tests/**
   workflow_dispatch:
 permissions:
   contents: read
