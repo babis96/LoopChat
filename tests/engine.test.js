@@ -179,9 +179,9 @@ const tests=function(decide){
  }
  const prepared=decide({...uncertain,operationStage:"PREPARED"},receipt,100,recoverCfg);
  assert(prepared.state.confirmed===0&&prepared.action==="none","prepared but not clicked never acknowledged");
- const received=decide(uncertain,{...receipt,busy:true},100,recoverCfg);
- assert(received.state.confirmed===1&&!received.state.pending&&received.action==="none","exact receipt reconciled while busy");
- const recoveredReady=decide(received.state,receipt,200,recoverCfg);
+ const recoveredReceipt=decide(uncertain,{...receipt,busy:true},100,recoverCfg);
+ assert(recoveredReceipt.state.confirmed===1&&!recoveredReceipt.state.pending&&recoveredReceipt.action==="none","exact receipt reconciled while busy");
+ const recoveredReady=decide(recoveredReceipt.state,receipt,200,recoverCfg);
  assert(recoveredReady.action==="none","fresh recovered answer first sample");
  const recoveredSend=decide(recoveredReady.state,receipt,8400,recoverCfg);
  assert(recoveredSend.action==="send"&&recoveredSend.state.count===2,"confirmed recovered answer advances once");
