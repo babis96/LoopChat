@@ -31,7 +31,7 @@ function decide(s,p,now,cfg){
       const sameUser=!!s.recoveryUser&&p.user===s.recoveryUser&&!String(p.user).startsWith("mounted:");
       const answerChanged=!!p.turn&&!String(p.turn).startsWith("mounted:")&&!!p.revision&&
         (p.turn!==s.recoveryTurn||p.revision!==s.recoveryRevision);
-      const sameBusyAssistant=s.recoverySawBusy===true&&!s.recoveryUser&&!!s.recoveryTurn&&p.turn===s.recoveryTurn&&
+      const sameBusyAssistant=s.recoverySawBusy===true&&(!s.recoveryUser||String(s.recoveryUser).startsWith("mounted:"))&&!!s.recoveryTurn&&p.turn===s.recoveryTurn&&
         !String(p.turn).startsWith("mounted:")&&!!s.recoveryRevision&&!!p.revision&&p.revision!==s.recoveryRevision;
       if(s.count!==0||s.pending||s.waitingNew||(!sameUser&&!sameBusyAssistant)||!answerChanged||!p.complete||!p.editor||p.busy)
         return out({...s,stableSince:0},"none","Ανάκτηση πρώτης απάντησης: αναμονή ασφαλούς ολοκλήρωσης");
