@@ -146,4 +146,34 @@ public class RuntimeStateTest {
   assertEquals(20000L,g.polling(20000));
   g.reset();assertEquals(MemoryGate.Result.READY,g.observe(false,28800101));
  }
+
+ @Test public void nightRecoveryRequiresConfirmedReceiptAndSameRoute(){
+  assertTrue(NightRecovery.safe(true,true,true,false,0,1,1,1));
+  assertFalse(NightRecovery.safe(false,true,true,false,0,1,1,1));
+  assertFalse(NightRecovery.safe(true,false,true,false,0,1,1,1));
+  assertFalse(NightRecovery.safe(true,true,false,false,0,1,1,1));
+  assertFalse(NightRecovery.safe(true,true,true,true,0,1,1,1));
+  assertFalse(NightRecovery.safe(true,true,true,false,1,1,1,1));
+  assertFalse(NightRecovery.safe(true,true,true,false,0,2,1,1));
+  assertFalse(NightRecovery.safe(true,true,true,false,0,1,1,0));
+  assertFalse(NightRecovery.safe(true,true,true,false,0,0,0,0));
+ }
+ @Test public void nightRecoveryBudget(){
+  NightRecovery n=new NightRecovery();long t=1000000;
+  assertFalse(n.reload(1,899999,t));assertTrue(n.reload(1,900000,t));
+  assertFalse(n.reload(1,900000,t+300000));assertFalse(n.reload(2,900000,t+299999));
+  assertTrue(n.reload(2,900000,t+300000));assertTrue(n.reload(3,900000,t+600000));
+  assertFalse(n.reload(4,900000,t+900000));assertTrue(n.reload(4,900000,t+3600000));
+  assertTrue(n.recreate(t));assertFalse(n.recreate(t+1));assertTrue(n.recreate(t+300000));assertFalse(n.recreate(t+600000));
+  assertFalse(NightRecovery.loadTimedOut(t,t+119999));assertTrue(NightRecovery.loadTimedOut(t,t+120000));
+ }
+ @Test public void authorizedNightNetworkOutageRemainsRecoverable(){
+  ConnectivityGate g=new ConnectivityGate();
+  assertEquals(ConnectivityGate.Result.WAIT,g.observe(false,100,true));
+  assertEquals(ConnectivityGate.Result.WAIT,g.observe(false,28800100,true));
+  assertEquals(ConnectivityGate.Result.REVALIDATE,g.observe(true,28800200,true));
+  assertEquals(ConnectivityGate.Result.READY,g.observe(true,28800300,true));
+  assertTrue(ViewHealth.retryReadOnly(true,true,100,45100));
+  assertFalse(ViewHealth.retryReadOnly(false,true,100,45100));
+ }
 }
