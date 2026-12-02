@@ -117,29 +117,33 @@ public class RuntimeStateTest {
   assertFalse(ViewHealth.freshObservation(1000,900000));
  }
 
- @Test public void memoryPressureWaitsAndRecovers(){
+ @Test public void memoryPressureSlowsPollingAndRecovers(){
   MemoryGate g=new MemoryGate();
   assertEquals(MemoryGate.Result.READY,g.observe(false,100));
+  assertEquals(1500L,g.polling(1500));
   g.signal(200);assertTrue(g.waiting());
-  assertEquals(MemoryGate.Result.WAIT,g.observe(false,300));
-  assertEquals(MemoryGate.Result.WAIT,g.observe(false,30299));
+  assertEquals(MemoryGate.Result.PRESSURE,g.observe(false,300));
+  assertEquals(15000L,g.polling(1500));
+  assertEquals(MemoryGate.Result.PRESSURE,g.observe(false,30299));
   assertEquals(MemoryGate.Result.RECOVERED,g.observe(false,30300));
   assertFalse(g.waiting());
-  assertEquals(MemoryGate.Result.READY,g.observe(false,40000));
+  assertEquals(1500L,g.polling(1500));
  }
  @Test public void repeatedMemoryPressureRestartsHealthyWindow(){
   MemoryGate g=new MemoryGate();
-  assertEquals(MemoryGate.Result.WAIT,g.observe(true,100));
-  assertEquals(MemoryGate.Result.WAIT,g.observe(false,200));
+  assertEquals(MemoryGate.Result.PRESSURE,g.observe(true,100));
+  assertEquals(MemoryGate.Result.PRESSURE,g.observe(false,200));
   g.signal(29000);
-  assertEquals(MemoryGate.Result.WAIT,g.observe(false,30000));
-  assertEquals(MemoryGate.Result.WAIT,g.observe(false,59999));
+  assertEquals(MemoryGate.Result.PRESSURE,g.observe(false,30000));
+  assertEquals(MemoryGate.Result.PRESSURE,g.observe(false,59999));
   assertEquals(MemoryGate.Result.RECOVERED,g.observe(false,60000));
  }
- @Test public void prolongedMemoryPressureIsBounded(){
+ @Test public void prolongedMemoryPressureRemainsAdvisory(){
   MemoryGate g=new MemoryGate();g.signal(100);
-  assertEquals(MemoryGate.Result.WAIT,g.observe(true,900099));
-  assertEquals(MemoryGate.Result.TIMEOUT,g.observe(true,900100));
-  g.reset();assertEquals(MemoryGate.Result.READY,g.observe(false,900101));
+  assertEquals(MemoryGate.Result.PRESSURE,g.observe(true,900100));
+  assertEquals(MemoryGate.Result.PRESSURE,g.observe(true,28800100));
+  assertEquals(15000L,g.polling(1500));
+  assertEquals(20000L,g.polling(20000));
+  g.reset();assertEquals(MemoryGate.Result.READY,g.observe(false,28800101));
  }
 }
