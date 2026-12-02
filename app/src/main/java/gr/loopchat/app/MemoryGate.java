@@ -1,9 +1,9 @@
 package gr.loopchat.app;
 
-/** Memory pressure inhibits new work without losing the session. */
+/** System-wide RAM pressure is advisory. Real renderer loss is handled separately. */
 final class MemoryGate {
- enum Result { READY, WAIT, RECOVERED, TIMEOUT }
- static final long HEALTHY_MS=30000L, MAX_WAIT_MS=900000L;
+ enum Result { READY, PRESSURE, RECOVERED }
+ static final long HEALTHY_MS=30000L, PRESSURE_POLL_MS=15000L;
  private long since=-1, healthySince=-1;
  boolean waiting(){return since>=0;}
  long age(long now){return waiting()?Math.max(0,now-since):0;}
@@ -17,7 +17,7 @@ final class MemoryGate {
    if(healthySince<0||now<healthySince)healthySince=now;
    if(now-healthySince>=HEALTHY_MS){reset();return Result.RECOVERED;}
   }
-  if(now-since>=MAX_WAIT_MS)return Result.TIMEOUT;
-  return Result.WAIT;
+  return Result.PRESSURE;
  }
+ long polling(long normal){return waiting()?Math.max(normal,PRESSURE_POLL_MS):normal;}
 }
