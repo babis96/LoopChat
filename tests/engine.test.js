@@ -167,6 +167,27 @@ const tests=function(decide){
  const resumed=decide(ready.state,{...fresh,hidden:true},9000,recoverCfg);
  assert(resumed.action==="send"&&!resumed.state.recoveryGuard,"fresh stable response can advance once while locked");
  assert(decide(resumed.state,{...fresh,hidden:true},10000,recoverCfg).action==="none","no duplicate after recovery");
- return 209;
+
+ const uncertain={...recovery,confirmed:0,lastConfirmedAttempt:0,pending:true,waitingNew:false,sentUser:"user:old",sentMatches:1,operationStage:"CLICK_OBSERVED"};
+ const receipt={...fresh,user:"user:new",latestUserMatches:true,commandMatches:2};
+ for(const [name,delta] of Object.entries({
+  onlyAssistantChanged:{latestUserMatches:false},sameUser:{user:"user:old"},mountedUser:{user:"mounted:9"},oldCount:{commandMatches:1},unknownCount:{commandMatches:undefined}
+ })){
+  const a=decide(uncertain,{...receipt,...delta,busy:true},100,recoverCfg);
+  const b=decide(a.state,{...receipt,...delta},9000,recoverCfg);
+  assert(a.state.confirmed===0&&b.state.confirmed===0&&b.action==="none","uncertain recovery: "+name);
+ }
+ const prepared=decide({...uncertain,operationStage:"PREPARED"},receipt,100,recoverCfg);
+ assert(prepared.state.confirmed===0&&prepared.action==="none","prepared but not clicked never acknowledged");
+ const received=decide(uncertain,{...receipt,busy:true},100,recoverCfg);
+ assert(received.state.confirmed===1&&!received.state.pending&&received.action==="none","exact receipt reconciled while busy");
+ const recoveredReady=decide(received.state,receipt,200,recoverCfg);
+ assert(recoveredReady.action==="none","fresh recovered answer first sample");
+ const recoveredSend=decide(recoveredReady.state,receipt,8400,recoverCfg);
+ assert(recoveredSend.action==="send"&&recoveredSend.state.count===2,"confirmed recovered answer advances once");
+ assert(decide(recoveredSend.state,receipt,8500,recoverCfg).action==="none","recovered answer cannot repeat");
+ assert(decide(uncertain,{...receipt,documentStamp:"old-doc"},100,recoverCfg).state.confirmed===0,"old document cannot reconcile");
+ assert(decide(uncertain,{...receipt,conversationFull:true,latestUserMatches:false},100,recoverCfg).action==="none","uncertain reload cannot handoff");
+ return 221;
 };
 console.log(tests(decide)+' engine assertions PASS');
