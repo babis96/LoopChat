@@ -62,7 +62,7 @@ final class MissionModel {
   for(int i=0;i<claims.length();i++){JSONObject c=claims.getJSONObject(i);if(criterion.equals(c.getString("criterion")))claim=c;}
   check(claim!=null,"Δεν υπάρχει claim για το κριτήριο");
   JSONObject out=copy(mission);int rev=integer(out,"revision");check(rev<Integer.MAX_VALUE-1,"Όριο εκδόσεων");
-  out.getJSONObject("reviews").put(criterion,new JSONObject().put("state",accepted?"USER_ACCEPTED":"USER_REJECTED").put("note",note.trim()).put("evidenceRef",claim.getString("evidenceRef")).put("reviewRevision",rev));
+  out.getJSONObject("reviews").put(criterion,new JSONObject().put("state",accepted?"USER_ACCEPTED":"USER_REJECTED").put("note",note.trim()).put("evidenceRef",claim.getString("evidenceRef")).put("claim",claim.getString("claim")).put("reviewRevision",rev));
   return out.put("revision",rev+1);
  }
  static String nextCriterion(JSONObject mission)throws JSONException{
