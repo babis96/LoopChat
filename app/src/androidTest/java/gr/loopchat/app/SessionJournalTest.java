@@ -66,4 +66,20 @@ public class SessionJournalTest {
   assertTrue(SessionJournal.recoverable(journal.load(),"/c/qa-new"));assertTrue(SessionJournal.ambiguous(journal.load()));
   assertFalse(SessionJournal.handoffReviewable(journal.load(),"/c/qa-new"));
  }
+
+ @Test public void recreationRestoresNavigationOnlyForMatchingNonterminalSession()throws Exception{
+  String id=SessionJournal.newId(),route="/c/qa-reopen";
+  JSONObject pending=state(1,true).put("phase","PAUSED");
+  assertTrue(journal.save(id,route,pending,0,0,"STOP: recreation",false));
+  JSONObject read=journal.load();
+  assertEquals(route,SessionJournal.reopenRoute(read,id,route));
+  assertEquals("",SessionJournal.reopenRoute(read,"other",route));
+  assertEquals("",SessionJournal.reopenRoute(read,id,"/c/other"));
+  assertEquals("",SessionJournal.reopenRoute(read,id,"//evil.example"));
+  assertTrue(SessionJournal.ambiguous(read));assertFalse(read.optBoolean("active"));
+  assertTrue(journal.save(id,route,pending.put("phase","COMPLETED"),0,0,"TB_COMPLETE",false));
+  assertEquals("",SessionJournal.reopenRoute(journal.load(),id,route));
+  assertTrue(journal.save(id,route,pending.put("phase","PAUSED"),0,2,"HANDOFF",false));
+  assertEquals("",SessionJournal.reopenRoute(journal.load(),id,route));
+ }
 }
