@@ -80,6 +80,7 @@ final class MissionScreen {
    }else{
     JSONObject decision=MissionPlan.decision(m);String action=decision.getString("action"),task=decision.getString("task");
     label(b,"Προσπάθειες: "+p.getInt("spent")+"/"+p.getInt("maxAttempts")+" · κόστος 0€ (τοπικός προϋπολογισμός)\nΕπόμενη ενέργεια: "+action+(task.isEmpty()?"":" · "+task)+"\nΗ αποδοχή εργασιών δηλώνεται από εσένα, δεν πιστοποιεί αυτόματα τα κριτήρια του έργου.");
+    JSONObject signals=MissionPlan.stagnation(m);label(b,"Αποδεκτές εργασίες: "+signals.getInt("acceptedTasks")+" · αποτυχίες: "+signals.getInt("failedAttempts")+" · όμοιες αναφορές: "+signals.getInt("repeatedReports")+(signals.getBoolean("warning")?"\nΠιθανή στασιμότητα — έλεγξε τη μέθοδο.":""));
     JSONArray tasks=p.getJSONArray("tasks");for(int k=0;k<tasks.length();k++){JSONObject t=tasks.getJSONObject(k);label(b,t.getString("id")+" · "+t.getString("title")+"\n"+t.getString("state")+" · "+t.getInt("attempts")+"/"+t.getInt("maxAttempts")+" · εξαρτήσεις "+t.getJSONArray("deps").toString()+"\nΣτρατηγική: "+t.getString("strategy")+(t.optBoolean("approvalRequired")?" · απαιτείται έγκριση":""));}
     if("READY".equals(action))eventButton(b,d,id,rev,task,"START","Έναρξη επόμενης εργασίας");
     else if("WAIT_RESULT".equals(action)){
@@ -92,7 +93,8 @@ final class MissionScreen {
      label(b,"Πριν συνεχίσεις, έλεγξε αν η προηγούμενη ενέργεια πραγματοποιήθηκε. Μην την επαναλάβεις στα τυφλά.");
      eventButton(b,d,id,rev,task,"APPLIED","Επιβεβαίωση υπάρχοντος αποτελέσματος");eventButton(b,d,id,rev,task,"NOT_APPLIED","Επιβεβαίωση μη εκτέλεσης");
     }else if("REPLAN".equals(action)){
-     label(b,"Η προηγούμενη μέθοδος απέτυχε. Χρειάζεται νέα στρατηγική (διαφορετικό ID).");
+     label(b,"Η προηγούμενη μέθοδος απέτυχε. Χρειάζεται ουσιαστικά διαφορετική μέθοδος, όχι απλώς νέο όνομα.");
+     button(b,"Αντιγραφή prompt επανασχεδιασμού",()->{try{copy("LoopChat replan",MissionPlan.replanPrompt(store.get(id)));}catch(Exception e){error(e);}});
      eventButton(b,d,id,rev,task,"REPLAN","Καταχώριση διαφορετικής στρατηγικής");
     }
    }d.show();
@@ -112,7 +114,7 @@ final class MissionScreen {
  private void eventButton(LinearLayout b,AlertDialog parent,String id,int rev,String task,String action,String title){
   button(b,title,()->{
    LinearLayout inner=box();label(inner,"Εργασία "+task+" · "+action+"\nΗ καταχώριση είναι τοπική. Δεν εκτελεί εξωτερική ενέργεια.");
-   EditText note=field(inner,"REPLAN".equals(action)?"Νέο ID στρατηγικής":"Αιτιολόγηση / τεκμήριο","",3);
+   EditText note=field(inner,"REPLAN".equals(action)?"νέο-ID: περιγραφή μεθόδου και QA":"Αιτιολόγηση / τεκμήριο","",3);
    AlertDialog d=new AlertDialog.Builder(a).setTitle(title).setView(scroll(inner)).setNegativeButton("Άκυρο",null).setPositiveButton("Καταχώριση",null).create();
    d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{store.taskEvent(id,rev,task,action,note.getText().toString());d.dismiss();parent.dismiss();planScreen(id);}catch(Exception e){error(e);}}));d.show();
   });
