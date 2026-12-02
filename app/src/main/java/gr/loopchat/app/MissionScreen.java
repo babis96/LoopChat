@@ -1,0 +1,71 @@
+package gr.loopchat.app;
+import android.app.*;
+import android.content.*;
+import android.view.Gravity;
+import android.widget.*;
+import org.json.*;
+import java.util.*;
+
+/** User-operated chat bridge. Never reads the WebView, sends prompts, or starts a service. */
+final class MissionScreen {
+ private final Activity a;
+ private final MissionStore store;
+ MissionScreen(Activity a){this.a=a;store=new MissionStore(a);}
+ static void show(Activity a){new MissionScreen(a).library();}
+ private void message(String title,String message){new AlertDialog.Builder(a).setTitle(title).setMessage(message).setPositiveButton("OK",null).show();}
+ private void error(Exception e){message("Δεν αποθηκεύτηκε / δεν άνοιξε",e.getMessage()==null?"Μη έγκυρα δεδομένα":e.getMessage());}
+ private LinearLayout box(){LinearLayout b=new LinearLayout(a);b.setOrientation(1);int p=(int)(16*a.getResources().getDisplayMetrics().density);b.setPadding(p,p,p,p);return b;}
+ private ScrollView scroll(LinearLayout b){ScrollView sc=new ScrollView(a);sc.addView(b);return sc;}
+ private TextView label(LinearLayout b,String text){TextView v=new TextView(a);v.setText(text);v.setTextIsSelectable(true);b.addView(v);return v;}
+ private EditText field(LinearLayout b,String hint,String value,int lines){EditText e=new EditText(a);e.setHint(hint);e.setText(value);e.setGravity(Gravity.TOP);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);e.setMinLines(lines);b.addView(e);return e;}
+ private void button(LinearLayout b,String text,Runnable run){Button v=new Button(a);v.setAllCaps(false);v.setText(text);v.setOnClickListener(w->run.run());b.addView(v);}
+ private void copy(String label,String text){ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText(label,text));Toast.makeText(a,"Αντιγράφηκε — επικόλληση από εσένα",Toast.LENGTH_SHORT).show();}
+ void library(){
+  List<String> ids=store.ids();List<String> labels=new ArrayList<>();labels.add("＋ Νέα αποστολή");labels.add("＋ Από το επιλεγμένο παλιό έργο");
+  for(String id:ids){try{JSONObject m=store.get(id);labels.add(m.getString("title")+" · "+MissionModel.acceptedCount(m)+"/"+m.getJSONArray("criteria").length());}catch(Exception e){labels.add("Μη αναγνώσιμο έργο · "+id);}}
+  new AlertDialog.Builder(a).setTitle("LoopChat Mission • τοπικό Work").setItems(labels.toArray(new String[0]),(d,i)->{if(i==0){create(false);return;}if(i==1){create(true);return;}detail(ids.get(i-2));}).setNegativeButton("Κλείσιμο",null).show();
+ }
+ private void create(boolean legacy){
+  String oldName=legacy?ProjectNotes.current(a):"";JSONObject old=legacy?ProjectNotes.load(a,oldName):new JSONObject();
+  LinearLayout b=box();label(b,"Ορίζεις τον στόχο και τα κριτήρια μία φορά. Μηδενικό πρόσθετο κόστος. Το παλιό έργο δεν τροποποιείται.");
+  EditText title=field(b,"Όνομα αποστολής",oldName,1),goal=field(b,"Στόχος",old.optString("mission"),3),constraints=field(b,"Περιορισμοί",old.optString("constraints"),2),criteria=field(b,"Ένα κριτήριο ανά γραμμή", "",4);
+  AlertDialog d=new AlertDialog.Builder(a).setTitle("Νέα αποστολή").setView(scroll(b)).setPositiveButton("Δημιουργία",null).setNegativeButton("Άκυρο",null).create();
+  d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{
+   List<String> cs=new ArrayList<>();for(String c:criteria.getText().toString().split("\\r?\\n"))if(!c.trim().isEmpty())cs.add(c.trim());
+   JSONObject m=store.create(title.getText().toString(),goal.getText().toString(),constraints.getText().toString(),cs,oldName);d.dismiss();detail(m.getString("id"));
+  }catch(Exception e){error(e);}}));d.show();
+ }
+ private void detail(String id){
+  try{
+   JSONObject m=store.get(id);int rev=MissionModel.integer(m,"revision");JSONArray criteria=m.getJSONArray("criteria");JSONObject reviews=m.getJSONObject("reviews"),cp=m.optJSONObject("checkpoint");
+   LinearLayout b=box();
+   label(b,m.getString("goal")+"\n\nΑποδεκτά από εσένα: "+MissionModel.acceptedCount(m)+"/"+criteria.length()+" · Έκδοση "+rev+"\nΗ αποδοχή δεν αποτελεί ανεξάρτητη πιστοποίηση.");
+   if(!m.getString("constraints").isEmpty())label(b,"Περιορισμοί: "+m.getString("constraints"));
+   for(int i=0;i<criteria.length();i++){JSONObject c=criteria.getJSONObject(i);String cid=c.getString("id");JSONObject r=reviews.optJSONObject(cid);String state=r==null?"Εκκρεμεί":("USER_ACCEPTED".equals(r.optString("state"))?"Αποδεκτό":"Απαιτεί διόρθωση");label(b,cid+" — "+c.getString("text")+"\n"+state);}
+   String next=MissionModel.nextCriterion(m);label(b,next.isEmpty()?"Όλα τα κριτήρια έχουν αποδοχή χρήστη.":"Προτεραιότητα: "+next);
+   if(cp!=null){label(b,"Τελευταία αναφορά (μη επαληθευμένη): "+cp.getString("status")+"\n"+cp.getString("summary")+"\nΕπόμενη προτεινόμενη ενέργεια: "+cp.getString("next"));}
+   AlertDialog d=new AlertDialog.Builder(a).setTitle(m.getString("title")).setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->library()).create();
+   button(b,"Αντιγραφή prompt εργασίας",()->{try{copy("LoopChat mission prompt",MissionModel.prompt(store.get(id)));}catch(Exception e){error(e);}});
+   button(b,"Εισαγωγή checkpoint",()->{d.dismiss();importDialog(id,rev);});
+   if(cp!=null&&cp.getJSONArray("claims").length()>0)button(b,"Έλεγχος τεκμηρίων / αποδοχή",()->{d.dismiss();reviewList(id,rev);});
+   button(b,"Ιστορικό",()->{try{JSONArray h=store.get(id).getJSONArray("history");StringBuilder s=new StringBuilder();for(int i=h.length()-1;i>=0;i--){JSONObject x=h.getJSONObject(i);s.append(x.getInt("revision")).append(" · ").append(x.getString("status")).append("\n").append(x.getString("summary")).append("\n\n");}message("Ιστορικό αναφορών",s.length()==0?"Δεν υπάρχουν αναφορές":s.toString());}catch(Exception e){error(e);}});
+   button(b,"Αντιγραφή τοπικού snapshot",()->{try{copy("LoopChat mission snapshot",store.get(id).toString(2));}catch(Exception e){error(e);}});
+   label(b,"Στείλε το prompt στο chat και επικόλλησε εδώ μόνο το JSON της αναφοράς. Δεν αποστέλλονται αυτόματα μηνύματα από αυτή την οθόνη.");d.show();
+  }catch(Exception e){error(e);}
+ }
+ private void importDialog(String id,int rev){
+  LinearLayout b=box();label(b,"Επικόλλησε μόνο το JSON checkpoint από τη συνομιλία. Οι δηλώσεις του μοντέλου δεν πιστοποιούνται αυτόματα.");
+  EditText raw=field(b,"JSON checkpoint","",6);button(b,"Επικόλληση από πρόχειρο",()->{ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);ClipData clip=cm.getPrimaryClip();if(clip!=null&&clip.getItemCount()>0){CharSequence value=clip.getItemAt(0).getText();if(value!=null&&value.length()<=MissionModel.MAX_RAW)raw.setText(value);else raw.setError("Απαιτείται κείμενο έως 24000 χαρακτήρες");}});
+  AlertDialog d=new AlertDialog.Builder(a).setTitle("Εισαγωγή αναφοράς").setView(scroll(b)).setPositiveButton("Έλεγχος και αποθήκευση",null).setNegativeButton("Άκυρο",(x,y)->detail(id)).create();
+  d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{store.importReport(id,rev,raw.getText().toString());d.dismiss();detail(id);}catch(Exception e){error(e);}}));d.show();
+ }
+ private void reviewList(String id,int rev){
+  try{JSONObject m=store.get(id);MissionModel.check(MissionModel.integer(m,"revision")==rev,"Το έργο άλλαξε");JSONArray claims=m.getJSONObject("checkpoint").getJSONArray("claims");String[] names=new String[claims.length()];for(int i=0;i<names.length;i++){JSONObject c=claims.getJSONObject(i);names[i]=c.getString("criterion")+" · "+c.getString("claim");}new AlertDialog.Builder(a).setTitle("Αναφορές προς αξιολόγηση").setItems(names,(d,i)->{try{reviewDialog(id,rev,claims.getJSONObject(i));}catch(Exception e){error(e);}}).setNegativeButton("Πίσω",(d,i)->detail(id)).show();
+  }catch(Exception e){error(e);}
+ }
+ private void reviewDialog(String id,int rev,JSONObject c)throws JSONException{
+  String cid=c.getString("criterion");LinearLayout b=box();label(b,cid+"\nΔήλωση: "+c.getString("claim")+"\nΑναφορά τεκμηρίου: "+c.getString("evidenceRef")+"\nΈλεγξε το πραγματικό παραδοτέο πριν αποφασίσεις.");EditText note=field(b,"Αιτιολόγηση της απόφασής σου","",3);
+  AlertDialog d=new AlertDialog.Builder(a).setTitle("Αξιολόγηση από χρήστη").setView(scroll(b)).setPositiveButton("Αποδοχή",null).setNeutralButton("Απόρριψη",null).setNegativeButton("Άκυρο",(x,y)->detail(id)).create();
+  d.setOnShowListener(v->{for(int k:new int[]{AlertDialog.BUTTON_POSITIVE,AlertDialog.BUTTON_NEUTRAL})d.getButton(k).setOnClickListener(w->{try{store.review(id,rev,cid,note.getText().toString(),k==AlertDialog.BUTTON_POSITIVE);d.dismiss();detail(id);}catch(Exception e){error(e);}});});d.show();
+ }
+}
