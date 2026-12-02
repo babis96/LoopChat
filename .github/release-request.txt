@@ -1,2 +1,2 @@
-LoopChat 0.6.0 Night Reliability candidate
-Explicit consolidated signed build and Android QA on public standard runners.
+LoopChat 0.6.1 Night Reliability candidate
+Explicit consolidated signed build and 28-test Android QA on public standard runners.
