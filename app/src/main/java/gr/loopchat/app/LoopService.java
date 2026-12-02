@@ -11,6 +11,13 @@ public class LoopService extends Service {
  static final String STOP="gr.loopchat.app.STOP";
  static final int NOTICE=101;
  int session=-1; String lastNotice=""; static WeakReference<LoopService> instance=new WeakReference<>(null);
+ static void kick(int session){LoopService s=instance.get();if(s!=null&&s.session==session){s.leaseHandler.removeCallbacks(s.driver);s.leaseHandler.post(s.driver);}}
+ final Runnable driver=new Runnable(){public void run(){
+  MainActivity a=owner.get();
+  if(a==null||!a.active()||a.epoch!=session||!a.backgroundRequested||!runningFor(session)){stopSelf();return;}
+  a.driveTick();
+  if(a.active()&&a.epoch==session&&runningFor(session))leaseHandler.postDelayed(this,a.driverInterval());
+ }};
  static void health(int session,String message){LoopService s=instance.get();if(s!=null&&s.session==session)s.updateNotice(message);}
  void updateNotice(String message){String text=message.isEmpty()?"Παρακολούθηση συνομιλίας · πάτησε Παύση για διακοπή":message;if(text.equals(lastNotice))return;try{getSystemService(NotificationManager.class).notify(NOTICE,notice(text));lastNotice=text;}catch(Exception ignored){}}
  Notification notice(String message){
@@ -44,7 +51,7 @@ public class LoopService extends Service {
    if(Build.VERSION.SDK_INT>=34)startForeground(NOTICE,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(NOTICE,n);
    if(wake==null){wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"LoopChat:ActiveLoop");wake.setReferenceCounted(false);}
    wake.acquire(20*60*1000L);
-   runningSession=session;leaseHandler.removeCallbacks(renewLease);leaseHandler.postDelayed(renewLease,15*60*1000L);
+   runningSession=session;a.serviceOwnsTicker();leaseHandler.removeCallbacks(driver);leaseHandler.post(driver);leaseHandler.removeCallbacks(renewLease);leaseHandler.postDelayed(renewLease,15*60*1000L);
   }catch(Exception e){if(a.epoch==session)a.stop("Αδυναμία υπηρεσίας παρασκηνίου");stopSelf();}
   return START_NOT_STICKY;
  }
