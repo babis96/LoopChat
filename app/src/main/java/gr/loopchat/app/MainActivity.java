@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
   try{engine=asset("engine.js");probe=asset("probe.js");}catch(Exception e){throw new RuntimeException(e);}
   LinearLayout root=new LinearLayout(this);rootView=root;root.setOrientation(1);root.setBackgroundColor(Color.rgb(17,26,38));
   root.setPadding(0,dp(4),0,0);
-  TextView title=new TextView(this);title.setText("LoopChat 0.6.0  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
+  TextView title=new TextView(this);title.setText("LoopChat 0.6.1  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
   LinearLayout nav=row();btn("Αρχική",nav,()->{stop("Παύση");if(web!=null)web.loadUrl("https://chatgpt.com/");else recreate();});btn("Ανανέωση",nav,()->refreshPage());btn("Διαγνωστικά",nav,()->diagnostic());root.addView(nav);
   webIndex=root.getChildCount();createWeb();
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(8),dp(4),dp(8),dp(6));root.addView(panel);
@@ -125,7 +125,10 @@ public class MainActivity extends Activity {
   try{Uri u=Uri.parse(url);return "https".equals(u.getScheme())&&"chatgpt.com".equals(u.getHost())&&sessionRoute.matches("/c/[A-Za-z0-9_-]+/?")&&sessionRoute.equals(u.getPath())&&u.getUserInfo()==null&&(u.getPort()==-1||u.getPort()==443);}catch(Exception e){return false;}
  }
  boolean safeNightRecovery(boolean sameRoute){
-  return active()&&backgroundAllowed()&&autoRecover!=null&&autoRecover.isChecked()&&NightRecovery.safe(true,sameRoute,lastObservedNoDraft,state.optBoolean("pending"),rolloverPhase(),state.optInt("count"),state.optInt("confirmed"),state.optInt("lastConfirmedAttempt"))&&!state.optString("sentRevision").isEmpty()&&state.optBoolean("waitingNew")&&!observedDocument.isEmpty();
+  if(!active()||!backgroundAllowed()||autoRecover==null||!autoRecover.isChecked()||state.optString("sentRevision").isEmpty()||observedDocument.isEmpty()||state.optBoolean("recoveryGuard"))return false;
+  boolean acknowledged=NightRecovery.safe(true,sameRoute,lastObservedNoDraft,state.optBoolean("pending"),rolloverPhase(),state.optInt("count"),state.optInt("confirmed"),state.optInt("lastConfirmedAttempt"))&&state.optBoolean("waitingNew");
+  boolean uncertain=NightRecovery.readOnlyUncertain(true,sameRoute,lastObservedNoDraft,rolloverPhase(),state.optInt("count"),state.optInt("confirmed"),state.optBoolean("pending")||state.optBoolean("waitingNew"),state.optString("operationStage"));
+  return acknowledged||uncertain;
  }
  boolean prepareRecovery(String event){
   inspectSerial++;if(runtime.phase()==RuntimeState.Phase.INSPECT)move(RuntimeState.Phase.MONITOR);
@@ -136,8 +139,10 @@ public class MainActivity extends Activity {
  }
  boolean maybeRecoverStale(){
   long now=SystemClock.elapsedRealtime();
-  if(recoveryLoading||evaluating()||viewHealth.inspectionAge(now)<0||viewHealth.inspectionAge(now)>30000||!safeNightRecovery(web!=null&&exactSessionUrl(web.getUrl()))||!"GENERATING".equals(state.optString("phase"))||!networkAvailable())return false;
-  if(!nightRecovery.reload(state.optInt("count"),ViewHealth.age(state.optLong("busySince"),now),now))return false;
+  if(recoveryLoading||evaluating()||viewHealth.inspectionAge(now)<0||viewHealth.inspectionAge(now)>30000||!safeNightRecovery(web!=null&&exactSessionUrl(web.getUrl()))||!networkAvailable())return false;
+  String phase=state.optString("phase");
+  long stalled="GENERATING".equals(phase)?state.optLong("busySince"):"ACK_PENDING".equals(phase)?state.optLong("sentAt"):"WAITING_NEW".equals(phase)?state.optLong("staleSince"):0;
+  if(!nightRecovery.reload(state.optInt("count"),ViewHealth.age(stalled,now),now))return false;
   if(!prepareRecovery("NIGHT_RELOAD"))return true;
   status.setText("Ανάκτηση ίδιας συνομιλίας — χωρίς νέα αποστολή");web.reload();return true;
  }
@@ -154,6 +159,7 @@ public class MainActivity extends Activity {
   WebSettings w=web.getSettings();w.setJavaScriptEnabled(true);w.setDomStorageEnabled(true);w.setAllowFileAccess(false);w.setAllowContentAccess(false);w.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);w.setJavaScriptCanOpenWindowsAutomatically(false);w.setSupportMultipleWindows(false);
   CookieManager.getInstance().setAcceptCookie(true);
   web.setWebChromeClient(new WebChromeClient());
+  if(Build.VERSION.SDK_INT>=26)web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,false);
   if(Build.VERSION.SDK_INT>=29)web.setWebViewRenderProcessClient(new WebViewRenderProcessClient(){
    @Override public void onRenderProcessUnresponsive(WebView v,WebViewRenderProcess process){if(v==web&&rendererUnresponsiveAt<0)rendererUnresponsiveAt=SystemClock.elapsedRealtime();}
    @Override public void onRenderProcessResponsive(WebView v,WebViewRenderProcess process){if(v==web)rendererUnresponsiveAt=-1;}
@@ -233,6 +239,7 @@ public class MainActivity extends Activity {
   nativePulseAt=SystemClock.elapsedRealtime();
   if(evaluating()&&!active()&&evaluatingSince>0&&SystemClock.elapsedRealtime()-evaluatingSince>=900000)stop("Η δοκιμή δεν επιβεβαιώθηκε — δεν γίνεται επανάληψη");
   if(active()&&canRun()){
+   if(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline&&runtime.phase()==RuntimeState.Phase.INSPECT){inspectSerial++;move(RuntimeState.Phase.MONITOR);}
    recoverReadOnlyInspection();refreshHealth();
    if(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline&&!evaluating())stop("Προγραμματισμένη παύση — διατηρήθηκε η συνεδρία");
    else if(evaluating()&&evaluatingSince>0&&SystemClock.elapsedRealtime()-evaluatingSince>=900000)stop("Το WebView δεν απαντά — δεν γίνεται επανάληψη");
