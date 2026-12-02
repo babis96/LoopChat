@@ -14,7 +14,9 @@ workflows:
       - name: Validate prerequisites and run local regression tests
         script: |
           set -euo pipefail
+          set +x
           test -n "${LOOPCHAT_SIGNING_B64:-}" || { echo "Missing private signing variable. Stop without building."; exit 1; }
+          unset LOOPCHAT_SIGNING_B64
           node tests/engine.test.js
           node --check app/src/main/assets/probe.js
           node tests/send.test.js
@@ -23,6 +25,8 @@ workflows:
       - name: Build with pinned Gradle and Android SDK
         script: |
           set -euo pipefail
+          set +x
+          unset LOOPCHAT_SIGNING_B64
           sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           test -n "$sdk" && test -d "$sdk"
           printf 'sdk.dir=%s\n' "$sdk" > local.properties
