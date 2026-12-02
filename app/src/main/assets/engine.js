@@ -21,6 +21,15 @@ function decide(s,p,now,cfg){
     return out({...s,alertSince,stableSince:0},"none","Αναμονή εκκαθάρισης προσωρινής ειδοποίησης");
   }
   s={...s,alertSince:0};
+  // A reloaded document may remount the previously submitted answer with a different DOM key.
+  // Recovery never authorizes a send based on that old text, incomplete hydration or an uncertain receipt.
+  if(s.recoveryGuard){
+    if(p.draft)return out({...s,running:false},"none","Παύση: κείμενο στο πεδίο μετά την ανάκτηση");
+    const proven=!s.pending&&s.count>0&&s.confirmed===s.count&&s.lastConfirmedAttempt===s.count&&
+      !!p.turn&&!String(p.turn).startsWith("mounted:")&&p.turn!==s.sentTurn&&
+      !!s.sentRevision&&!!p.revision&&p.revision!==s.sentRevision&&p.complete&&p.editor&&!p.busy;
+    if(!proven&&!p.busy)return out({...s,stableSince:0},"none","Ανάκτηση: αναμονή διακριτής ολοκληρωμένης απάντησης");
+  }
   if(p.conversationFull&&!p.busy){
     if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
     if(cfg.rollover!==true)return out({...s,running:false},"none","Η συνομιλία έφτασε στο μέγιστο μήκος");
@@ -69,6 +78,6 @@ function decide(s,p,now,cfg){
   if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
   if(s.lastKey!==p.turn||s.lastRevision!==(p.revision||"")||!s.stableSince)return out({...s,lastKey:p.turn,lastRevision:p.revision||"",stableSince:now},"none","Επιβεβαίωση σταθερής κατάστασης");
   if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση σταθερής κατάστασης");
-  return out({...s,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
+  return out({...s,recoveryGuard:false,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
 }
 if(typeof module!=='undefined')module.exports=decide;
