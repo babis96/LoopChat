@@ -18,8 +18,8 @@ final class NightRecovery {
   return enabled&&sameRoute&&observedNoDraft&&handoff==0&&attempts>0&&confirmed==attempts-1&&pendingOrWaiting&&("CLICK_OBSERVED".equals(stage)||"CLICK_REQUESTED".equals(stage));
  }
  static boolean stableIdentity(String value){return value!=null&&!value.isEmpty()&&!value.startsWith("mounted:");}
- static boolean initial(boolean enabled,boolean sameRoute,boolean observedNoDraft,int handoff,int attempts,int confirmed,boolean pendingOrWaiting,String stage,String user){
-  return enabled&&sameRoute&&observedNoDraft&&handoff==0&&attempts==0&&confirmed==0&&!pendingOrWaiting&&(stage==null||stage.isEmpty())&&stableIdentity(user);
+ static boolean initial(boolean enabled,boolean sameRoute,boolean observedNoDraft,int handoff,int attempts,int confirmed,boolean pendingOrWaiting,String stage,String user,String turn,String revision,boolean sawBusy){
+  return enabled&&sameRoute&&observedNoDraft&&handoff==0&&attempts==0&&confirmed==0&&!pendingOrWaiting&&(stage==null||stage.isEmpty())&&(stableIdentity(user)||(sawBusy&&stableIdentity(turn)&&revision!=null&&!revision.isEmpty()));
  }
  boolean reload(int attempt,long busyAge,long now){
   if(attempt<0||attempt==lastReloadAttempt||busyAge<STALE_MS||!room(reloads,now,3))return false;
