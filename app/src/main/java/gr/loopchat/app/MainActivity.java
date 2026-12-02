@@ -155,6 +155,14 @@ public class MainActivity extends Activity {
   if(!prepareRecovery("NIGHT_HUNG_INSPECTION"))return true;
   status.setText("Ανάκτηση μη αποκρινόμενης προβολής — χωρίς επανάληψη αποστολής");web.reload();return true;
  }
+ void recoverTimedOutRead(){
+  long now=SystemClock.elapsedRealtime();
+  if(web==null||!networkAvailable()||!safeNightRecovery(exactSessionUrl(web.getUrl()))||!nightRecovery.reload(state.optInt("count"),NightRecovery.STALE_MS,now)){
+   stop("Η προβολή δεν επιβεβαιώθηκε — ασφαλής παύση χωρίς επανάληψη αποστολής");return;
+  }
+  if(!prepareRecovery("NIGHT_TIMEOUT_RELOAD"))return;
+  status.setText("Ανάκτηση προβολής μετά από αναμονή — χωρίς νέα αποστολή");web.reload();
+ }
  boolean recoveryGate(){
   if(!recoveryLoading)return true;
   long now=SystemClock.elapsedRealtime();
@@ -249,6 +257,8 @@ public class MainActivity extends Activity {
   if(evaluating()&&!active()&&evaluatingSince>0&&SystemClock.elapsedRealtime()-evaluatingSince>=900000)stop("Η δοκιμή δεν επιβεβαιώθηκε — δεν γίνεται επανάληψη");
   if(active()&&canRun()){
    if(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline&&runtime.phase()==RuntimeState.Phase.INSPECT){inspectSerial++;move(RuntimeState.Phase.MONITOR);}
+   if(!monitorResources())return;
+   if(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline&&!evaluating()){stop("Προγραμματισμένη παύση — διατηρήθηκε η συνεδρία");return;}
    if(maybeRecoverHung())return;
    recoverReadOnlyInspection();refreshHealth();
    if(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline&&!evaluating())stop("Προγραμματισμένη παύση — διατηρήθηκε η συνεδρία");
@@ -260,8 +270,8 @@ public class MainActivity extends Activity {
  void restartLocalTicker(){h.removeCallbacks(ticker);if(!destroying&&!backgroundAllowed())h.post(ticker);}
  void serviceOwnsTicker(){h.removeCallbacks(ticker);}
  void tick(){if(rolloverPhase()>0){tickRollover();return;}if(!conversation()||!sessionRoute.equals(Uri.parse(web.getUrl()).getPath())){stop("Αλλαγή συνομιλίας — παύση");return;}
-  move(RuntimeState.Phase.INSPECT);final int token=epoch,serial=++inspectSerial;final long requested=SystemClock.elapsedRealtime();JSONObject cfg=new JSONObject();put(cfg,"strict",strict.isChecked());put(cfg,"max",maxSends);put(cfg,"delay",8000);put(cfg,"allowHidden",backgroundAllowed());put(cfg,"rollover",sessionPolicy.rollover(autoRollover.isChecked()));
-  eval(engine+"\nvar p=inspect("+JSONObject.quote(sessionCommand)+",false).p;var r=decide("+state+","+ "p,"+SystemClock.elapsedRealtime()+","+cfg+");r.noDraft=!p.draft&&p.ok&&!p.error&&!p.alertUnconfirmed;r.documentStamp=p.documentStamp;r.user=p.user;r.turn=p.turn;r.revision=p.revision;return JSON.stringify(r);",raw->{if(token!=epoch||serial!=inspectSerial||!active()||!canRun()||runtime.phase()!=RuntimeState.Phase.INSPECT)return;try{move(RuntimeState.Phase.MONITOR);if(!ViewHealth.freshObservation(requested,SystemClock.elapsedRealtime())){staleObservations++;put(state,"stableSince",0);status.setText("Καθυστερημένη ενημέρωση — αναμονή νέου ελέγχου");return;}if(!monitorResources())return;JSONObject result=parse(raw);lastObservedNoDraft=result.optBoolean("noDraft");observedAttempt=state.optInt("count");observedDocument=result.optString("documentStamp");observedUser=result.optString("user");observedTurn=result.optString("turn");observedRevision=result.optString("revision");state=result.getJSONObject("state");viewHealth.observed(SystemClock.elapsedRealtime());inspectionRetries=0;status.setText(result.optString("reason")+" • "+state.optInt("confirmed")+"/"+state.optInt("count")+" παραλαβές/προσπάθειες"+(state.optInt("identicalReplies")>=3?" • Πανομοιότυπες απαντήσεις":"")+(memoryGate.waiting()?" • RAM: οικονομία":""));if(!persist(result.optString("reason"),state.optBoolean("running"),false)){stop("Αδυναμία αποθήκευσης — ασφαλής παύση");return;}if(!state.optBoolean("running")){stop(result.optString("reason"));return;}refreshHealth();if("send".equals(result.optString("action"))){performSend(false,state.optString("sentTurn"));}else if("rollover".equals(result.optString("action"))){beginRollover();}}catch(Exception e){stop("Αδυναμία ανάλυσης — πάτησε Διαγνωστικά");}});
+  move(RuntimeState.Phase.INSPECT);final int token=epoch,serial=++inspectSerial;final long requested=SystemClock.elapsedRealtime();JSONObject cfg=new JSONObject();put(cfg,"strict",strict.isChecked());put(cfg,"max",maxSends);put(cfg,"delay",8000);put(cfg,"allowHidden",backgroundAllowed());put(cfg,"rollover",sessionPolicy.rollover(autoRollover.isChecked()));put(cfg,"timeoutRecovery",backgroundAllowed()&&autoRecover.isChecked()&&!state.optBoolean("recoveryGuard"));
+  eval(engine+"\nvar p=inspect("+JSONObject.quote(sessionCommand)+",false).p;var r=decide("+state+","+ "p,"+SystemClock.elapsedRealtime()+","+cfg+");r.noDraft=!p.draft&&p.ok&&!p.error&&!p.alertUnconfirmed;r.documentStamp=p.documentStamp;r.user=p.user;r.turn=p.turn;r.revision=p.revision;return JSON.stringify(r);",raw->{if(token!=epoch||serial!=inspectSerial||!active()||!canRun()||runtime.phase()!=RuntimeState.Phase.INSPECT)return;try{move(RuntimeState.Phase.MONITOR);if(!ViewHealth.freshObservation(requested,SystemClock.elapsedRealtime())){staleObservations++;put(state,"stableSince",0);status.setText("Καθυστερημένη ενημέρωση — αναμονή νέου ελέγχου");return;}if(!monitorResources())return;JSONObject result=parse(raw);lastObservedNoDraft=result.optBoolean("noDraft");observedAttempt=state.optInt("count");observedDocument=result.optString("documentStamp");observedUser=result.optString("user");observedTurn=result.optString("turn");observedRevision=result.optString("revision");state=result.getJSONObject("state");viewHealth.observed(SystemClock.elapsedRealtime());inspectionRetries=0;status.setText(result.optString("reason")+" • "+state.optInt("confirmed")+"/"+state.optInt("count")+" παραλαβές/προσπάθειες"+(state.optInt("identicalReplies")>=3?" • Πανομοιότυπες απαντήσεις":"")+(memoryGate.waiting()?" • RAM: οικονομία":""));if(!persist(result.optString("reason"),state.optBoolean("running"),false)){stop("Αδυναμία αποθήκευσης — ασφαλής παύση");return;}if(!state.optBoolean("running")){stop(result.optString("reason"));return;}refreshHealth();if(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline){if("send".equals(result.optString("action")))markNotSubmitted("SCHEDULED_PAUSE_BEFORE_FILL");stop("Προγραμματισμένη παύση — διατηρήθηκε η συνεδρία");return;}if("recover".equals(result.optString("action"))){recoverTimedOutRead();}else if("send".equals(result.optString("action"))){performSend(false,state.optString("sentTurn"));}else if("rollover".equals(result.optString("action"))){beginRollover();}}catch(Exception e){stop("Αδυναμία ανάλυσης — πάτησε Διαγνωστικά");}});
  }
  boolean allowedRolloverNavigation(String url){
   if(!active()||rolloverPhase()==0)return false;
