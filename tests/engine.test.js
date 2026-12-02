@@ -188,6 +188,28 @@ const tests=function(decide){
  assert(decide(recoveredSend.state,receipt,8500,recoverCfg).action==="none","recovered answer cannot repeat");
  assert(decide(uncertain,{...receipt,documentStamp:"old-doc"},100,recoverCfg).state.confirmed===0,"old document cannot reconcile");
  assert(decide(uncertain,{...receipt,conversationFull:true,latestUserMatches:false},100,recoverCfg).action==="none","uncertain reload cannot handoff");
- return 221;
+
+ const initial={...s,count:0,confirmed:0,recoveryGuard:true,initialRecovery:true,recoveryDocument:"old-doc",recoveryUser:"user:initial",recoveryTurn:"message:initial",recoveryRevision:"partial",recoverySawBusy:true};
+ const initialReply={...fresh,user:"user:initial",turn:"message:initial",revision:"complete"};
+ for(const [name,delta] of Object.entries({oldDoc:{documentStamp:"old-doc"},wrongUser:{user:"user:different"},unchanged:{revision:"partial"},busy:{busy:true},incomplete:{complete:false},mounted:{turn:"mounted:9"},noEditor:{editor:false}})){
+  const one=decide(initial,{...initialReply,...delta},100,recoverCfg);
+  const two=decide(one.state,{...initialReply,...delta},9000,recoverCfg);
+  assert(one.action==="none"&&two.action==="none","initial recovery "+name);
+ }
+ const initialReady=decide(initial,initialReply,100,recoverCfg);
+ assert(initialReady.action==="none","initial recovery stable first");
+ const initialSend=decide(initialReady.state,initialReply,9000,recoverCfg);
+ assert(initialSend.action==="send"&&initialSend.state.count===1&&!initialSend.state.initialRecovery,"initial recovery first send");
+ const assistantOnly={...initial,recoveryUser:""};
+ const sameAssistantReady=decide(assistantOnly,{...initialReply,user:""},100,recoverCfg);
+ assert(decide(sameAssistantReady.state,{...initialReply,user:""},9000,recoverCfg).action==="send","same previously busy assistant revision after reload");
+ assert(decide(assistantOnly,{...initialReply,user:"",turn:"message:other"},100,recoverCfg).state.stableSince===0,"unknown user and changed assistant blocked");
+ assert(decide({...assistantOnly,recoverySawBusy:false},{...initialReply,user:""},100,recoverCfg).state.stableSince===0,"assistant fallback requires previously busy observation");
+ assert(decide(initial,{...initialReply,marker:"TB_COMPLETE"},100,recoverCfg).state.phase==="COMPLETED","initial recovery terminal stop");
+ const timeoutCfg={...unlimited,timeoutRecovery:true};
+ assert(decide(sent,p,910000,timeoutCfg).action==="recover","timeout requests guarded native recovery instead of send");
+ const unknownNight=decide(s,{...p,complete:false},100,timeoutCfg);
+ assert(decide(unknownNight.state,{...p,complete:false},900100,timeoutCfg).action==="recover","unknown completion timeout can request native recovery");
+ return 236;
 };
 console.log(tests(decide)+' engine assertions PASS');
