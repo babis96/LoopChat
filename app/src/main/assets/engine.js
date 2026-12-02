@@ -3,6 +3,7 @@ function decide(s,p,now,cfg){
     let phase="VALIDATING";
     if(!state.running)phase=reason==="TB_COMPLETE"?"COMPLETED":reason==="TB_BLOCKED"?"NEEDS_USER":"PAUSED";
     else if(action==="rollover")phase="HANDOFF";
+    else if(action==="recover")phase="RECOVERING";
     else if(action==="send")phase="SUBMITTING";
     else if(p.alertUnconfirmed)phase="RECOVERING";
     else if(p.busy)phase="GENERATING";
@@ -67,7 +68,7 @@ function decide(s,p,now,cfg){
   }
   if(s.pending){
     if(!p.draft&&(p.busy||newEvidence)) s={...s,pending:false,waitingNew:true,stableSince:0};
-    else if(now-s.sentAt>900000)return out({...s,running:false},"none","Δεν επιβεβαιώθηκε αποστολή. Δεν γίνεται επανάληψη.");
+    else if(now-s.sentAt>900000)return cfg.timeoutRecovery===true?out(s,"recover","Έλεγχος ανάκτησης αμφίβολης παραλαβής"):out({...s,running:false},"none","Δεν επιβεβαιώθηκε αποστολή. Δεν γίνεται επανάληψη.");
     else return out(s,"none","Αναμονή επιβεβαίωσης αποστολής");
   }
   if(p.draft)return out({...s,running:false},"none","Παύση: υπάρχει κείμενο στο πεδίο");
@@ -80,13 +81,13 @@ function decide(s,p,now,cfg){
   s={...s,busySince:0};
   if(!p.complete||!p.turn||!p.editor){
     const unknownSince=s.unknownSince||now;
-    if(now-unknownSince>=900000)return out({...s,running:false},"none","Μη αναγνωρίσιμη κατάσταση — πάτησε Διαγνωστικά");
+    if(now-unknownSince>=900000)return cfg.timeoutRecovery===true?out({...s,unknownSince},"recover","Έλεγχος ανάκτησης μη αναγνωρίσιμης προβολής"):out({...s,running:false},"none","Μη αναγνωρίσιμη κατάσταση — πάτησε Διαγνωστικά");
     return out({...s,stableSince:0,unknownSince},"none",p.complete&&!p.editor?"Αναμονή αναγνώρισης πεδίου εισαγωγής":"Αναμονή επιβεβαίωσης ολοκλήρωσης");
   }
   s={...s,unknownSince:0};
   if(s.waitingNew&&(p.turn===s.sentTurn||(s.count>0&&(s.lastConfirmedAttempt||0)<s.count))){
     const staleSince=s.staleSince||now;
-    if(now-staleSince>=900000)return out({...s,running:false},"none","Δεν αναγνωρίστηκε νέα απάντηση — πάτησε Διαγνωστικά");
+    if(now-staleSince>=900000)return cfg.timeoutRecovery===true?out({...s,staleSince},"recover","Έλεγχος ανάκτησης παλιάς απάντησης"):out({...s,running:false},"none","Δεν αναγνωρίστηκε νέα απάντηση — πάτησε Διαγνωστικά");
     return out({...s,stableSince:0,staleSince},"none","Αναμονή νέας απάντησης");
   }
   s={...s,staleSince:0};
