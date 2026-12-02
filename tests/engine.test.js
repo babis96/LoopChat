@@ -146,6 +146,27 @@ const tests=function(decide){
  assert(repeated.state.identicalReplies===2&&repeated.state.observedCompleted===2,"identical reply telemetry");
  assert(decide(repeated.state,{...p,turn:"b",revision:"same"},300,unlimited).state.observedCompleted===2,"same observed answer not counted twice");
  assert(decide(repeated.state,{...p,turn:"c",revision:"different"},400,unlimited).state.identicalReplies===1,"different answer resets repeat streak");
- return 194;
+
+ const recovery={...s,count:1,confirmed:1,lastConfirmedAttempt:1,waitingNew:true,pending:false,sentTurn:"message:old",sentRevision:"r1",recoveryGuard:true,recoveryDocument:"old-doc"};
+ const fresh={...p,turn:"message:new",revision:"r2",documentReady:true,documentStamp:"new-doc"};
+ const recoverCfg={...unlimited,allowHidden:true};
+ for(const [name,delta] of Object.entries({
+  oldDocument:{documentStamp:"old-doc"},missingDocument:{documentStamp:""},notReady:{documentReady:false},
+  oldResponse:{turn:"message:old"},oldContent:{revision:"r1"},mounted:{turn:"mounted:9"},
+  incomplete:{complete:false},busy:{busy:true},noEditor:{editor:false}
+ })){
+  const a=decide(recovery,{...fresh,...delta},100,recoverCfg);
+  const b=decide(a.state,{...fresh,...delta},9000,recoverCfg);
+  assert(a.action==="none"&&b.action==="none",name+" cannot send after recovery");
+ }
+ assert(decide({...recovery,confirmed:0},fresh,100,recoverCfg).action==="none","uncertain previous receipt");
+ assert(!decide(recovery,{...fresh,draft:true},100,recoverCfg).state.running,"foreign draft stops recovery");
+ assert(!decide(recovery,{...fresh,marker:"TB_COMPLETE"},100,recoverCfg).state.running,"terminal marker stops recovered session");
+ const ready=decide(recovery,{...fresh,hidden:true},100,recoverCfg);
+ assert(ready.action==="none"&&ready.state.recoveryGuard,"first fresh sample only");
+ const resumed=decide(ready.state,{...fresh,hidden:true},9000,recoverCfg);
+ assert(resumed.action==="send"&&!resumed.state.recoveryGuard,"fresh stable response can advance once while locked");
+ assert(decide(resumed.state,{...fresh,hidden:true},10000,recoverCfg).action==="none","no duplicate after recovery");
+ return 209;
 };
 console.log(tests(decide)+' engine assertions PASS');
