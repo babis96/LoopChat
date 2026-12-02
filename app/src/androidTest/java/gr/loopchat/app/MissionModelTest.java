@@ -60,20 +60,20 @@ public class MissionModelTest {
   JSONObject restored=new JSONObject(m.toString());assertEquals(MissionModel.prompt(m),MissionModel.prompt(restored));
  }
  @Test public void persistedMissionSeparateFromLegacyAndStaleWriteRejected()throws Exception{
-  Context c=InstrumentationRegistry.getInstrumentation().getContext();
-  // Test package preferences only; never clear target app projects or journal.
+  Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  // Dedicated test namespace; never clear target app projects or journal.
   Map<String,?> legacy=new HashMap<>(c.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE).getAll());
   Map<String,?> journal=new HashMap<>(c.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll());
-  MissionStore s=new MissionStore(c);JSONObject m=s.create("QA","Goal","",Arrays.asList("Test"),"Existing");
+  MissionStore s=new MissionStore(c,"loopchat_missions_test_v1");JSONObject m=s.create("QA","Goal","",Arrays.asList("Test"),"Existing");
   String id=m.getString("id");try{
-   JSONObject r=s.importReport(id,0,report(m).toString());MissionStore reopened=new MissionStore(c);assertEquals(r.toString(),reopened.get(id).toString());
+   JSONObject r=s.importReport(id,0,report(m).toString());MissionStore reopened=new MissionStore(c,"loopchat_missions_test_v1");assertEquals(r.toString(),reopened.get(id).toString());
    rejects(()->reopened.importReport(id,0,report(m).toString()));assertEquals(1,reopened.get(id).getInt("revision"));
    assertEquals(legacy,c.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE).getAll());assertEquals(journal,c.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll());
-  }finally{c.getSharedPreferences("loopchat_missions_v1",Context.MODE_PRIVATE).edit().remove("mission:"+id).commit();}
+  }finally{c.getSharedPreferences("loopchat_missions_test_v1",Context.MODE_PRIVATE).edit().remove("mission:"+id).commit();}
  }
  @Test public void invalidImportDoesNotOverwriteDurableMission()throws Exception{
-  Context c=InstrumentationRegistry.getInstrumentation().getContext();MissionStore s=new MissionStore(c);JSONObject m=s.create("QA","Goal","",Arrays.asList("Test"),"");String id=m.getString("id");
-  try{rejects(()->s.importReport(id,0,report(m).put("status","COMPLETE").toString()));assertEquals(m.toString(),new MissionStore(c).get(id).toString());}
-  finally{c.getSharedPreferences("loopchat_missions_v1",Context.MODE_PRIVATE).edit().remove("mission:"+id).commit();}
+  Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();MissionStore s=new MissionStore(c,"loopchat_missions_test_v1");JSONObject m=s.create("QA","Goal","",Arrays.asList("Test"),"");String id=m.getString("id");
+  try{rejects(()->s.importReport(id,0,report(m).put("status","COMPLETE").toString()));assertEquals(m.toString(),new MissionStore(c,"loopchat_missions_test_v1").get(id).toString());}
+  finally{c.getSharedPreferences("loopchat_missions_test_v1",Context.MODE_PRIVATE).edit().remove("mission:"+id).commit();}
  }
 }
