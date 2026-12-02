@@ -1,0 +1,2 @@
+LoopChat 0.5.3
+Explicit release request for public standard runner; no paid runners.
