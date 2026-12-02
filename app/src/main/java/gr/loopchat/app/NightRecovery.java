@@ -3,7 +3,7 @@ import java.util.ArrayDeque;
 
 /** Bounded, read-only recovery. All decisions use elapsed realtime. */
 final class NightRecovery {
- static final long STALE_MS=15*60*1000L, WINDOW_MS=60*60*1000L, COOLDOWN_MS=5*60*1000L, LOAD_TIMEOUT_MS=120000L;
+ static final long STALE_MS=15*60*1000L, HUNG_MS=180000L, WINDOW_MS=60*60*1000L, COOLDOWN_MS=5*60*1000L, LOAD_TIMEOUT_MS=120000L;
  private final ArrayDeque<Long> reloads=new ArrayDeque<>(), recreates=new ArrayDeque<>();
  private int lastReloadAttempt=-1;
  void reset(){reloads.clear();recreates.clear();lastReloadAttempt=-1;}
@@ -20,6 +20,10 @@ final class NightRecovery {
  boolean reload(int attempt,long busyAge,long now){
   if(attempt<=0||attempt==lastReloadAttempt||busyAge<STALE_MS||!room(reloads,now,3))return false;
   lastReloadAttempt=attempt;reloads.addLast(now);return true;
+ }
+ boolean hungReload(int attempt,int retries,long age,long currentAge,long now){
+  if(retries<2||age<HUNG_MS||currentAge<45000L)return false;
+  return reload(attempt,STALE_MS,now);
  }
  boolean recreate(long now){
   if(!room(recreates,now,2))return false;
