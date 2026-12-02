@@ -176,4 +176,25 @@ public class RuntimeStateTest {
   assertTrue(ViewHealth.retryReadOnly(true,true,100,45100));
   assertFalse(ViewHealth.retryReadOnly(false,true,100,45100));
  }
+
+ @Test public void uncertainRecoveryIsReadOnlyAndBoundToOneAttempt(){
+  assertTrue(NightRecovery.readOnlyUncertain(true,true,true,0,1,0,true,"CLICK_OBSERVED"));
+  assertTrue(NightRecovery.readOnlyUncertain(true,true,true,0,1,0,true,"CLICK_REQUESTED"));
+  assertFalse(NightRecovery.readOnlyUncertain(true,true,true,0,1,0,true,"PREPARED"));
+  assertFalse(NightRecovery.readOnlyUncertain(true,true,true,1,1,0,true,"CLICK_OBSERVED"));
+  assertFalse(NightRecovery.readOnlyUncertain(true,true,true,0,2,0,true,"CLICK_OBSERVED"));
+  assertFalse(NightRecovery.readOnlyUncertain(true,false,true,0,1,0,true,"CLICK_OBSERVED"));
+  assertFalse(NightRecovery.readOnlyUncertain(true,true,false,0,1,0,true,"CLICK_OBSERVED"));
+  assertFalse(NightRecovery.readOnlyUncertain(true,true,true,0,1,0,false,"CLICK_OBSERVED"));
+ }
+ @Test public void hungRecoveryRequiresExhaustedReadsAndSharesBudget(){
+  NightRecovery n=new NightRecovery();long t=1000000;
+  assertFalse(n.hungReload(1,1,180000,45000,t));
+  assertFalse(n.hungReload(1,2,179999,45000,t));
+  assertFalse(n.hungReload(1,2,180000,44999,t));
+  assertTrue(n.hungReload(1,2,180000,45000,t));
+  assertFalse(n.reload(1,900000,t+300000));
+  assertFalse(n.hungReload(2,2,180000,45000,t+299999));
+  assertTrue(n.hungReload(2,2,180000,45000,t+300000));
+ }
 }
