@@ -37,6 +37,13 @@ final class SessionJournal {
  static boolean recoverable(JSONObject snapshot,String route){
   return snapshot.optInt("schema")==1&&route!=null&&route.equals(snapshot.optString("route"))&&snapshot.optJSONObject("state")!=null&&snapshot.optInt("phase")==0&&!snapshot.optString("id").isEmpty();
  }
+ /** Only restore navigation from a matching Android instance-state token, never execution. */
+ static String reopenRoute(JSONObject snapshot,String savedId,String savedRoute){
+  if(snapshot==null||savedId==null||savedId.isEmpty()||savedRoute==null||!savedRoute.matches("/c/[A-Za-z0-9_-]+/?")||!savedId.equals(snapshot.optString("id"))||!recoverable(snapshot,savedRoute))return "";
+  String phase=snapshot.optJSONObject("state").optString("phase");
+  if("COMPLETED".equals(phase)||"STOPPED".equals(phase)||"NEEDS_USER".equals(phase))return "";
+  return savedRoute;
+ }
  static boolean handoffReviewable(JSONObject snapshot,String route){
   if(snapshot==null||route==null||!route.matches("/c/[A-Za-z0-9_-]+/?"))return false;
   JSONObject st=snapshot.optJSONObject("state");
