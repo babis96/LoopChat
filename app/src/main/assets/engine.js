@@ -26,10 +26,21 @@ function decide(s,p,now,cfg){
   if(s.recoveryGuard){
     if(!p.documentReady||!p.documentStamp||p.documentStamp===s.recoveryDocument)return out({...s,stableSince:0},"none","Ανάκτηση: αναμονή νέου εγγράφου");
     if(p.draft)return out({...s,running:false},"none","Παύση: κείμενο στο πεδίο μετά την ανάκτηση");
-    const proven=!s.pending&&s.count>0&&s.confirmed===s.count&&s.lastConfirmedAttempt===s.count&&
-      !!p.turn&&!String(p.turn).startsWith("mounted:")&&p.turn!==s.sentTurn&&
+    // A changed assistant node alone is not delivery evidence after a page reload.
+    const exactReceipt=p.latestUserMatches===true&&!!p.user&&!String(p.user).startsWith("mounted:")&&
+      p.user!==s.sentUser&&Number.isInteger(p.commandMatches)&&Number.isInteger(s.sentMatches)&&p.commandMatches>s.sentMatches;
+    if(s.count>0&&s.confirmed===s.count-1&&(s.lastConfirmedAttempt||0)<s.count&&
+      (s.pending||s.waitingNew)&&["CLICK_OBSERVED","CLICK_REQUESTED"].includes(s.operationStage)&&exactReceipt){
+      s={...s,pending:false,waitingNew:true,confirmed:s.count,lastConfirmedAttempt:s.count,operationStage:"ACK_OBSERVED",stableSince:0};
+    }
+    const acknowledged=!s.pending&&s.count>0&&s.confirmed===s.count&&s.lastConfirmedAttempt===s.count;
+    const proven=acknowledged&&!!p.turn&&!String(p.turn).startsWith("mounted:")&&p.turn!==s.sentTurn&&
       !!s.sentRevision&&!!p.revision&&p.revision!==s.sentRevision&&p.complete&&p.editor&&!p.busy;
-    if(!proven&&!p.busy)return out({...s,stableSince:0},"none","Ανάκτηση: αναμονή διακριτής ολοκληρωμένης απάντησης");
+    if(!proven){
+      const changed=s.busyRevision!==(p.revision||"");
+      return out({...s,stableSince:0,busySince:p.busy?(changed||!s.busySince?now:s.busySince):0,busyRevision:p.revision||""},"none","Ανάκτηση: αναμονή ασφαλούς παραλαβής και νέας ολοκληρωμένης απάντησης");
+    }
+    if(p.conversationFull)return out({...s,running:false},"none","Ανάκτηση: όριο συνομιλίας — ασφαλής παύση");
   }
   if(p.conversationFull&&!p.busy){
     if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
