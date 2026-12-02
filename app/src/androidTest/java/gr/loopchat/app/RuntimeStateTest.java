@@ -116,4 +116,30 @@ public class RuntimeStateTest {
   assertFalse(ViewHealth.freshObservation(-1,1000));
   assertFalse(ViewHealth.freshObservation(1000,900000));
  }
+
+ @Test public void memoryPressureWaitsAndRecovers(){
+  MemoryGate g=new MemoryGate();
+  assertEquals(MemoryGate.Result.READY,g.observe(false,100));
+  g.signal(200);assertTrue(g.waiting());
+  assertEquals(MemoryGate.Result.WAIT,g.observe(false,300));
+  assertEquals(MemoryGate.Result.WAIT,g.observe(false,30299));
+  assertEquals(MemoryGate.Result.RECOVERED,g.observe(false,30300));
+  assertFalse(g.waiting());
+  assertEquals(MemoryGate.Result.READY,g.observe(false,40000));
+ }
+ @Test public void repeatedMemoryPressureRestartsHealthyWindow(){
+  MemoryGate g=new MemoryGate();
+  assertEquals(MemoryGate.Result.WAIT,g.observe(true,100));
+  assertEquals(MemoryGate.Result.WAIT,g.observe(false,200));
+  g.signal(29000);
+  assertEquals(MemoryGate.Result.WAIT,g.observe(false,30000));
+  assertEquals(MemoryGate.Result.WAIT,g.observe(false,59999));
+  assertEquals(MemoryGate.Result.RECOVERED,g.observe(false,60000));
+ }
+ @Test public void prolongedMemoryPressureIsBounded(){
+  MemoryGate g=new MemoryGate();g.signal(100);
+  assertEquals(MemoryGate.Result.WAIT,g.observe(true,900099));
+  assertEquals(MemoryGate.Result.TIMEOUT,g.observe(true,900100));
+  g.reset();assertEquals(MemoryGate.Result.READY,g.observe(false,900101));
+ }
 }
