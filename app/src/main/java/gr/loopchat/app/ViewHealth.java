@@ -2,12 +2,13 @@ package gr.loopchat.app;
 
 /** Observes local freshness only. A stale page is never proof of a completed remote answer. */
 final class ViewHealth {
- static final long STALE_MS=300000L, INSPECTION_RETRY_MS=45000L;
+ static final long STALE_MS=300000L, INSPECTION_RETRY_MS=45000L, MAX_OBSERVATION_AGE_MS=15000L;
  private long lastInspection=-1;
  void reset(){lastInspection=-1;}
  void observed(long now){lastInspection=now;}
  long inspectionAge(long now){return lastInspection<0?-1:Math.max(0,now-lastInspection);}
  static long age(long since,long now){return since<=0?-1:Math.max(0,now-since);}
+ static boolean freshObservation(long requested,long received){return requested>=0&&received>=requested&&received-requested<=MAX_OBSERVATION_AGE_MS;}
  static boolean retryReadOnly(boolean foreground,boolean inspecting,long since,long now){
   return foreground&&inspecting&&age(since,now)>=INSPECTION_RETRY_MS;
  }
