@@ -34,4 +34,12 @@ final class MissionStore {
   JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
   JSONObject updated=MissionModel.review(current,criterion,note,accepted);write(updated);return updated;
  }}
+ JSONObject approvePlan(String id,int expectedRevision,String raw,int budget)throws JSONException{synchronized(LOCK){
+  JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
+  JSONObject updated=MissionPlan.approve(current,raw,budget);write(updated);return updated;
+ }}
+ JSONObject taskEvent(String id,int expectedRevision,String task,String action,String note)throws JSONException{synchronized(LOCK){
+  JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
+  JSONObject updated=MissionPlan.transition(current,task,action,note);write(updated);return updated;
+ }}
 }
