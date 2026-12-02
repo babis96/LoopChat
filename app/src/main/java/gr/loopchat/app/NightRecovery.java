@@ -1,0 +1,26 @@
+package gr.loopchat.app;
+import java.util.ArrayDeque;
+
+/** Bounded, read-only recovery. All decisions use elapsed realtime. */
+final class NightRecovery {
+ static final long STALE_MS=15*60*1000L, WINDOW_MS=60*60*1000L, COOLDOWN_MS=5*60*1000L, LOAD_TIMEOUT_MS=120000L;
+ private final ArrayDeque<Long> reloads=new ArrayDeque<>(), recreates=new ArrayDeque<>();
+ private int lastReloadAttempt=-1;
+ void reset(){reloads.clear();recreates.clear();lastReloadAttempt=-1;}
+ private boolean room(ArrayDeque<Long> q,long now,int cap){
+  while(!q.isEmpty()&&now-q.peekFirst()>=WINDOW_MS)q.removeFirst();
+  return q.size()<cap&&(q.isEmpty()||now-q.peekLast()>=COOLDOWN_MS);
+ }
+ static boolean safe(boolean enabled,boolean sameRoute,boolean observedNoDraft,boolean pending,int handoff,int attempts,int confirmed,int lastConfirmed){
+  return enabled&&sameRoute&&observedNoDraft&&!pending&&handoff==0&&attempts>0&&attempts==confirmed&&attempts==lastConfirmed;
+ }
+ boolean reload(int attempt,long busyAge,long now){
+  if(attempt<=0||attempt==lastReloadAttempt||busyAge<STALE_MS||!room(reloads,now,3))return false;
+  lastReloadAttempt=attempt;reloads.addLast(now);return true;
+ }
+ boolean recreate(long now){
+  if(!room(recreates,now,2))return false;
+  recreates.addLast(now);return true;
+ }
+ static boolean loadTimedOut(long since,long now){return since>=0&&now-since>=LOAD_TIMEOUT_MS;}
+}
