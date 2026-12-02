@@ -85,4 +85,68 @@ public class ScreenOffTest {
   }finally{shell("input keyevent 224");shell("wm dismiss-keyguard");ui(()->activity.stop("QA ended"));}
   }
  }
+
+ @Test public void testLockedSameRouteRecoveryDoesNotReplayOldReply()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   PowerManager pm=activity.getSystemService(PowerManager.class);
+   final String url="https://chatgpt.com/c/loopchat-night-fixture";
+   final String page="<html><body>"
+    +"<article data-chatgpt-assistant-response><div data-response-body><p data-chatgpt-selection-message-id='night-first'>TB_CONTINUE</p></div><div><button>A</button><button>B</button><button>C</button></div></article>"
+    +"<form><textarea id='prompt-textarea' name='prompt'></textarea><button type='button' data-testid='send-button' onclick='sent()'>Send</button></form>"
+    +"<script>window.qaSends=Number(sessionStorage.getItem('nightSends')||0);function sent(){window.qaSends++;sessionStorage.setItem('nightSends',String(window.qaSends));document.getElementById('prompt-textarea').value='';const p=document.querySelector('[data-chatgpt-selection-message-id]');p.setAttribute('data-chatgpt-selection-message-id','night-busy');p.innerText='working';const stop=document.createElement('button');stop.setAttribute('data-testid','stop-button');stop.innerText='Stop';document.body.appendChild(stop);}</script></body></html>";
+   try{
+    ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.stopLoading();
+     android.webkit.WebViewClient production=activity.web.getWebViewClient();
+     activity.web.setWebViewClient(new android.webkit.WebViewClient(){
+      @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView v,android.webkit.WebResourceRequest r){
+       byte[] bytes=(r.isForMainFrame()&&url.equals(r.getUrl().toString())?page:"").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+       return new android.webkit.WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream(bytes));
+      }
+      @Override public void onPageStarted(android.webkit.WebView v,String u,android.graphics.Bitmap icon){production.onPageStarted(v,u,icon);}
+      @Override public void onPageFinished(android.webkit.WebView v,String u){production.onPageFinished(v,u);}
+      @Override public void onReceivedError(android.webkit.WebView v,android.webkit.WebResourceRequest r,android.webkit.WebResourceError e){production.onReceivedError(v,r,e);}
+     });
+     activity.web.getSettings().setBlockNetworkLoads(false);activity.web.loadUrl(url);
+    });
+    long until=SystemClock.elapsedRealtime()+30000;
+    boolean ready=false;
+    while(SystemClock.elapsedRealtime()<until){
+     if("true".equals(eval("document.readyState==='complete' && typeof window.qaSends==='number' && location.pathname==='/c/loopchat-night-fixture'"))&&onUi(()->url.equals(activity.web.getUrl()))){ready=true;break;}
+     SystemClock.sleep(500);
+    }
+    assertTrue("Fixture ready",ready);
+    eval("sessionStorage.removeItem('nightSends');window.qaSends=0");
+    ui(()->{activity.background.setChecked(true);activity.autoRecover.setChecked(true);activity.strict.setChecked(true);activity.begin();});
+    until=SystemClock.elapsedRealtime()+5000;
+    while(SystemClock.elapsedRealtime()<until&&!onUi(()->activity.backgroundAllowed()))SystemClock.sleep(100);
+    assertTrue("Service active",onUi(()->activity.backgroundAllowed()));
+    shell("input keyevent 223");
+    until=SystemClock.elapsedRealtime()+5000;
+    while(SystemClock.elapsedRealtime()<until&&pm.isInteractive())SystemClock.sleep(100);
+    assertFalse("Screen locked",pm.isInteractive());
+    until=SystemClock.elapsedRealtime()+60000;
+    while(SystemClock.elapsedRealtime()<until&&!onUi(()->activity.state.optInt("confirmed")==1&&activity.safeNightRecovery(activity.exactSessionUrl(activity.web.getUrl()))))SystemClock.sleep(250);
+    assertTrue("Actual first receipt and read-only recovery eligible",onUi(()->activity.state.optInt("confirmed")==1&&activity.safeNightRecovery(activity.exactSessionUrl(activity.web.getUrl()))));
+    // Exercise the real reload integration without waiting 15 minutes. Budget timing is separately tested.
+    ui(()->{assertTrue(activity.prepareRecovery("QA_NIGHT_RELOAD"));activity.web.reload();});
+    until=SystemClock.elapsedRealtime()+40000;
+    while(SystemClock.elapsedRealtime()<until&&!onUi(()->activity.active()&&!activity.recoveryLoading&&activity.state.optBoolean("recoveryGuard")))SystemClock.sleep(250);
+    assertTrue("Recovery guard preserved after reload",onUi(()->activity.active()&&!activity.recoveryLoading&&activity.state.optBoolean("recoveryGuard")));
+    SystemClock.sleep(12000);
+    assertFalse("Screen remains locked",pm.isInteractive());
+    assertTrue("Old answer did not authorize another click",onUi(()->activity.active()&&activity.state.optInt("count")==1));
+    assertEquals("Only initial click persisted","1",eval("window.qaSends"));
+    eval("(()=>{const p=document.querySelector('[data-chatgpt-selection-message-id]');p.setAttribute('data-chatgpt-selection-message-id','night-final');p.innerText='TB_COMPLETE';return true;})()");
+    until=SystemClock.elapsedRealtime()+40000;
+    while(SystemClock.elapsedRealtime()<until&&onUi(()->activity.active()))SystemClock.sleep(250);
+    assertFalse("Terminal response stopped while locked",onUi(()->activity.active()));
+    assertFalse("Screen still off",pm.isInteractive());
+    assertTrue("One confirmed attempt",onUi(()->activity.state.optInt("confirmed")==1&&activity.state.optInt("count")==1));
+    assertTrue("Terminal marker observed",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
+    shell("input keyevent 224");shell("wm dismiss-keyguard");SystemClock.sleep(1000);
+    assertEquals("No replay after reload","1",eval("window.qaSends"));
+   }finally{shell("input keyevent 224");shell("wm dismiss-keyguard");ui(()->{activity.stop("QA ended");activity.autoRecover.setChecked(false);});}
+  }
+ }
 }
