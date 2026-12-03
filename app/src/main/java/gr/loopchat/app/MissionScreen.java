@@ -209,7 +209,12 @@ final class MissionScreen {
  private void diagnoseDialog(String id,int rev,String task){
   LinearLayout b=box();label(b,"Κατάγραψε την πραγματική αιτία και μόνο τις μεθόδους που έχεις επιβεβαιώσει διαθέσιμες. Η συμβουλή δεν δίνει εξωτερική άδεια. Αν υπάρχει αβέβαιη πράξη, όριο υπηρεσίας ή έλλειψη έγκρισης, μην προχωράς πριν επιλυθεί.");
   Spinner failure=new Spinner(a);failure.setAdapter(new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,MissionStrategy.FAILURES));b.addView(failure);
-  EditText reason=field(b,"Τεκμηριωμένη αιτία / τι άλλαξε","",3);
+  String suggestedReason="";
+  try{JSONObject current=store.get(id);JSONObject t=MissionPlan.task(current.getJSONObject("plan"),task);JSONObject suggestion=t.optJSONObject("failureSuggestion");JSONObject prior=t.optJSONObject("diagnosis");
+   JSONObject source=prior!=null?prior:suggestion;
+   if(source!=null){int index=Arrays.asList(MissionStrategy.FAILURES).indexOf(source.optString("failure"));if(index>=0)failure.setSelection(index);suggestedReason=source.optString("reason");label(b,prior!=null?"Προηγούμενη διάγνωση — επανέλεγχος":"Προτεινόμενη αιτία από το μοντέλο — μη επαληθευμένη");}
+  }catch(Exception e){error(e);return;}
+  EditText reason=field(b,"Τεκμηριωμένη αιτία / τι άλλαξε",suggestedReason,3);
   CheckBox[] options=new CheckBox[MissionStrategy.MODES.length];for(int i=0;i<options.length;i++){options[i]=new CheckBox(a);options[i].setText(MissionStrategy.MODES[i]);b.addView(options[i]);}
   AlertDialog d=new AlertDialog.Builder(a).setTitle("Διάγνωση αποτυχίας").setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->planScreen(id)).setPositiveButton("Καταγραφή",null).create();
   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{
