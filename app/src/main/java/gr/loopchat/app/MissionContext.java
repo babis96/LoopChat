@@ -7,7 +7,7 @@ final class MissionContext {
  static final int LIMIT=48000;
  static JSONObject taskHeader(JSONObject t)throws JSONException{
   JSONObject x=new JSONObject();
-  for(String k:new String[]{"id","title","criterion","deps","strategy","strategyDescription","attempts","maxAttempts","approvalRequired","state"})if(t.has(k))x.put(k,t.get(k));
+  for(String k:new String[]{"id","title","criterion","deps","strategy","strategyDescription","attempts","maxAttempts","approvalRequired","state","parent","depth"})if(t.has(k))x.put(k,t.get(k));
   return x;
  }
  static JSONObject forTask(JSONObject m,String id)throws JSONException{
@@ -15,6 +15,9 @@ final class MissionContext {
   for(String k:new String[]{"id","revision","goal","constraints"})out.put(k,m.get(k));
   JSONArray criteria=m.getJSONArray("criteria");for(int i=0;i<criteria.length();i++){JSONObject c=criteria.getJSONObject(i);if(t.getString("criterion").equals(c.getString("id")))out.put("criterion",c);}
   out.put("strategyMode",t.optString("activeMode","")).put("stagnationSignals",MissionStagnation.inspect(m));
+  JSONArray lineage=new JSONArray();JSONArray archive=p.optJSONArray("decompositions");String ancestor=t.optString("parent","");
+  for(int depth=0;depth<3&&!ancestor.isEmpty()&&archive!=null;depth++){JSONObject found=null;for(int i=0;i<archive.length();i++){JSONObject prior=archive.getJSONObject(i).getJSONObject("parent");if(ancestor.equals(prior.getString("id"))){found=prior;break;}}if(found==null)break;lineage.put(taskHeader(found));ancestor=found.optString("parent","");}
+  out.put("parentTasks",lineage);
   out.put("task",taskHeader(t));JSONArray deps=t.getJSONArray("deps"),dependencySummary=new JSONArray();
   // Include exact direct dependency identity and result. If text is too large, keep the full local data and refuse rather than truncate silently.
   for(int i=0;i<deps.length();i++){JSONObject dep=MissionPlan.task(p,deps.getString(i));JSONObject brief=taskHeader(dep);if(dep.has("report"))brief.put("report",dep.getString("report"));JSONArray evidence=dep.optJSONArray("acceptedEvidence");brief.put("evidenceCount",evidence==null?0:evidence.length());dependencySummary.put(brief);}
