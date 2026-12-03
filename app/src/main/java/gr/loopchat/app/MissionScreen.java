@@ -51,6 +51,10 @@ final class MissionScreen {
     if(cp!=null&&cp.getJSONArray("claims").length()>0)button(b,"Έλεγχος τελικών κριτηρίων",()->{d.dismiss();reviewList(id,rev);});
     button(b,"Αντιγραφή prompt τελικής αξιολόγησης",()->{try{copy("LoopChat final review",MissionWorkspace.bounded(MissionModel.prompt(store.get(id))));}catch(Exception e){error(e);}});
    }else if("PLAN_REQUIRED".equals(action))button(b,"Δημιουργία σχεδίου",()->{d.dismiss();planScreen(id);});
+   else if("WAIT_RESULT".equals(action)){
+    button(b,"Εισαγωγή αποτελέσματος",()->{d.dismiss();taskResultDialog(id,rev);});
+    button(b,"Αντιγραφή prompt τρέχουσας εργασίας",()->{try{copy("LoopChat task",MissionPlan.workPrompt(store.get(id)));}catch(Exception e){error(e);}});
+   }else if("READY".equals(action))eventButton(b,d,id,rev,route.getString("task"),"START","Έναρξη και αντιγραφή prompt");
    else button(b,MissionWorkspace.label(action),()->{d.dismiss();planScreen(id);});
    if(!"PLAN_REQUIRED".equals(action))button(b,"Πλήρες σχέδιο εργασιών",()->{d.dismiss();planScreen(id);});
    if(m.optJSONObject("plan")==null)button(b,"Ελεύθερη εργασία χωρίς σχέδιο",()->{try{copy("LoopChat mission prompt",MissionWorkspace.bounded(MissionModel.prompt(store.get(id))));}catch(Exception e){error(e);}});
@@ -101,7 +105,8 @@ final class MissionScreen {
     if("READY".equals(action))eventButton(b,d,id,rev,task,"START","Έναρξη επόμενης εργασίας");
     else if("WAIT_RESULT".equals(action)){
      button(b,"Αντιγραφή prompt τρέχουσας εργασίας",()->{try{copy("LoopChat task",MissionPlan.workPrompt(store.get(id)));}catch(Exception e){error(e);}});
-     eventButton(b,d,id,rev,task,"REPORT","Καταγραφή αναφοράς αποτελέσματος");eventButton(b,d,id,rev,task,"UNKNOWN","Αβέβαιη έκβαση / διακοπή");
+     button(b,"Εισαγωγή αποτελέσματος και τεκμηρίων",()->{d.dismiss();taskResultDialog(id,rev);});
+     eventButton(b,d,id,rev,task,"REPORT","Χειροκίνητη σύντομη αναφορά");eventButton(b,d,id,rev,task,"UNKNOWN","Αβέβαιη έκβαση / διακοπή");
     }else if("REVIEW".equals(action)){
      JSONObject reviewTask=MissionPlan.task(p,task);label(b,"Αναφορά: "+reviewTask.optString("report"));JSONArray records=reviewTask.optJSONArray("evidence");if(records!=null)for(int j=0;j<records.length();j++){JSONObject e=records.getJSONObject(j);label(b,e.getString("kind")+" · "+e.getString("reference")+"\n"+e.getString("trust")+(e.has("sha256")?"\nSHA-256: "+e.getString("sha256"):""));}
      button(b,"Προσθήκη τεκμηρίου",()->{d.dismiss();evidenceDialog(id,rev,task);});
@@ -163,5 +168,12 @@ final class MissionScreen {
   LinearLayout b=box();label(b,"Εξέτασε το παλιό snapshot και επιβεβαίωσε ότι γνωρίζεις ποιες εξωτερικές ενέργειες έχουν γίνει ή παραμένουν αβέβαιες. Το νέο σχέδιο πρέπει να τις λάβει υπόψη.");EditText note=field(b,"Αιτιολόγηση ελέγχου","",3);
   AlertDialog d=new AlertDialog.Builder(a).setTitle("Έλεγχος αντιγράφου").setView(scroll(b)).setNegativeButton("Άκυρο",(x,y)->detail(id)).setPositiveButton("Επιβεβαίωση",null).create();
   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{store.confirmRestore(id,rev,note.getText().toString());d.dismiss();detail(id);}catch(Exception e){error(e);}}));d.show();
+ }
+ private void taskResultDialog(String id,int rev){
+  LinearLayout b=box();label(b,"Επικόλλησε το JSON της ενεργής εργασίας. Η αναφορά και οι πηγές αποθηκεύονται μαζί ως μη επαληθευμένα δεδομένα. Δεν πραγματοποιείται νέα εξωτερική πράξη.");
+  EditText raw=field(b,"JSON αποτελέσματος","",6);
+  button(b,"Επικόλληση από πρόχειρο",()->{ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);ClipData clip=cm.getPrimaryClip();if(clip!=null&&clip.getItemCount()>0){CharSequence value=clip.getItemAt(0).getText();if(value!=null&&value.length()<=MissionResult.MAX_RAW)raw.setText(value);else raw.setError("Απαιτείται κείμενο έως 16000 χαρακτήρες");}});
+  AlertDialog d=new AlertDialog.Builder(a).setTitle("Αποτέλεσμα εργασίας").setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->detail(id)).setPositiveButton("Έλεγχος και εισαγωγή",null).create();
+  d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{store.importTaskResult(id,rev,raw.getText().toString());d.dismiss();detail(id);}catch(Exception e){error(e);}}));d.show();
  }
 }
