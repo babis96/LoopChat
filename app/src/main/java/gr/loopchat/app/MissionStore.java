@@ -30,6 +30,14 @@ final class MissionStore {
   MissionModel.check(ids().size()<MAX_MISSIONS,"Μέγιστο 50 έργα");
   String id=UUID.randomUUID().toString();JSONObject j=MissionModel.create(id,title,goal,constraints,criteria,legacy);write(j);return j;
  }}
+ JSONObject createFromLegacy(Context c,String title,String goal,String constraints,List<String> criteria,String name,String expected)throws JSONException{synchronized(LOCK){
+  MissionModel.check(ids().size()<MAX_MISSIONS,"Μέγιστο 50 έργα");
+  JSONObject context=LegacyMissionContext.capture(name,expected);
+  String current=c.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE).getString("project:"+name,null);
+  MissionModel.check(expected.equals(current),"Το παλιό έργο άλλαξε — άνοιξέ το ξανά");
+  JSONObject j=MissionModel.create(UUID.randomUUID().toString(),title,goal,constraints,criteria,name);
+  j.put("legacyContext",context);write(j);return j;
+ }}
  JSONObject importReport(String id,int expectedRevision,String raw)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
   MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");

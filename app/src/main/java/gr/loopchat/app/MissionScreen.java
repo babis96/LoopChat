@@ -32,13 +32,20 @@ final class MissionScreen {
   builder.show();
  }
  private void create(boolean legacy){
-  String oldName=legacy?ProjectNotes.current(a):"";JSONObject old=legacy?ProjectNotes.load(a,oldName):new JSONObject();
+  String oldName=legacy?ProjectNotes.current(a):"";
+  final String raw;
+  final JSONObject old;
+  try{
+   raw=legacy?a.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE).getString("project:"+oldName,null):null;
+   old=legacy?LegacyMissionContext.capture(oldName,raw):new JSONObject();
+  }catch(Exception e){error(new IllegalArgumentException("Δεν αναγνώστηκε το επιλεγμένο παλαιό έργο. Επίλεξε υπάρχον έργο από τις τοπικές σημειώσεις.",e));return;}
   LinearLayout b=box();label(b,"Ορίζεις τον στόχο και τα κριτήρια μία φορά. Μηδενικό πρόσθετο κόστος. Το παλιό έργο δεν τροποποιείται.");
+  if(legacy){label(b,"Θα διατηρηθούν οι παλιές σημειώσεις ως μη επαληθευμένο αρχείο, χωρίς παλιές εγκρίσεις ή κατάσταση εκτέλεσης. Δεν θεωρείται ολοκληρωμένο κανένα νέο κριτήριο.");label(b,LegacyMissionContext.preview(old));}
   EditText title=field(b,"Όνομα αποστολής",oldName,1),goal=field(b,"Στόχος",old.optString("mission"),3),constraints=field(b,"Περιορισμοί",old.optString("constraints"),2),criteria=field(b,"Ένα κριτήριο ανά γραμμή", "",4);
   AlertDialog d=new AlertDialog.Builder(a).setTitle("Νέα αποστολή").setView(scroll(b)).setPositiveButton("Δημιουργία",null).setNegativeButton("Άκυρο",null).create();
   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{
    List<String> cs=new ArrayList<>();for(String c:criteria.getText().toString().split("\\r?\\n"))if(!c.trim().isEmpty())cs.add(c.trim());
-   JSONObject m=store.create(title.getText().toString(),goal.getText().toString(),constraints.getText().toString(),cs,oldName);d.dismiss();detail(m.getString("id"));
+   JSONObject m=legacy?store.createFromLegacy(a,title.getText().toString(),goal.getText().toString(),constraints.getText().toString(),cs,oldName,raw):store.create(title.getText().toString(),goal.getText().toString(),constraints.getText().toString(),cs,"");d.dismiss();detail(m.getString("id"));
   }catch(Exception e){error(e);}}));d.show();
  }
  private void detail(String id){
@@ -52,6 +59,7 @@ final class MissionScreen {
    AlertDialog d=new AlertDialog.Builder(a).setTitle(m.getString("title")).setView(scroll(b)).setNegativeButton("Όλα τα έργα",(x,y)->library()).create();
    label(b,"ΕΠΟΜΕΝΗ ΕΝΕΡΓΕΙΑ: "+MissionWorkspace.label(action)+(route.getString("task").isEmpty()?"":" · "+route.getString("task")));
    String recovery=MissionRecovery.notice(m);if(!recovery.isEmpty())label(b,recovery);
+   if(m.optJSONObject("legacyContext")!=null)button(b,"Αρχικές σημειώσεις παλιού έργου",()->message("Αρχείο — δηλώσεις χρήστη, όχι πιστοποίηση",m.optJSONObject("legacyContext").toString()));
    if(m.optBoolean("restoreReviewRequired")){label(b,"Εισαγόμενο αντίγραφο: η παλιά κατάσταση είναι αρχείο προς έλεγχο, όχι ενεργό σχέδιο. Έλεγξε ιδιαίτερα τυχόν αβέβαιες προηγούμενες ενέργειες.");button(b,"Προβολή παλιού snapshot",()->message("Αρχείο — μη επαληθευμένο",store.archive(id)));button(b,"Επιβεβαίωση ελέγχου αντιγράφου",()->{d.dismiss();confirmRestore(id,rev);});d.show();return;}
    if(m.has("restoredFrom"))button(b,"Προβολή αρχικού αντιγράφου",()->message("Αρχείο — μη επαληθευμένο",store.archive(id)));
    if("SUMMARY".equals(action))button(b,"Προβολή τελικής αναφοράς",()->{try{message("Αναφορά έργου",MissionWorkspace.report(store.get(id)));}catch(Exception e){error(e);}});
