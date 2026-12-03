@@ -19,4 +19,10 @@ public class LocalProgressPanelTest {
  @Test public void summaryDoesNotClaimVerification()throws Exception{
   String s=LocalProgressPanel.summary(new LocalProgressPanel.Counts(),new int[4],new JSONObject(),new EvidenceStore.Summary(),new String[]{"SUCCESS","NOT_RUN","NOT_RUN","NOT_RUN"},"QA");assertTrue(s.contains("όχι ανεξάρτητη πιστοποίηση"));assertTrue(s.contains("Άγνωστα"));assertTrue(s.contains("1/4"));assertTrue(s.contains("δεν αθροίζονται"));
  }
+
+ @Test public void unreadableDataDoesNotBecomeZero()throws Exception{
+  assertNull(LocalProgressPanel.strictArray("{broken"));assertNull(LocalProgressPanel.strictArray("{}"));assertNull(LocalProgressPanel.queueCounts(null,0));assertEquals(0,LocalProgressPanel.strictArray("[]").length());
+  String s=LocalProgressPanel.summary(new LocalProgressPanel.Counts(),null,new JSONObject(),null,new String[]{"NOT_RUN","NOT_RUN","NOT_RUN","NOT_RUN"},"QA");
+  assertTrue(s.contains("Ουρά: Μη αναγνώσιμη"));assertTrue(s.contains("Συμφωνία SHA-256: Μη αναγνώσιμο ιστορικό"));
+ }
 }

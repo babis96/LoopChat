@@ -20,8 +20,11 @@ final class LocalProgressPanel {
    if("SUMMARY".equals(action))complete++;
   }
  }
+ static JSONArray strictArray(String raw){
+  try{MissionModel.boundJson(raw,1024000);return new JSONArray(raw);}catch(Exception e){return null;}
+ }
  static int[] queueCounts(JSONArray q,long now){
-  int[] n=new int[4];if(q==null)return n;
+  int[] n=new int[4];if(q==null)return null;
   for(int i=0;i<q.length();i++){JSONObject j=q.optJSONObject(i);if(j==null||!(j.opt("done") instanceof Boolean)||!(j.opt("due") instanceof Number)){n[3]++;continue;}if(j.optBoolean("done"))n[0]++;else if(j.optLong("due")<=now)n[1]++;else n[2]++;}
   return n;
  }
@@ -31,11 +34,11 @@ final class LocalProgressPanel {
   b.append("\nΈργα σε τελική αναφορά: ").append(c.complete);
   b.append("\nΚριτήρια αποδεκτά από χρήστη: ").append(c.accepted).append("/").append(c.criteria);
   b.append("\nΕργασίες αποδεκτές από χρήστη: ").append(c.tasksAccepted).append("/").append(c.tasks);
-  b.append("\n\nΟυρά: ").append(q[0]).append(" ολοκληρωμένες, ").append(q[1]).append(" διαθέσιμες, ").append(q[2]).append(" μελλοντικές, ").append(q[3]).append(" μη αναγνώσιμες");
+  b.append("\n\nΟυρά: ");if(q==null)b.append("Μη αναγνώσιμη");else b.append(q[0]).append(" ολοκληρωμένες, ").append(q[1]).append(" διαθέσιμες, ").append(q[2]).append(" μελλοντικές, ").append(q[3]).append(" μη αναγνώσιμες");
   b.append("\n\nΠαλαιό επιλεγμένο έργο: ").append(LegacyLocalArchive.bounded(name));
   int done=project.optInt("done",-1),total=project.optInt("total",-1);
   b.append("\nΔηλωμένα ορόσημα: ").append(done>=0&&total>=done?done+"/"+total:"Άγνωστα");
-  b.append("\nΣυμφωνία SHA-256: ").append(evidence.matched).append("/").append(evidence.unique).append(" · αποκλίσεις: ").append(evidence.failed);
+  b.append("\nΣυμφωνία SHA-256: ");if(evidence==null)b.append("Μη αναγνώσιμο ιστορικό");else b.append(evidence.matched).append("/").append(evidence.unique).append(" · αποκλίσεις: ").append(evidence.failed);
   b.append("\n\nΤοπικά διαγνωστικά: ");
   int success=0;for(String state:states)if("SUCCESS".equals(state))success++;
   b.append(success).append("/").append(states.length).append(" επιτυχή");
@@ -49,7 +52,9 @@ final class LocalProgressPanel {
   for(int i=0;i<limit;i++)try{c.add(MissionWorkspace.route(store.get(ids.get(i))));}catch(Exception e){c.unreadable++;}
   c.unreadable+=ids.size()-limit;
   String name=ProjectNotes.current(app);
-  return summary(c,queueCounts(ProjectQueue.load(app),System.currentTimeMillis()),ProjectNotes.load(app,name),EvidenceStore.summary(app,name),TermuxResults.states(app),name);
+  JSONArray q=strictArray(app.getSharedPreferences("loopchat_queue",Context.MODE_PRIVATE).getString("items","[]"));
+  JSONArray hashes=strictArray(app.getSharedPreferences("loopchat_evidence",Context.MODE_PRIVATE).getString("records","[]"));
+  return summary(c,queueCounts(q,System.currentTimeMillis()),ProjectNotes.load(app,name),hashes==null?null:EvidenceStore.summarize(hashes,name),TermuxResults.states(app),name);
  }
  static void show(Activity a){
   if(!BUSY.compareAndSet(false,true)){Toast.makeText(a,"Η αναφορά υπολογίζεται ήδη",Toast.LENGTH_SHORT).show();return;}

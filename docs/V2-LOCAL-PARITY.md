@@ -24,3 +24,5 @@ A user-selected 32/64/128 MiB cap now applies to the next native file hash, with
 
 ## Legacy project content editor
 Existing legacy notes can be edited and selected from Native. The original JSON is cloned and only allowlisted content fields, milestone counts and bounded checkpoint history change. Permissions and unknown fields are preserved. Exact raw-state comparison rejects stale updates and selections. No new legacy execution configuration or session replay. Four tests added; expected 173. Native mission creation remains the supported new-project workflow.
+
+Progress reporting now distinguishes unreadable queue and file-evidence arrays from empty records, using bounded strict parsing. No data rewrite or automatic repair. One regression test added; 174 expected.
