@@ -9,6 +9,11 @@ final class TermuxResults {
  private static final String NS="tb_actions_results_v1";
  private static SharedPreferences prefs(Context c){return c.getSharedPreferences(NS,Context.MODE_PRIVATE);}
  private static String key(TermuxActions.Action a,String field){return a.name()+":"+field;}
+ static synchronized String[] states(Context c){
+  SharedPreferences p=prefs(c);TermuxActions.Action[] actions=TermuxActions.Action.values();String[] out=new String[actions.length];
+  for(int i=0;i<actions.length;i++)out[i]=p.getString(key(actions[i],"state"),"NOT_RUN");
+  return out;
+ }
  static synchronized boolean pending(Context c){
   SharedPreferences p=prefs(c);for(TermuxActions.Action a:TermuxActions.Action.values())if("PENDING".equals(p.getString(key(a,"state"),"")))return true;
   return false;

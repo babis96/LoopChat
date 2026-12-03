@@ -1,0 +1,3 @@
+# TB Actions — single next action
+
+The local diagnostic panel recommends one next action from the three persisted diagnostic states. Pending takes priority; failure/unknown opens review, never retry; connection check precedes remaining diagnostics; successful results open a final report. A stale selection is re-evaluated before use. Execution remains an explicitly approved local action. The router cannot dispatch commands or messages; result callbacks do not dispatch work. The initial local diagnostic set is deliberately fixed. This is not a generic agent or unattended conversation integration. Five tests added including 216 combinations. Real Termux device verification remains outstanding.

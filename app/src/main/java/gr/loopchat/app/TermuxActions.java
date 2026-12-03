@@ -39,21 +39,32 @@ final class TermuxActions {
     .setData(Uri.parse("loopchat-result://local/"+action.name()+"/"+id));
  }
  static void show(Activity a){
-  Action[] actions=Action.values();String[] labels=new String[actions.length+2];
-  labels[0]="Εκτέλεση όλων των διαγνωστικών";
-  for(int i=0;i<actions.length;i++)labels[i+1]=actions[i].label;
-  labels[labels.length-1]="Τελευταία αποτελέσματα";
-  new AlertDialog.Builder(a).setTitle("TB Actions — τοπικά εργαλεία").setItems(labels,(d,i)->{
-   if(i==labels.length-1){results(a);return;}
-   confirm(a,i==0?actions:new Action[]{actions[i-1]});
-  }).setNegativeButton("Κλείσιμο",null).show();
+  String[] states=TermuxResults.states(a);ActionRouter.Next next=ActionRouter.choose(states);
+  AlertDialog.Builder builder=new AlertDialog.Builder(a).setTitle("TB Actions — επόμενη ενέργεια")
+   .setMessage(TermuxResults.report(a)+"\n\nΠρόταση: "+ActionRouter.label(next))
+   .setNegativeButton("Κλείσιμο",null);
+  if(next!=ActionRouter.Next.INVALID)builder.setPositiveButton(ActionRouter.label(next),(d,i)->{
+   String[] current=TermuxResults.states(a);
+   if(!java.util.Arrays.equals(states,current)){show(a);return;}
+   switch(next){
+    case APPROVE_TEST:confirm(a,new Action[]{Action.TEST});break;
+    case APPROVE_REMAINING:
+     java.util.ArrayList<Action> selected=new java.util.ArrayList<>();
+     Action[] actions=Action.values();for(int j=0;j<actions.length;j++)if("NOT_RUN".equals(current[j]))selected.add(actions[j]);
+     confirm(a,selected.toArray(new Action[0]));break;
+    default:results(a);
+   }
+  });
+  builder.show();
  }
  private static void results(Activity a){
-  new AlertDialog.Builder(a).setTitle("Αποτελέσματα Termux").setMessage(TermuxResults.report(a))
-   .setPositiveButton("Ανανέωση",(d,i)->results(a)).setNeutralButton("Αντιγραφή",(d,i)->{
+  AlertDialog.Builder builder=new AlertDialog.Builder(a).setTitle("Αποτελέσματα Termux").setMessage(TermuxResults.report(a))
+   .setPositiveButton("Επόμενη ενέργεια",(d,i)->show(a)).setNeutralButton("Αντιγραφή",(d,i)->{
     ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
     cm.setPrimaryClip(ClipData.newPlainText("TB Actions results",TermuxResults.report(a)));
-   }).setNegativeButton("Κλείσιμο",null).show();
+   }).setNegativeButton("Κλείσιμο",null);
+  if(TermuxResults.pending(a))builder.setNeutralButton("Διευκρίνιση εκκρεμότητας",(d,i)->new AlertDialog.Builder(a).setTitle("Έλεγχος προηγούμενης εκτέλεσης").setMessage("Έλεγξε πρώτα το Termux. Η σήμανση UNKNOWN δεν ακυρώνει τυχόν εκτέλεση και απορρίπτει καθυστερημένα αποτελέσματα.").setNegativeButton("Άκυρο",null).setPositiveButton("Σήμανση UNKNOWN",(x,y)->{TermuxResults.abandon(a);show(a);}).show());
+  builder.show();
  }
  private static void confirm(Activity a,Action[] actions){
   StringBuilder preview=new StringBuilder("Εντολές:\n");
