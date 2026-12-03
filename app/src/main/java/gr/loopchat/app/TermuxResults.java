@@ -19,7 +19,7 @@ final class TermuxResults {
   return false;
  }
  static synchronized boolean begin(Context c,TermuxActions.Action[] actions,String id){
-  if(pending(c)||id==null||!id.matches("[a-f0-9-]{36}")||actions==null||actions.length==0||actions.length>3)return false;
+  if(pending(c)||id==null||!id.matches("[a-f0-9-]{36}")||actions==null||actions.length==0||actions.length>TermuxActions.Action.values().length)return false;
   Set<TermuxActions.Action> unique=new HashSet<>(Arrays.asList(actions));if(unique.size()!=actions.length||unique.contains(null))return false;
   SharedPreferences.Editor e=prefs(c).edit();
   for(TermuxActions.Action a:actions)e.putString(key(a,"id"),id).putString(key(a,"state"),"PENDING").remove(key(a,"output"));

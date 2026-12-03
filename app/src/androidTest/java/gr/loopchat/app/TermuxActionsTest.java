@@ -8,8 +8,8 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class TermuxActionsTest {
  @Test public void exactFixedCommandsAndExplicitDestination(){
-  String[] bins={"echo","uname","df"};String[][] args={{"TB_ACTION_OK"},{"-m"},{"-h","."}};
-  TermuxActions.Action[] actions=TermuxActions.Action.values();assertEquals(3,actions.length);
+  String[] bins={"echo","uname","df","uname"};String[][] args={{"TB_ACTION_OK"},{"-m"},{"-h","."},{"-s"}};
+  TermuxActions.Action[] actions=TermuxActions.Action.values();assertEquals(4,actions.length);
   for(int i=0;i<actions.length;i++){
    Intent x=TermuxActions.intent(actions[i]);assertEquals("com.termux.RUN_COMMAND",x.getAction());
    assertEquals("com.termux",x.getComponent().getPackageName());assertEquals("com.termux.app.RunCommandService",x.getComponent().getClassName());

@@ -13,20 +13,16 @@ import android.widget.Toast;
 final class TermuxActions {
  static final String PERMISSION="com.termux.permission.RUN_COMMAND";
  enum Action {
-  TEST("Δοκιμή σύνδεσης","echo","TB_ACTION_OK"),
-  ARCH("Αρχιτεκτονική συσκευής","uname","-m"),
-  DISK("Διαθέσιμος χώρος Termux","df","-h",".");
-  final String label,bin;
-  private final String[] args;
-  Action(String label,String bin,String... args){this.label=label;this.bin=bin;this.args=args.clone();}
-  String[] arguments(){return args.clone();}
-  String preview(){return bin+" "+String.join(" ",args);}
+  TEST, ARCH, DISK, SYSTEM;
+  ActionRegistry.Spec spec(){return ActionRegistry.LOCAL.get(name());}
+  String[] arguments(){return spec().arguments();}
+  String preview(){return spec().preview();}
  }
  static Intent intent(Action action){
   if(action==null)throw new IllegalArgumentException("Unknown action");
   return new Intent("com.termux.RUN_COMMAND")
    .setClassName("com.termux","com.termux.app.RunCommandService")
-   .putExtra("com.termux.RUN_COMMAND_PATH","$PREFIX/bin/"+action.bin)
+   .putExtra("com.termux.RUN_COMMAND_PATH","$PREFIX/bin/"+action.spec().bin)
    .putExtra("com.termux.RUN_COMMAND_ARGUMENTS",action.arguments())
    .putExtra("com.termux.RUN_COMMAND_WORKDIR","~/")
    .putExtra("com.termux.RUN_COMMAND_BACKGROUND",true);
@@ -39,7 +35,7 @@ final class TermuxActions {
     .setData(Uri.parse("loopchat-result://local/"+action.name()+"/"+id));
  }
  static void show(Activity a){
-  String[] states=TermuxResults.states(a);ActionRouter.Next next=ActionRouter.choose(states);
+  String[] states=TermuxResults.states(a);ActionRouter.Plan plan=ActionRouter.plan(states);ActionRouter.Next next=plan.next;
   AlertDialog.Builder builder=new AlertDialog.Builder(a).setTitle("TB Actions — επόμενη ενέργεια")
    .setMessage(TermuxResults.report(a)+"\n\n"+ActionRouter.label(next)).setNegativeButton("Κλείσιμο",null);
   if(next==ActionRouter.Next.CHECK_PENDING){
@@ -50,12 +46,8 @@ final class TermuxActions {
   }else if(next!=ActionRouter.Next.INVALID){
    builder.setPositiveButton(ActionRouter.label(next),(d,i)->{
     if(!java.util.Arrays.equals(states,TermuxResults.states(a))){show(a);return;}
-    if(next==ActionRouter.Next.APPROVE_TEST)confirm(a,new Action[]{Action.TEST},states);
-    else if(next==ActionRouter.Next.APPROVE_REMAINING){
-     java.util.ArrayList<Action> selected=new java.util.ArrayList<>();
-     Action[] actions=Action.values();for(int j=0;j<actions.length;j++)if("NOT_RUN".equals(states[j]))selected.add(actions[j]);
-     confirm(a,selected.toArray(new Action[0]),states);
-    }else if(next==ActionRouter.Next.REVIEW_FAILURE)reviewFailure(a,states);
+    if(next==ActionRouter.Next.APPROVE_TEST||next==ActionRouter.Next.APPROVE_REMAINING)confirm(a,selection(plan),states);
+    else if(next==ActionRouter.Next.REVIEW_FAILURE)reviewFailure(a,states);
    });
   }
   builder.show();
@@ -72,10 +64,12 @@ final class TermuxActions {
     show(a);
    }).show();
  }
+ private static Action[] selection(ActionRouter.Plan p){
+  Action[] out=new Action[p.ids.size()];for(int i=0;i<out.length;i++)out[i]=Action.valueOf(p.ids.get(i));return out;
+ }
  private static void reviewFailure(Activity a,String[] states){
-  int[] indices=ActionRouter.retrySelection(states);
-  if(indices.length==0){new AlertDialog.Builder(a).setTitle("Απαιτείται έλεγχος").setMessage("Δεν υπάρχει ασφαλής πρόταση επανεκτέλεσης. Έλεγξε τα τοπικά αποτελέσματα.").setPositiveButton("Κλείσιμο",null).show();return;}
-  Action[] selected=new Action[indices.length];for(int i=0;i<indices.length;i++)selected[i]=Action.values()[indices[i]];
+  Action[] selected=selection(ActionRouter.plan(states));
+  if(selected.length==0){new AlertDialog.Builder(a).setTitle("Απαιτείται έλεγχος").setMessage("Δεν υπάρχει ασφαλής πρόταση επανεκτέλεσης. Έλεγξε τα τοπικά αποτελέσματα.").setPositiveButton("Κλείσιμο",null).show();return;}
   new AlertDialog.Builder(a).setTitle("Διάγνωση και επανέλεγχος").setMessage(TermuxResults.report(a)+"\n\nΈλεγξε εγκατάσταση, άδειες και αν ολοκληρώθηκαν οι προηγούμενες εντολές. Επανέλεγχος μόνο των συγκεκριμένων διαγνωστικών ανάγνωσης. Καμία αυτόματη επανάληψη.")
    .setNegativeButton("Κλείσιμο",null).setPositiveButton("Έλεγξα — προετοιμασία επανελέγχου",(d,i)->confirm(a,selected,states)).show();
  }

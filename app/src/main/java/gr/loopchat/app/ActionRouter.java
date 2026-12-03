@@ -1,32 +1,52 @@
 package gr.loopchat.app;
 import java.util.*;
 
-/** Recommendation only. No permissions, execution, retry or external message submission. */
+/** Pure dependency-aware recommendation; cannot execute anything. */
 final class ActionRouter {
  enum Next { CHECK_PENDING, REVIEW_FAILURE, APPROVE_TEST, APPROVE_REMAINING, REVIEW_RESULTS, INVALID }
- static Next choose(String[] states){
-  if(states==null||states.length!=3)return Next.INVALID;
-  for(String state:states)if(!Arrays.asList("NOT_RUN","PENDING","SUCCESS","FAILED","ERROR","UNKNOWN").contains(state))return Next.INVALID;
-  for(String state:states)if("PENDING".equals(state))return Next.CHECK_PENDING;
-  for(String state:states)if(Arrays.asList("FAILED","ERROR","UNKNOWN").contains(state))return Next.REVIEW_FAILURE;
-  if("NOT_RUN".equals(states[0]))return Next.APPROVE_TEST;
-  for(String state:states)if("NOT_RUN".equals(state))return Next.APPROVE_REMAINING;
-  return Next.REVIEW_RESULTS;
+ static final class Plan {
+  final Next next;
+  final List<String> ids;
+  Plan(Next next,List<String> ids){this.next=next;this.ids=Collections.unmodifiableList(new ArrayList<>(ids));}
  }
- static int[] retrySelection(String[] states){
-  if(choose(states)!=Next.REVIEW_FAILURE)return new int[0];
-  // Legacy versions could run other diagnostics before checking the connection.
-  if(!"SUCCESS".equals(states[0]))return new int[]{0};
-  int[] out=new int[2];int n=0;
-  for(int i=1;i<states.length;i++)if(Arrays.asList("FAILED","ERROR","UNKNOWN").contains(states[i]))out[n++]=i;
-  return Arrays.copyOf(out,n);
+ private static Plan empty(Next n){return new Plan(n,Collections.emptyList());}
+ private static boolean failure(String s){return "FAILED".equals(s)||"ERROR".equals(s)||"UNKNOWN".equals(s);}
+ private static boolean ready(ActionRegistry.Spec s,Map<String,String> states){
+  for(String d:s.dependencies)if(!"SUCCESS".equals(states.get(d)))return false;return true;
  }
+ static Plan plan(ActionRegistry.Catalog catalog,Map<String,String> states){
+  if(catalog==null||states==null||states.size()!=catalog.ordered.size())return empty(Next.INVALID);
+  for(ActionRegistry.Spec s:catalog.ordered)if(!Arrays.asList("NOT_RUN","PENDING","SUCCESS","FAILED","ERROR","UNKNOWN").contains(states.get(s.id)))return empty(Next.INVALID);
+  for(String state:states.values())if("PENDING".equals(state))return empty(Next.CHECK_PENDING);
+  boolean failed=false;for(String state:states.values())failed|=failure(state);
+  List<String> selected=new ArrayList<>();
+  if(failed){
+   Set<String> needed=new HashSet<>();
+   for(ActionRegistry.Spec s:catalog.ordered)if(failure(states.get(s.id)))collect(catalog,s,states,needed);
+   for(ActionRegistry.Spec s:catalog.ordered)if(needed.contains(s.id)&&ready(s,states))selected.add(s.id);
+   return new Plan(Next.REVIEW_FAILURE,selected);
+  }
+  for(ActionRegistry.Spec s:catalog.ordered)if("NOT_RUN".equals(states.get(s.id))&&ready(s,states))selected.add(s.id);
+  if(!selected.isEmpty())return new Plan(selected.size()==1&&"TEST".equals(selected.get(0))?Next.APPROVE_TEST:Next.APPROVE_REMAINING,selected);
+  for(String state:states.values())if(!"SUCCESS".equals(state))return empty(Next.INVALID);
+  return empty(Next.REVIEW_RESULTS);
+ }
+ private static void collect(ActionRegistry.Catalog c,ActionRegistry.Spec s,Map<String,String> states,Set<String> needed){
+  if("SUCCESS".equals(states.get(s.id))||!needed.add(s.id))return;
+  for(String d:s.dependencies)collect(c,c.get(d),states,needed);
+ }
+ static Plan plan(String[] states){
+  if(states==null||states.length!=ActionRegistry.LOCAL.ordered.size())return empty(Next.INVALID);
+  Map<String,String> byId=new LinkedHashMap<>();for(int i=0;i<states.length;i++)byId.put(ActionRegistry.LOCAL.ordered.get(i).id,states[i]);
+  return plan(ActionRegistry.LOCAL,byId);
+ }
+ static Next choose(String[] states){return plan(states).next;}
  static String label(Next n){
   switch(n){
    case CHECK_PENDING:return "Έλεγχος εκκρεμούς αποτελέσματος";
    case REVIEW_FAILURE:return "Διάγνωση αποτυχίας";
    case APPROVE_TEST:return "Δοκιμή σύνδεσης Termux";
-   case APPROVE_REMAINING:return "Εκτέλεση υπόλοιπων διαγνωστικών";
+   case APPROVE_REMAINING:return "Εκτέλεση διαθέσιμων διαγνωστικών";
    case REVIEW_RESULTS:return "Ολοκληρώθηκαν τα διαγνωστικά";
    default:return "Έλεγχος τοπικών δεδομένων";
   }
