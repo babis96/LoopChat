@@ -2,16 +2,16 @@ name: LoopChat Android screen-off QA
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['.github/release-request.txt']
+    branches: [main, native-handoff-v1]
+    paths: ['.github/release-request.txt', '.github/workflows/screen-off-qa.yml', 'app/src/**']
 concurrency:
-  group: loopchat-night-qa-main
+  group: loopchat-night-qa-${{ github.ref }}
   cancel-in-progress: false
 permissions:
   contents: read
 jobs:
   emulator:
-    if: github.ref == 'refs/heads/main' && github.repository == 'babis96/LoopChat'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/native-handoff-v1') && github.repository == 'babis96/LoopChat'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -32,6 +32,7 @@ jobs:
         with:
           node-version: "22"
       - run: node tests/detection.test.js && node tests/send.test.js && node tests/engine.test.js && node tests/reliability.test.js
+      - run: node research/v2/quick-work.test.js
       - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable KVM
         run: |
@@ -51,7 +52,8 @@ jobs:
             adb shell pm grant gr.loopchat.app android.permission.POST_NOTIFICATIONS
             adb shell wm dismiss-keyguard
             adb shell am instrument -w gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee screen-off-qa.txt
-            grep -q 'OK (104 tests)' screen-off-qa.txt
+            grep -q 'OK (110 tests)' screen-off-qa.txt
+            grep -q 'gr.loopchat.app.NativeHandoffTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionRecoveryTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionBatchTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionHierarchyTest:' screen-off-qa.txt
