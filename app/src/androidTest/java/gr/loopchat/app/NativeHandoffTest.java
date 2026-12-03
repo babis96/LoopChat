@@ -82,7 +82,16 @@ public class NativeHandoffTest {
   android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
   android.content.Intent i=new android.content.Intent(c,NativeMarkerShare.class).setAction(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,"TB_COMPLETE");
   try(androidx.test.core.app.ActivityScenario<NativeMarkerShare> s=androidx.test.core.app.ActivityScenario.launch(i)){
-   s.onActivity(a->{assertFalse(a.isFinishing());assertNull(a.getIntent().getAction());assertNull(a.getIntent().getExtras());});
+   s.onActivity(a->{assertFalse(a.isFinishing());assertEquals(android.content.Intent.ACTION_SEND,a.getIntent().getAction());assertEquals("text/plain",a.getIntent().getType());assertNull(a.getIntent().getExtras());assertNull(a.getIntent().getClipData());});
+  }
+ }
+ @Test public void sanitizedIntentRetainsIdentityNotPayload(){
+  android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
+  for(String action:new String[]{android.content.Intent.ACTION_SEND,android.content.Intent.ACTION_PROCESS_TEXT}){
+   android.content.Intent i=new android.content.Intent(c,NativeMarkerShare.class).setAction(action).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,"TB_CONTINUE").putExtra(android.content.Intent.EXTRA_PROCESS_TEXT,"TB_BLOCKED");
+   i.setClipData(android.content.ClipData.newPlainText("fixture","discard"));
+   android.content.Intent clean=NativeMarkerShare.sanitized(i);
+   assertTrue(i.filterEquals(clean));assertNull(clean.getExtras());assertNull(clean.getClipData());assertNotNull(i.getExtras());
   }
  }
 }

@@ -12,6 +12,14 @@ public final class NativeMarkerShare extends Activity {
   if(!"text/plain".equals(mime)||value==null||value.length()>64)return NativeChatPrompt.Marker.UNKNOWN;
   return NativeChatPrompt.marker(value.toString());
  }
+ /** Preserve routing identity for Android lifecycle; discard shared payload and ClipData. */
+ static Intent sanitized(Intent incoming){
+  if(incoming==null)return new Intent();
+  Intent clean=incoming.cloneFilter();
+  clean.replaceExtras((Bundle)null);
+  clean.setClipData(null);
+  return clean;
+ }
  private boolean busy(){
   MainActivity owner=LoopService.owner.get();
   return NativeWorkspaceActivity.blocked(owner!=null&&owner.active(),owner!=null&&owner.evaluating(),LoopService.runningSession!=-1);
@@ -27,7 +35,7 @@ public final class NativeMarkerShare extends Activity {
    }
   }catch(RuntimeException ignored){}
   // Do not retain, log or forward the incoming text; only the enum is used.
-  setIntent(new Intent());
+  setIntent(sanitized(getIntent()));
   AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle("LoopChat — σήμα ΤΒ").setOnCancelListener(x->finish());
   if(result==NativeChatPrompt.Marker.CONTINUE){
    d.setMessage("Επιλέχθηκε TB_CONTINUE. Επιβεβαίωσε ότι η απάντηση έχει ολοκληρωθεί στη σωστή συνομιλία και δεν υπάρχει εκκρεμής προηγούμενη αποστολή. Η επόμενη εντολή θα αντιγραφεί μόνο στο πρόχειρο. Εσύ την επικολλάς και τη στέλνεις.")
