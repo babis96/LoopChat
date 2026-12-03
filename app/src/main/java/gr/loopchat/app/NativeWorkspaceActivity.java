@@ -25,6 +25,7 @@ public final class NativeWorkspaceActivity extends Activity {
   button(box,"ΤΒ — κανονική συνομιλία",()->NativeChatScreen.show(this));
   button(box,"Έργα — τοπική διαχείριση",()->MissionScreen.show(this));
   button(box,"Quick Work — τοπική μικρή εργασία",()->QuickWorkScreen.show(this));
+  button(box,"TB Actions — εργαλεία Termux",()->TermuxActions.show(this));
   Button classic=new Button(this);classic.setText("Άνοιγμα Classic Loop (WebView)");classic.setAllCaps(false);classic.setOnClickListener(v->{startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));finish();});box.addView(classic);
   setContentView(scroll);
  }
