@@ -27,6 +27,10 @@ final class MissionIntake {
   return approved;
  }
  static String preview(JSONObject candidate)throws JSONException{
-  return MissionWorkspace.report(candidate)+"\n\nΠΡΟΤΑΣΗ — δεν έχει αποθηκευτεί ή εγκριθεί.\n"+candidate.getJSONObject("plan").getJSONArray("tasks").toString(2);
+  StringBuilder b=new StringBuilder("ΠΡΟΤΑΣΗ — δεν έχει εγκριθεί ούτε αποθηκευτεί.\nΣτόχος: ").append(candidate.getString("goal")).append("\nΠεριορισμοί: ").append(candidate.getString("constraints")).append("\nΌνομα: ").append(candidate.getString("title")).append("\nΚριτήρια:\n");
+  JSONArray c=candidate.getJSONArray("criteria");for(int i=0;i<c.length();i++){JSONObject x=c.getJSONObject(i);b.append(x.getString("id")).append(" · ").append(x.getString("text")).append("\n");}
+  JSONObject p=candidate.getJSONObject("plan");b.append("\nΌριο προσπαθειών: ").append(p.getInt("maxAttempts")).append("\nΕργασίες:\n");
+  JSONArray tasks=p.getJSONArray("tasks");for(int i=0;i<tasks.length();i++){JSONObject x=tasks.getJSONObject(i);b.append(x.getString("id")).append(" · ").append(x.getString("title")).append(" / ").append(x.getString("criterion")).append("\nΕξαρτήσεις: ").append(x.getJSONArray("deps")).append(" · μέθοδος: ").append(x.getString("strategy")).append(" · προσπάθειες: ").append(x.getInt("maxAttempts")).append(" · πρόσθετη έγκριση: ").append(x.getBoolean("approvalRequired")).append("\n");}
+  return b.append("\nΗ αποδοχή του σχεδίου δεν εξουσιοδοτεί εξωτερικές πράξεις.").toString();
  }
 }
