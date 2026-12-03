@@ -70,4 +70,12 @@ public class MissionStrategyTest {
   m=event(m,"REJECT","Failed");m=event(m,"REPLAN","alt: Inspect a separate minimal fixture");m=event(event(m,"START","Start"),"REPORT","Report two");m=MissionEvidence.attach(m,"A","USER_REFERENCE","same CI run","");m=event(m,"REJECT","Failed again");
   JSONObject s=MissionStagnation.inspect(m);assertEquals(1,s.getInt("repeatedReferenceSets"));assertEquals(2,s.getInt("unresolvedFailureStreaks"));assertEquals("FAILED",task(m).getString("state"));assertEquals(0,MissionModel.acceptedCount(m));
  }
+ @Test public void importedFailureSuggestionIsNotDiagnosisOrPermission()throws Exception{
+  JSONObject m=event(mission(),"START","Start");
+  JSONObject raw=new JSONObject().put("version",1).put("mission","test").put("revision",m.getInt("revision")).put("task","A").put("attempt",1).put("status","REPORTED").put("report","Failed regression").put("references",new JSONArray()).put("failureSuggestion",new JSONObject().put("failure","QA_FAILED").put("reason","Fixture failed"));
+  JSONObject r=MissionResult.importResult(m,raw.toString());assertEquals("REVIEW",MissionPlan.decision(r).getString("action"));assertEquals("UNVERIFIED_REPORT",task(r).getJSONObject("failureSuggestion").getString("trust"));assertFalse(task(r).has("diagnosis"));
+  JSONObject f=event(r,"REJECT","Confirmed failed test");assertFalse(task(f).has("diagnosis"));JSONObject d=MissionStrategy.diagnose(f,"A","QA_FAILED","User confirmed",all());assertEquals("CONTROLLED_TEST",task(d).getJSONObject("diagnosis").getJSONObject("advice").getString("mode"));
+  raw.getJSONObject("failureSuggestion").put("failure","UNKNOWN_EFFECT");rejects(()->MissionResult.importResult(m,raw.toString()));
+  raw.getJSONObject("failureSuggestion").put("failure","QA_FAILED").put("approved",true);rejects(()->MissionResult.importResult(m,raw.toString()));
+ }
 }
