@@ -11,7 +11,7 @@ final class MissionScreen {
  private final Activity a;
  private final MissionStore store;
  MissionScreen(Activity a){this.a=a;store=new MissionStore(a);}
- static void show(Activity a){new MissionScreen(a).library();}
+ static void show(Activity a){MissionScreen screen=new MissionScreen(a);String recent=a.getSharedPreferences("loopchat_workspace",Context.MODE_PRIVATE).getString("recent","");if(screen.store.ids().contains(recent))screen.detail(recent);else screen.library();}
  private void message(String title,String message){new AlertDialog.Builder(a).setTitle(title).setMessage(message).setPositiveButton("OK",null).show();}
  private void error(Exception e){message("Δεν αποθηκεύτηκε / δεν άνοιξε",e.getMessage()==null?"Μη έγκυρα δεδομένα":e.getMessage());}
  private LinearLayout box(){LinearLayout b=new LinearLayout(a);b.setOrientation(1);int p=(int)(16*a.getResources().getDisplayMetrics().density);b.setPadding(p,p,p,p);return b;}
@@ -19,7 +19,7 @@ final class MissionScreen {
  private TextView label(LinearLayout b,String text){TextView v=new TextView(a);v.setText(text);v.setTextIsSelectable(true);b.addView(v);return v;}
  private EditText field(LinearLayout b,String hint,String value,int lines){EditText e=new EditText(a);e.setHint(hint);e.setText(value);e.setGravity(Gravity.TOP);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);e.setMinLines(lines);b.addView(e);return e;}
  private void button(LinearLayout b,String text,Runnable run){Button v=new Button(a);v.setAllCaps(false);v.setText(text);v.setOnClickListener(w->run.run());b.addView(v);}
- private void copy(String label,String text){ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText(label,text));Toast.makeText(a,"Αντιγράφηκε — επικόλληση από εσένα",Toast.LENGTH_SHORT).show();}
+ private void copy(String label,String text){if(label.startsWith("LoopChat")&&!label.contains("snapshot")&&!label.equals("LoopChat report"))MissionWorkspace.bounded(text);ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText(label,text));Toast.makeText(a,"Αντιγράφηκε — επικόλληση από εσένα",Toast.LENGTH_SHORT).show();}
  void library(){
   List<String> ids=store.ids();List<String> labels=new ArrayList<>();labels.add("＋ Νέα αποστολή");labels.add("＋ Από το επιλεγμένο παλιό έργο");labels.add("＋ Εισαγωγή αντιγράφου");
   for(String id:ids){try{JSONObject m=store.get(id);labels.add(m.getString("title")+" · "+MissionModel.acceptedCount(m)+"/"+m.getJSONArray("criteria").length());}catch(Exception e){labels.add("Μη αναγνώσιμο έργο · "+id);}}
@@ -37,18 +37,27 @@ final class MissionScreen {
  }
  private void detail(String id){
   try{
-   JSONObject m=store.get(id);int rev=MissionModel.integer(m,"revision");JSONArray criteria=m.getJSONArray("criteria");JSONObject reviews=m.getJSONObject("reviews"),cp=m.optJSONObject("checkpoint");
+   JSONObject m=store.get(id);a.getSharedPreferences("loopchat_workspace",Context.MODE_PRIVATE).edit().putString("recent",id).apply();int rev=MissionModel.integer(m,"revision");JSONArray criteria=m.getJSONArray("criteria");JSONObject reviews=m.getJSONObject("reviews"),cp=m.optJSONObject("checkpoint");
    LinearLayout b=box();
-   label(b,m.getString("goal")+"\n\nΑποδεκτά από εσένα: "+MissionModel.acceptedCount(m)+"/"+criteria.length()+" · Έκδοση "+rev+"\nΗ αποδοχή δεν αποτελεί ανεξάρτητη πιστοποίηση.");
-   if(!m.getString("constraints").isEmpty())label(b,"Περιορισμοί: "+m.getString("constraints"));
-   for(int i=0;i<criteria.length();i++){JSONObject c=criteria.getJSONObject(i);String cid=c.getString("id");JSONObject r=reviews.optJSONObject(cid);String state=r==null?"Εκκρεμεί":("USER_ACCEPTED".equals(r.optString("state"))?"Αποδεκτό":"Απαιτεί διόρθωση");label(b,cid+" — "+c.getString("text")+"\n"+state);}
-   String next=MissionModel.nextCriterion(m);label(b,next.isEmpty()?"Όλα τα κριτήρια έχουν αποδοχή χρήστη.":"Προτεραιότητα: "+next);
-   if(cp!=null){label(b,"Τελευταία αναφορά (μη επαληθευμένη): "+cp.getString("status")+"\n"+cp.getString("summary")+"\nΕπόμενη προτεινόμενη ενέργεια: "+cp.getString("next"));}
-   AlertDialog d=new AlertDialog.Builder(a).setTitle(m.getString("title")).setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->library()).create();
+   JSONObject route=MissionWorkspace.route(m);String action=route.getString("action");
+   label(b,m.getString("goal")+"\n\nΚριτήρια αποδεκτά: "+route.getInt("criteriaAccepted")+"/"+route.getInt("criteriaTotal")+" · Εργασίες: "+route.getInt("tasksAccepted")+"/"+route.getInt("tasksTotal")+"\nΈκδοση "+rev+" · Δεν υπάρχει ανεξάρτητη πιστοποίηση.");
+   ProgressBar progress=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(route.getInt("criteriaTotal"));progress.setProgress(route.getInt("criteriaAccepted"));b.addView(progress);
+   AlertDialog d=new AlertDialog.Builder(a).setTitle(m.getString("title")).setView(scroll(b)).setNegativeButton("Όλα τα έργα",(x,y)->library()).create();
+   label(b,"ΕΠΟΜΕΝΗ ΕΝΕΡΓΕΙΑ: "+MissionWorkspace.label(action)+(route.getString("task").isEmpty()?"":" · "+route.getString("task")));
    if(m.optBoolean("restoreReviewRequired")){label(b,"Εισαγόμενο αντίγραφο: η παλιά κατάσταση είναι αρχείο προς έλεγχο, όχι ενεργό σχέδιο. Έλεγξε ιδιαίτερα τυχόν αβέβαιες προηγούμενες ενέργειες.");button(b,"Προβολή παλιού snapshot",()->message("Αρχείο — μη επαληθευμένο",store.archive(id)));button(b,"Επιβεβαίωση ελέγχου αντιγράφου",()->{d.dismiss();confirmRestore(id,rev);});d.show();return;}
    if(m.has("restoredFrom"))button(b,"Προβολή αρχικού αντιγράφου",()->message("Αρχείο — μη επαληθευμένο",store.archive(id)));
-   button(b,"Σχέδιο εργασιών / επόμενη ενέργεια",()->{d.dismiss();planScreen(id);});
-   button(b,"Αντιγραφή prompt εργασίας",()->{try{copy("LoopChat mission prompt",MissionModel.prompt(store.get(id)));}catch(Exception e){error(e);}});
+   if("SUMMARY".equals(action))button(b,"Προβολή τελικής αναφοράς",()->{try{message("Αναφορά έργου",MissionWorkspace.report(store.get(id)));}catch(Exception e){error(e);}});
+   else if("REVIEW_CRITERIA".equals(action)){
+    if(cp!=null&&cp.getJSONArray("claims").length()>0)button(b,"Έλεγχος τελικών κριτηρίων",()->{d.dismiss();reviewList(id,rev);});
+    button(b,"Αντιγραφή prompt τελικής αξιολόγησης",()->{try{copy("LoopChat final review",MissionWorkspace.bounded(MissionModel.prompt(store.get(id))));}catch(Exception e){error(e);}});
+   }else if("PLAN_REQUIRED".equals(action))button(b,"Δημιουργία σχεδίου",()->{d.dismiss();planScreen(id);});
+   else button(b,MissionWorkspace.label(action),()->{d.dismiss();planScreen(id);});
+   if(!"PLAN_REQUIRED".equals(action))button(b,"Πλήρες σχέδιο εργασιών",()->{d.dismiss();planScreen(id);});
+   if(m.optJSONObject("plan")==null)button(b,"Ελεύθερη εργασία χωρίς σχέδιο",()->{try{copy("LoopChat mission prompt",MissionWorkspace.bounded(MissionModel.prompt(store.get(id))));}catch(Exception e){error(e);}});
+   if(!m.getString("constraints").isEmpty())label(b,"Περιορισμοί: "+m.getString("constraints"));
+   for(int i=0;i<criteria.length();i++){JSONObject c=criteria.getJSONObject(i);String cid=c.getString("id");JSONObject r=reviews.optJSONObject(cid);String state=r==null?"Εκκρεμεί":("USER_ACCEPTED".equals(r.optString("state"))?"Αποδεκτό":"Απαιτεί διόρθωση");label(b,cid+" — "+c.getString("text")+"\n"+state);}
+   if(cp!=null)label(b,"Τελευταία αναφορά (μη επαληθευμένη): "+cp.getString("status")+"\n"+cp.getString("summary"));
+   button(b,"Αντιγραφή αναφοράς έργου",()->{try{copy("LoopChat report",MissionWorkspace.report(store.get(id)));}catch(Exception e){error(e);}});
    button(b,"Εισαγωγή checkpoint",()->{d.dismiss();importDialog(id,rev);});
    if(cp!=null&&cp.getJSONArray("claims").length()>0)button(b,"Έλεγχος τεκμηρίων / αποδοχή",()->{d.dismiss();reviewList(id,rev);});
    button(b,"Ιστορικό",()->{try{JSONArray h=store.get(id).getJSONArray("history");StringBuilder s=new StringBuilder();for(int i=h.length()-1;i>=0;i--){JSONObject x=h.getJSONObject(i);s.append(x.getInt("revision")).append(" · ").append(x.getString("status")).append("\n").append(x.getString("summary")).append("\n\n");}message("Ιστορικό αναφορών",s.length()==0?"Δεν υπάρχουν αναφορές":s.toString());}catch(Exception e){error(e);}});
@@ -123,9 +132,9 @@ final class MissionScreen {
  private void eventButton(LinearLayout b,AlertDialog parent,String id,int rev,String task,String action,String title){
   button(b,title,()->{
    LinearLayout inner=box();label(inner,"Εργασία "+task+" · "+action+"\nΗ καταχώριση είναι τοπική. Δεν εκτελεί εξωτερική ενέργεια.");
-   EditText note=field(inner,"REPLAN".equals(action)?"νέο-ID: περιγραφή μεθόδου και QA":"Αιτιολόγηση / τεκμήριο","",3);
+   EditText note=field(inner,"REPLAN".equals(action)?"νέο-ID: περιγραφή μεθόδου και QA":"Αιτιολόγηση / τεκμήριο","START".equals(action)?"Ο χρήστης ξεκινά την τοπική προσπάθεια": "",3);
    AlertDialog d=new AlertDialog.Builder(a).setTitle(title).setView(scroll(inner)).setNegativeButton("Άκυρο",null).setPositiveButton("Καταχώριση",null).create();
-   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{store.taskEvent(id,rev,task,action,note.getText().toString());d.dismiss();parent.dismiss();planScreen(id);}catch(Exception e){error(e);}}));d.show();
+   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{JSONObject updated=store.taskEvent(id,rev,task,action,note.getText().toString());d.dismiss();parent.dismiss();if("START".equals(action)){try{copy("LoopChat task",MissionWorkspace.bounded(MissionPlan.workPrompt(updated)));}catch(Exception ex){error(ex);}}detail(id);}catch(Exception e){error(e);}}));d.show();
   });
  }
  private void evidenceDialog(String id,int rev,String task){
