@@ -11,8 +11,8 @@ import org.json.*;
 import java.io.*;
 
 public class MainActivity extends Activity {
- ProgressBar pageProgress; ScrollView classicSettings; Button lastChatButton;
- WebView web; LinearLayout rootView; int webIndex=0; final ConnectivityGate connectivity=new ConnectivityGate(); boolean destroying=false; TextView status,diag; EditText command; Button limit; int maxSends=0; String lastMode="Καμία εκτέλεση"; int beforeMatches=0; CheckBox strict,background,autoRollover,attachProject; Button duration,powerProfile; ResourcePolicy.Profile resourceProfile=ResourcePolicy.Profile.NORMAL; int durationMinutes=0; long sessionDeadline=0; String sessionCommand=""; ProjectPolicy sessionPolicy=new ProjectPolicy(true,true,true,true); int rolloverCount=0; long rolloverDeadline=0; String rolloverOldRoute="",rolloverText="",rolloverNewRoute=""; int rolloverReadySamples=0; boolean backgroundRequested=false; long evaluatingSince=0;
+ ProgressBar pageProgress; ScrollView classicSettings; Button lastChatButton; int displayedPageProgress=-1;
+ WebView web; LinearLayout rootView; int webIndex=0; final ConnectivityGate connectivity=new ConnectivityGate(); boolean destroying=false; TextView status; EditText command; Button limit; int maxSends=0; String lastMode="Καμία εκτέλεση"; int beforeMatches=0; CheckBox strict,background,autoRollover,attachProject; Button duration,powerProfile; ResourcePolicy.Profile resourceProfile=ResourcePolicy.Profile.NORMAL; int durationMinutes=0; long sessionDeadline=0; String sessionCommand=""; ProjectPolicy sessionPolicy=new ProjectPolicy(true,true,true,true); int rolloverCount=0; long rolloverDeadline=0; String rolloverOldRoute="",rolloverText="",rolloverNewRoute=""; int rolloverReadySamples=0; boolean backgroundRequested=false; long evaluatingSince=0;
  SessionJournal journal; String sessionId="",journalSignature="",sessionProject="",commandDigest=""; boolean journalFault=false;
  static final int EVIDENCE_PICK=89; String evidenceProject="",evidenceLabel="",evidenceExpected=""; boolean evidenceBusy=false;
  Button start,pause,test; Handler h=new Handler(Looper.getMainLooper());
@@ -37,15 +37,18 @@ public class MainActivity extends Activity {
  @Override public void onCreate(Bundle b){super.onCreate(b);LoopService.attach(this);journal=new SessionJournal(this);
   try{engine=asset("engine.js");probe=asset("probe.js");}catch(Exception e){throw new RuntimeException(e);}
   LinearLayout root=new LinearLayout(this);rootView=root;root.setOrientation(1);root.setBackgroundColor(Color.rgb(17,26,38));
-  root.setPadding(0,dp(4),0,0);
-  TextView title=new TextView(this);title.setText("LoopChat Classic  •  ΤΒ");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(12),dp(6),0,dp(4));root.addView(title);
-  LinearLayout nav=row();btn("Αρχική",nav,()->{stop("Παύση");if(web!=null)web.loadUrl("https://chatgpt.com/");else recreate();});btn("Ανανέωση",nav,()->refreshPage());btn("Διαγνωστικά",nav,()->diagnostic());root.addView(nav);
-  LinearLayout browserNav=row();btn("Πίσω",browserNav,()->{if(web!=null&&web.canGoBack()){stop("Παύση");web.goBack();}});lastChatButton=btn("Τελευταίο chat",browserNav,()->reopenLastChat());root.addView(browserNav);
-  pageProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pageProgress.setMax(100);pageProgress.setContentDescription("Φόρτωση ιστοσελίδας");root.addView(pageProgress,new LinearLayout.LayoutParams(-1,dp(3)));
+  root.setPadding(0,0,0,0);
+  LinearLayout nav=row();
+  lastChatButton=btn("Τελευταίο chat",nav,this::reopenLastChat);
+  btn("Ανανέωση",nav,this::refreshPage);
+  Button menu=btn("Browser ⋯",nav,this::showBrowserMenu);menu.setContentDescription("Μενού browser");
+  root.addView(nav);
+  pageProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+  pageProgress.setMax(100);pageProgress.setContentDescription("Φόρτωση ιστοσελίδας");
+  pageProgress.setVisibility(View.INVISIBLE);root.addView(pageProgress,new LinearLayout.LayoutParams(-1,dp(3)));
   webIndex=root.getChildCount();createWeb();refreshLastChatButton();
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(8),dp(4),dp(8),dp(6));root.addView(panel);
   status=new TextView(this);status.setTextColor(Color.WHITE);status.setText("Συνδέσου και άνοιξε συνομιλία");panel.addView(status);
-  diag=new TextView(this);diag.setTextColor(0xffb5c5d6);diag.setTextSize(11);diag.setVisibility(View.GONE);panel.addView(diag);
   LinearLayout controls=new LinearLayout(this);controls.setOrientation(1);
   LinearLayout options=row();strict=new CheckBox(this);strict.setText("Μόνο σήματα ΤΒ");strict.setTextColor(Color.WHITE);strict.setChecked(true);options.addView(strict,new LinearLayout.LayoutParams(0,-2,1));
   limit=new Button(this);limit.setAllCaps(false);limit.setTextColor(Color.BLACK);limit.setText("Απεριόριστα");limit.setContentDescription("Μέγιστες αποστολές");
@@ -176,7 +179,44 @@ public class MainActivity extends Activity {
   if(web==null||!exactSessionUrl(web.getUrl())){stop("Αλλαγή διεύθυνσης στην ανάκτηση");return false;}
   recoveryLoading=false;inspectionRetries=0;put(state,"stableSince",0);return requireJournal("NIGHT_PAGE_READY");
  }
- void updatePageProgress(int value){if(pageProgress==null)return;int n=ClassicBrowser.progress(value);pageProgress.setProgress(n);pageProgress.setVisibility(n<100?View.VISIBLE:View.INVISIBLE);}
+ void updatePageProgress(int value){
+  if(pageProgress==null)return;int n=ClassicBrowser.progress(value);if(n==displayedPageProgress)return;
+  displayedPageProgress=n;pageProgress.setProgress(n);
+  int visibility=ClassicBrowser.loading(n)?View.VISIBLE:View.INVISIBLE;
+  if(pageProgress.getVisibility()!=visibility)pageProgress.setVisibility(visibility);
+ }
+ void showBrowserMenu(){
+  String[] labels={"Αρχική σελίδα","Προηγούμενη σελίδα","Επαναφορά προβολής (RAM)","Πόροι συσκευής","Διαγνωστικά","Ξέχασε τελευταία διεύθυνση"};
+  new AlertDialog.Builder(this).setTitle("Browser").setItems(labels,(d,i)->{
+   switch(i){
+    case 0:stop("Παύση");if(web!=null)web.loadUrl("https://chatgpt.com/");break;
+    case 1:if(web!=null&&web.canGoBack()){stop("Παύση");web.goBack();}else status.setText("Δεν υπάρχει προηγούμενη σελίδα");break;
+    case 2:confirmManualViewReset();break;
+    case 3:showDeviceStatus();break;
+    case 4:diagnostic();break;
+    case 5:new AlertDialog.Builder(this).setTitle("Ξέχνα την τελευταία διεύθυνση;")
+      .setMessage("Διαγράφεται μόνο η τοπική συντόμευση. Δεν επηρεάζονται οι συνομιλίες, ο λογαριασμός ή το ιστορικό συνεδρίας.")
+      .setNegativeButton("Άκυρο",null).setPositiveButton("Διαγραφή",(x,y)->{getPreferences(MODE_PRIVATE).edit().remove("classic_last_route").apply();refreshLastChatButton();}).show();break;
+   }
+  }).setNegativeButton("Κλείσιμο",null).show();
+ }
+ void confirmManualViewReset(){
+  if(!ClassicBrowser.manualResetAllowed(active(),evaluating(),foreground,destroying,web!=null)){status.setText("Πάτησε Παύση πριν από επαναφορά προβολής");return;}
+  final WebView expected=web;
+  final String current=expected.getUrl();
+  new AlertDialog.Builder(this).setTitle("Επαναφορά browser")
+   .setMessage("Θα κλείσει και θα ξαναδημιουργηθεί μόνο η προβολή της ιστοσελίδας. Ο λογαριασμός, τα cookies και τα αποθηκευμένα έργα διατηρούνται. Μπορεί να χαθεί μη απεσταλμένο κείμενο, το τοπικό ιστορικό πλοήγησης ή η θέση κύλισης. Δεν θα σταλεί μήνυμα ούτε θα ξεκινήσει βρόχος.")
+   .setNegativeButton("Άκυρο",null).setPositiveButton("Επαναφορά",(d,i)->{
+    if(web!=expected||!java.util.Objects.equals(current,web.getUrl())||!ClassicBrowser.manualResetAllowed(active(),evaluating(),foreground,destroying,true)){status.setText("Η προβολή άλλαξε — δοκίμασε ξανά");return;}
+    String destination=ClassicBrowser.resetDestination(current);
+    web=null;
+    ViewGroup parent=(ViewGroup)expected.getParent();if(parent!=null)parent.removeView(expected);
+    expected.stopLoading();expected.destroy();
+    displayedPageProgress=-1;updatePageProgress(0);createWeb();
+    status.setText("Η προβολή επαναδημιουργήθηκε — έλεγξε τη συνομιλία");
+    web.loadUrl(destination);
+   }).show();
+ }
  void rememberBrowserRoute(String url){
   String route=ClassicBrowser.conversationRoute(url);
   if(route.isEmpty())return;
@@ -189,7 +229,7 @@ public class MainActivity extends Activity {
   if(active()||evaluating()){status.setText("Πάτησε Παύση πριν αλλάξεις συνομιλία");return;}
   String url=ClassicBrowser.reopenUrl(getPreferences(MODE_PRIVATE).getString("classic_last_route",""));
   if(web==null||url.isEmpty())return;
-  if(url.equals(web.getUrl())){status.setText("Η τελευταία συνομιλία είναι ήδη ανοιχτή");return;}
+  if(ClassicBrowser.sameConversation(url,web.getUrl())){status.setText("Η τελευταία συνομιλία είναι ήδη ανοιχτή");return;}
   web.loadUrl(url);
  }
  @Override public void onConfigurationChanged(android.content.res.Configuration config){
@@ -197,7 +237,7 @@ public class MainActivity extends Activity {
   if(classicSettings!=null){ViewGroup.LayoutParams lp=classicSettings.getLayoutParams();lp.height=dp(ClassicBrowser.optionsHeight(config.screenHeightDp));classicSettings.setLayoutParams(lp);}
  }
  void createWeb(){
-  rendererUnresponsiveAt=-1;web=new WebView(this);rootView.addView(web,Math.min(webIndex,rootView.getChildCount()),new LinearLayout.LayoutParams(-1,0,1));web.setBackgroundColor(Color.WHITE);
+  displayedPageProgress=-1;rendererUnresponsiveAt=-1;web=new WebView(this);rootView.addView(web,Math.min(webIndex,rootView.getChildCount()),new LinearLayout.LayoutParams(-1,0,1));web.setBackgroundColor(Color.WHITE);
   WebSettings w=web.getSettings();w.setJavaScriptEnabled(true);w.setDomStorageEnabled(true);w.setAllowFileAccess(false);w.setAllowContentAccess(false);w.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);w.setJavaScriptCanOpenWindowsAutomatically(false);w.setSupportMultipleWindows(false);
   CookieManager.getInstance().setAcceptCookie(true);
   web.setWebChromeClient(new WebChromeClient(){
@@ -210,12 +250,12 @@ public class MainActivity extends Activity {
   });
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;String url=r.getUrl().toString();if(allowed(url))return false;stop("Εξωτερικός σύνδεσμος — παύση");if("https".equals(r.getUrl().getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception ignored){}return true;}
-   @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(v==web&&(active()||evaluating())&&!allowedRolloverNavigation(url)&&!(recoveryLoading&&exactSessionUrl(url))){String host=Uri.parse(url).getHost();stop(host!=null&&(host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com"))?"Απαιτείται σύνδεση λογαριασμού — επανεκκίνησε μετά τη σύνδεση":"Φόρτωση σελίδας — παύση");}}
+   @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(v==web)updatePageProgress(0);if(v==web&&(active()||evaluating())&&!allowedRolloverNavigation(url)&&!(recoveryLoading&&exactSessionUrl(url))){String host=Uri.parse(url).getHost();stop(host!=null&&(host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com"))?"Απαιτείται σύνδεση λογαριασμού — επανεκκίνησε μετά τη σύνδεση":"Φόρτωση σελίδας — παύση");}}
    @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload){super.doUpdateVisitedHistory(v,url,reload);if(v==web&&!destroying&&foreground)rememberBrowserRoute(url);}
    @Override public void onPageFinished(WebView v,String url){if(v==web){if(foreground)rememberBrowserRoute(url);if(recoveryLoading&&exactSessionUrl(url)){recoveryPageFinished=true;recoveryReadyAt=SystemClock.elapsedRealtime()+5000;}}}
    @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){if(v!=web){v.destroy();return true;}String restore=sessionRoute;boolean resume=safeNightRecovery(lastObservedNoDraft&&viewHealth.inspectionAge(SystemClock.elapsedRealtime())>=0&&viewHealth.inspectionAge(SystemClock.elapsedRealtime())<=30000)&&(runtime.phase()==RuntimeState.Phase.MONITOR||runtime.phase()==RuntimeState.Phase.INSPECT)&&nightRecovery.recreate(SystemClock.elapsedRealtime());if(resume)resume=prepareRecovery("NIGHT_RENDERER_LOST");if(!resume)stop("Το WebView τερματίστηκε — ανάκτηση χωρίς νέα αποστολή");ViewGroup parent=(ViewGroup)v.getParent();if(parent!=null)parent.removeView(v);v.destroy();web=null;final String route=restore;final boolean automatic=resume;final int token=epoch;h.post(()->{if(destroying||web!=null)return;createWeb();if(automatic&&token==epoch&&active()){web.loadUrl("https://chatgpt.com"+route);status.setText("Αυτόματη ανάκτηση WebView — έλεγχος παραλαβής");}else{web.loadUrl(route.matches("/c/[A-Za-z0-9_-]+/?")?"https://chatgpt.com"+route:"https://chatgpt.com/");status.setText("Ανάκτηση WebView — έλεγξε τη συνομιλία και πάτησε Έναρξη");}});return true;}
-   @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(v==web&&r.isForMainFrame())stop("Σφάλμα σύνδεσης/φόρτωσης — πάτησε Ανανέωση και Έναρξη μετά τον έλεγχο");}
-   @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){if(v==web&&r.isForMainFrame()){stop(ConnectivityGate.httpReason(e.getStatusCode()));}}
+   @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(v==web&&r.isForMainFrame()){updatePageProgress(100);stop("Σφάλμα σύνδεσης/φόρτωσης — πάτησε Ανανέωση και Έναρξη μετά τον έλεγχο");}}
+   @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){if(v==web&&r.isForMainFrame()){updatePageProgress(100);stop(ConnectivityGate.httpReason(e.getStatusCode()));}}
   });
  }
  boolean networkAvailable(){try{android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);android.net.Network n=cm.getActiveNetwork();android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);}catch(Exception e){return false;}}
@@ -238,7 +278,7 @@ public class MainActivity extends Activity {
  void copy(String s){((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("LoopChat",s));Toast.makeText(this,"Αντιγράφηκε",Toast.LENGTH_SHORT).show();}
  JSONObject parse(String raw)throws Exception{Object o=new JSONTokener(raw).nextValue();if(o instanceof String)return new JSONObject((String)o);if(o instanceof JSONObject)return (JSONObject)o;throw new JSONException("No result");}
  void eval(String body,ValueCallback<String> cb){final WebView host=web;if(host==null)return;host.evaluateJavascript("(function(){"+probe+"\n"+body+"})()",raw->{if(host==web&&!destroying)cb.onReceiveValue(raw);});}
- void diagnostic(){if(!chat()){status.setText("Άνοιξε chatgpt.com");return;}eval("return JSON.stringify(inspect("+JSONObject.quote(command.getText().toString().trim())+").p);",raw->{try{JSONObject p=parse(raw);String d="mode="+lastMode+"; active="+active()+"; max="+maxSends+"; beforeMatches="+beforeMatches+"; rollovers="+rolloverCount+"; rolloverPhase="+rolloverPhase()+"; operation="+state.optString("operationStage")+"; runtime="+runtime.phase()+"; phase="+state.optString("phase")+"; projectBound="+(!sessionProject.isEmpty())+"; confirmed="+state.optInt("confirmed")+"; attempts="+state.optInt("count")+"; status="+status.getText()+"\nscreenInteractive="+getSystemService(PowerManager.class).isInteractive()+"; deviceIdle="+getSystemService(PowerManager.class).isDeviceIdleMode()+"; foreground="+foreground+"; backgroundService="+backgroundAllowed()+"; memoryPressure="+memoryGate.waiting()+"; memoryWaitMs="+memoryGate.age(SystemClock.elapsedRealtime())+"; batteryExempt="+getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())+"; nativePulseAgeMs="+(nativePulseAt<0?-1:SystemClock.elapsedRealtime()-nativePulseAt)+"; rendererUnresponsive="+(rendererUnresponsiveAt>=0)+"; recoveryCount="+recoveryCount+"; recoveryLoading="+recoveryLoading+"; recoveryGuard="+state.optBoolean("recoveryGuard")+"; staleObservations="+staleObservations+"; inspectionRetries="+inspectionRetries+"; inspectionAgeMs="+viewHealth.inspectionAge(SystemClock.elapsedRealtime())+"; busyAgeMs="+ViewHealth.age(state.optLong("busySince"),SystemClock.elapsedRealtime())+"\neditor="+p.optBoolean("editor")+"; candidates="+p.optInt("editorCount")+"; turns="+p.optInt("turnCount")+"; feedback="+p.optInt("feedbackCount")+"; complete="+p.optBoolean("complete")+"; busy="+p.optBoolean("busy")+"; send="+p.optBoolean("send")+"; marker="+p.optString("marker")+"; draft="+p.optBoolean("draft")+"; error="+p.optBoolean("error")+"; alertUnconfirmed="+p.optBoolean("alertUnconfirmed")+"; routeMatches="+sessionRoute.equals(p.optString("route"))+"\nstructure="+p.optJSONObject("structure");diag.setText(d);diag.setVisibility(View.GONE);new AlertDialog.Builder(this).setTitle("Διαγνωστικά (χωρίς κείμενο συνομιλίας)").setMessage(d).setPositiveButton("Αντιγραφή",(a,b)->copy(d)).setNegativeButton("Κλείσιμο",null).show();}catch(Exception e){status.setText("Δεν ήταν διαθέσιμα τα διαγνωστικά");}});}
+ void diagnostic(){if(!chat()){status.setText("Άνοιξε chatgpt.com");return;}eval("return JSON.stringify(inspect("+JSONObject.quote(command.getText().toString().trim())+").p);",raw->{try{JSONObject p=parse(raw);String d="mode="+lastMode+"; active="+active()+"; max="+maxSends+"; beforeMatches="+beforeMatches+"; rollovers="+rolloverCount+"; rolloverPhase="+rolloverPhase()+"; operation="+state.optString("operationStage")+"; runtime="+runtime.phase()+"; phase="+state.optString("phase")+"; projectBound="+(!sessionProject.isEmpty())+"; confirmed="+state.optInt("confirmed")+"; attempts="+state.optInt("count")+"; status="+status.getText()+"\nscreenInteractive="+getSystemService(PowerManager.class).isInteractive()+"; deviceIdle="+getSystemService(PowerManager.class).isDeviceIdleMode()+"; foreground="+foreground+"; backgroundService="+backgroundAllowed()+"; memoryPressure="+memoryGate.waiting()+"; memoryWaitMs="+memoryGate.age(SystemClock.elapsedRealtime())+"; batteryExempt="+getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())+"; nativePulseAgeMs="+(nativePulseAt<0?-1:SystemClock.elapsedRealtime()-nativePulseAt)+"; rendererUnresponsive="+(rendererUnresponsiveAt>=0)+"; recoveryCount="+recoveryCount+"; recoveryLoading="+recoveryLoading+"; recoveryGuard="+state.optBoolean("recoveryGuard")+"; staleObservations="+staleObservations+"; inspectionRetries="+inspectionRetries+"; inspectionAgeMs="+viewHealth.inspectionAge(SystemClock.elapsedRealtime())+"; busyAgeMs="+ViewHealth.age(state.optLong("busySince"),SystemClock.elapsedRealtime())+"\neditor="+p.optBoolean("editor")+"; candidates="+p.optInt("editorCount")+"; turns="+p.optInt("turnCount")+"; feedback="+p.optInt("feedbackCount")+"; complete="+p.optBoolean("complete")+"; busy="+p.optBoolean("busy")+"; send="+p.optBoolean("send")+"; marker="+p.optString("marker")+"; draft="+p.optBoolean("draft")+"; error="+p.optBoolean("error")+"; alertUnconfirmed="+p.optBoolean("alertUnconfirmed")+"; routeMatches="+sessionRoute.equals(p.optString("route"))+"\nstructure="+p.optJSONObject("structure");new AlertDialog.Builder(this).setTitle("Διαγνωστικά (χωρίς κείμενο συνομιλίας)").setMessage(d).setPositiveButton("Αντιγραφή",(a,b)->copy(d)).setNegativeButton("Κλείσιμο",null).show();}catch(Exception e){status.setText("Δεν ήταν διαθέσιμα τα διαγνωστικά");}});}
  boolean persist(String event,boolean running,boolean force){
   if(journal==null||sessionId.isEmpty())return false;
   put(state,"project",sessionProject);put(state,"policyFingerprint",sessionPolicy.fingerprint());put(state,"commandDigest",commandDigest);put(state,"configMax",maxSends);put(state,"configStrict",strict.isChecked());put(state,"configRollover",autoRollover.isChecked());
@@ -423,7 +463,7 @@ public class MainActivity extends Activity {
   restartLocalTicker();
   if(backgroundAllowed())LoopService.kick(epoch);
  }
- @Override protected void onResume(){super.onResume();foreground=true;if(web!=null)web.onResume();recheckOnVisibilityChange();}
+ @Override protected void onResume(){super.onResume();foreground=true;if(web!=null){web.onResume();if(!active()&&!evaluating()&&web.getProgress()==100)rememberBrowserRoute(web.getUrl());}recheckOnVisibilityChange();}
  @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus&&foreground)recheckOnVisibilityChange();}
  @Override protected void onPause(){foreground=false;if(!backgroundAllowed()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}else recheckOnVisibilityChange();super.onPause();}
  @Override public void onLowMemory(){
@@ -439,7 +479,7 @@ public class MainActivity extends Activity {
    out.putString("loop_session_id",sessionId);out.putString("loop_session_route",sessionRoute);
   }
  }
- @Override protected void onDestroy(){destroying=true;h.removeCallbacksAndMessages(null);stop("Κλείσιμο");LoopService.detach(this);if(web!=null)web.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){destroying=true;h.removeCallbacksAndMessages(null);stop("Κλείσιμο");LoopService.detach(this);if(web!=null){WebView old=web;web=null;ViewGroup parent=(ViewGroup)old.getParent();if(parent!=null)parent.removeView(old);old.destroy();}super.onDestroy();}
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==42)status.setText(g.length>0&&g[0]==android.content.pm.PackageManager.PERMISSION_GRANTED?"Ειδοποιήσεις ενεργές — πάτησε Έναρξη":"Χωρίς ειδοποιήσεις: απενεργοποίησε τη συνέχεια παρασκηνίου");}
  @Override public void onBackPressed(){if(classicSettings!=null&&classicSettings.getVisibility()==View.VISIBLE){classicSettings.setVisibility(View.GONE);return;}stop("Παύση");if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
 }

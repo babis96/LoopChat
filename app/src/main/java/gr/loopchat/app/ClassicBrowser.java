@@ -19,4 +19,14 @@ final class ClassicBrowser {
  }
  static int optionsHeight(int heightDp){return Math.max(72,Math.min(240,heightDp/3));}
  static int progress(int value){return Math.max(0,Math.min(100,value));}
+ static boolean loading(int value){return progress(value)<100;}
+ static boolean sameConversation(String first,String second){
+  String a=conversationRoute(first),b=conversationRoute(second);return !a.isEmpty()&&a.equals(b);
+ }
+ static boolean manualResetAllowed(boolean active,boolean evaluating,boolean foreground,boolean destroying,boolean hasView){
+  return !active&&!evaluating&&foreground&&!destroying&&hasView;
+ }
+ static String resetDestination(String current){
+  String url=reopenUrl(conversationRoute(current));return url.isEmpty()?"https://chatgpt.com/":url;
+ }
 }
