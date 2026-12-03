@@ -52,4 +52,7 @@ public class MissionBatchTest {
   try{JSONObject p=s.approvePlan(id,0,planRaw(m),8),b=s.startBatch(id,p.getInt("revision"),Arrays.asList("A","B"));MissionStore again=new MissionStore(c,ns);assertEquals(b.toString(),again.get(id).toString());String raw=result(b,"REPORTED","REPORTED").toString();JSONObject r=again.importBatch(id,b.getInt("revision"),raw);assertEquals(r.toString(),s.get(id).toString());rejects(()->s.importBatch(id,b.getInt("revision"),raw));}
   finally{c.getSharedPreferences(ns,Context.MODE_PRIVATE).edit().remove("mission:"+id).commit();}
  }
+ @Test public void recommendationDoesNotConsumeBudgetOrApprove()throws Exception{
+  JSONObject m=plan(mission("M"),8);String before=m.toString();assertEquals(Arrays.asList("A","B"),MissionBatch.suggest(m));assertEquals(before,m.toString());assertTrue(MissionBatch.suggest(plan(mission("M"),1)).isEmpty());assertTrue(MissionBatch.suggest(batch()).isEmpty());
+ }
 }
