@@ -16,9 +16,12 @@ final class MissionStore {
  JSONObject get(String id)throws JSONException{
   String raw=prefs.getString(key(id),null);MissionModel.check(raw!=null&&raw.length()<=MAX_BYTES,"Μη αναγνώσιμο έργο");
   JSONObject j=new JSONObject(raw);MissionModel.check(MissionModel.integer(j,"version")==MissionModel.VERSION&&id.equals(j.getString("id")),"Άγνωστη έκδοση ή ασυμφωνία έργου");
-  MissionModel.integer(j,"revision");return j;
+  MissionModel.integer(j,"revision");MissionRecovery.validate(j);return j;
  }
+ String rawSnapshot(String id){return prefs.getString(key(id),"");}
  private void write(JSONObject j)throws JSONException{
+  String action=MissionRecovery.inspect(j);if(!"RESOLVE_TASK".equals(action)&&!"RESOLVE_BATCH".equals(action))j.remove("preparedPrompt");
+  MissionRecovery.validate(j);
   String raw=j.toString();MissionModel.check(raw.length()<=MAX_BYTES,"Το έργο υπερβαίνει το όριο αποθήκευσης");
   MissionModel.check(prefs.edit().putString(key(j.getString("id")),raw).commit(),"Αποτυχία αποθήκευσης");
  }
@@ -46,7 +49,7 @@ final class MissionStore {
  JSONObject taskEvent(String id,int expectedRevision,String task,String action,String note)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
   MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");
-  JSONObject updated=MissionPlan.transition(current,task,action,note);if("START".equals(action))MissionPlan.workPrompt(updated);write(updated);return updated;
+  JSONObject updated=MissionPlan.transition(current,task,action,note);if("START".equals(action))MissionRecovery.seal(updated,MissionPlan.workPrompt(updated));write(updated);return updated;
  }}
  JSONObject attachEvidence(String id,int rev,String task,String kind,String reference,String excerpt)throws Exception{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev,"Το έργο άλλαξε");
@@ -120,7 +123,7 @@ final class MissionStore {
  }}
  JSONObject startBatch(String id,int rev,List<String> tasks)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev,"Το έργο άλλαξε");
-  JSONObject updated=MissionBatch.prepare(current,tasks);write(updated);return updated;
+  JSONObject updated=MissionBatch.prepare(current,tasks);MissionRecovery.seal(updated,MissionBatch.prompt(updated));write(updated);return updated;
  }}
  JSONObject importBatch(String id,int rev,String raw)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev&&!current.optBoolean("restoreReviewRequired"),"Το έργο άλλαξε ή απαιτεί έλεγχο");
