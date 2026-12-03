@@ -82,4 +82,11 @@ public class MissionEvidenceTest {
    assertEquals(raw,s.archive(id));assertFalse(s.get(id).has("plan"));
   }finally{c.getSharedPreferences("loopchat_archive_test_v1",Context.MODE_PRIVATE).edit().remove("mission:"+id).remove("archive:"+id).commit();}
  }
+ @Test public void strictImportRejectsDuplicateKeysAndDeepNesting()throws Exception{
+  MissionModel.boundJson("{\"a\":[true,1,\"text\",null]}",1000);
+  rejects(()->MissionModel.boundJson("{\"a\":1,\"a\":2}",1000));
+  rejects(()->MissionModel.boundJson("{'a':1}",1000));
+  rejects(()->MissionModel.boundJson("{\"a\":"+"[".repeat(40)+"0"+"]".repeat(40)+"}",1000));
+  rejects(()->MissionModel.boundJson("{\"a\":1} {}",1000));
+ }
 }
