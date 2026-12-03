@@ -29,11 +29,13 @@ final class MissionStore {
  JSONObject importReport(String id,int expectedRevision,String raw)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
   MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");
+  MissionModel.check(MissionWorkspace.criterionReviewAvailable(current),"Ολοκλήρωσε πρώτα την τρέχουσα εργασία και το σχέδιο");
   JSONObject updated=MissionModel.importReport(current,raw);write(updated);return updated;
  }}
  JSONObject review(String id,int expectedRevision,String criterion,String note,boolean accepted)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
   MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");
+  MissionModel.check(MissionWorkspace.criterionReviewAvailable(current),"Ολοκλήρωσε πρώτα την τρέχουσα εργασία και το σχέδιο");
   JSONObject updated=MissionModel.review(current,criterion,note,accepted);write(updated);return updated;
  }}
  JSONObject approvePlan(String id,int expectedRevision,String raw,int budget)throws JSONException{synchronized(LOCK){
@@ -44,7 +46,7 @@ final class MissionStore {
  JSONObject taskEvent(String id,int expectedRevision,String task,String action,String note)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
   MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");
-  JSONObject updated=MissionPlan.transition(current,task,action,note);write(updated);return updated;
+  JSONObject updated=MissionPlan.transition(current,task,action,note);if("START".equals(action))MissionPlan.workPrompt(updated);write(updated);return updated;
  }}
  JSONObject attachEvidence(String id,int rev,String task,String kind,String reference,String excerpt)throws Exception{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev,"Το έργο άλλαξε");
