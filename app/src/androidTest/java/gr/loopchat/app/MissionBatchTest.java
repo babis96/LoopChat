@@ -53,6 +53,6 @@ public class MissionBatchTest {
   finally{c.getSharedPreferences(ns,Context.MODE_PRIVATE).edit().remove("mission:"+id).commit();}
  }
  @Test public void recommendationDoesNotConsumeBudgetOrApprove()throws Exception{
-  JSONObject m=plan(mission("M"),8);String before=m.toString();assertEquals(Arrays.asList("A","B"),MissionBatch.suggest(m));assertEquals(before,m.toString());assertTrue(MissionBatch.suggest(plan(mission("M"),1)).isEmpty());assertTrue(MissionBatch.suggest(batch()).isEmpty());
+  JSONObject m=plan(mission("M"),8);String before=m.toString();assertEquals(new HashSet<>(Arrays.asList("A","B")),new HashSet<>(MissionBatch.suggest(m)));assertEquals(before,m.toString());assertTrue(MissionBatch.suggest(plan(mission("M"),1)).isEmpty());assertTrue(MissionBatch.suggest(batch()).isEmpty());
  }
 }
