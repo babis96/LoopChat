@@ -35,7 +35,7 @@ public class MissionRecoveryTest {
  @Test public void exactPreparedPromptDigestAndRevisionAreBound()throws Exception{
   JSONObject r=event(plan(mission("M")),"A","START");String prompt=MissionPlan.workPrompt(r);MissionRecovery.seal(r,prompt);assertEquals(prompt,MissionRecovery.prepared(new JSONObject(r.toString())));assertTrue(MissionRecovery.notice(r).contains("ακριβές"));
   JSONObject corrupted=MissionModel.copy(r);corrupted.getJSONObject("preparedPrompt").put("text","different");rejects(()->MissionRecovery.prepared(corrupted));
-  JSONObject stale=MissionModel.copy(r);stale.put("revision",r.getInt("revision")+1);rejects(()->MissionRecovery.validate(stale));
+  JSONObject stale=MissionModel.copy(r);stale.put("revision",r.getInt("revision")+1);rejects(()->MissionRecovery.validate(stale));JSONObject changed=MissionModel.copy(r);t(changed,"A").put("title","Changed without revision");rejects(()->MissionRecovery.validate(changed));
  }
  @Test public void batchIdentityAndUncertainAbandonment()throws Exception{
   JSONObject b=MissionBatch.prepare(plan(mission("M")),Arrays.asList("A","B"));MissionRecovery.seal(b,MissionBatch.prompt(b));assertEquals("RESOLVE_BATCH",MissionRecovery.inspect(b));assertEquals(MissionBatch.prompt(b),MissionRecovery.prepared(b));
