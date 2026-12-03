@@ -53,4 +53,9 @@ public class MissionWorkspaceTest {
   try{JSONObject p=s.approvePlan(id,0,proposal(m),6);JSONObject r=s.taskEvent(id,p.getInt("revision"),"A","START","User starts");String raw=result(r).toString();JSONObject saved=s.importTaskResult(id,r.getInt("revision"),raw);MissionStore again=new MissionStore(c,"loopchat_workspace_test_v1");assertEquals(saved.toString(),again.get(id).toString());rejects(()->again.importTaskResult(id,r.getInt("revision"),raw));assertEquals("REVIEW",action(again.get(id)));}
   finally{c.getSharedPreferences("loopchat_workspace_test_v1",Context.MODE_PRIVATE).edit().remove("mission:"+id).commit();}
  }
+ @Test public void finalReviewDoesNotCompeteWithActiveTask()throws Exception{
+  JSONObject m=mission();assertTrue(MissionWorkspace.criterionReviewAvailable(m));JSONObject p=plan(m,6);assertFalse(MissionWorkspace.criterionReviewAvailable(p));rejects(()->MissionWorkspace.finalReviewPrompt(p));
+  JSONObject r=event(p,"A","START");assertFalse(MissionWorkspace.criterionReviewAvailable(r));JSONObject a=event(event(r,"A","REPORT"),"A","ACCEPT");JSONObject b=event(event(event(a,"B","START"),"B","REPORT"),"B","ACCEPT");
+  assertTrue(MissionWorkspace.criterionReviewAvailable(b));assertTrue(MissionWorkspace.finalReviewPrompt(b).contains("Μόνο αξιολόγηση"));
+ }
 }
