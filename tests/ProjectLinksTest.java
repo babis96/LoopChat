@@ -1,0 +1,32 @@
+package gr.loopchat.app;
+import java.util.*;
+public final class ProjectLinksTest {
+ static int n;
+ static void check(boolean b){n++;if(!b)throw new AssertionError("case "+n);}
+ static void reject(Runnable r){boolean bad=false;try{r.run();}catch(IllegalArgumentException e){bad=true;}check(bad);}
+ public static void main(String[] args){
+  Map<String,List<String>> m=new LinkedHashMap<>();
+  String a="https://chatgpt.com/c/aaa",b="https://chatgpt.com/c/bbb";
+  m.put("Α",ProjectLinks.link(m,"Α",a+"?x=1"));
+  check(ProjectLinks.active(m.get("Α")).equals("/c/aaa"));
+  check(ProjectLinks.owner(m,"/c/aaa").equals("Α"));
+  reject(()->ProjectLinks.link(m,"Β",a));
+  reject(()->ProjectLinks.link(m,"Α","https://chatgpt.com/share/aaa"));
+  reject(()->ProjectLinks.link(m,"Α","https://evil.test/c/aaa"));
+  reject(()->ProjectLinks.link(m,"",a));
+  m.put("Α",ProjectLinks.link(m,"Α",b));check(m.get("Α").size()==2);
+  check(ProjectLinks.active(m.get("Α")).equals("/c/bbb"));
+  m.put("Α",ProjectLinks.link(m,"Α",a));check(ProjectLinks.active(m.get("Α")).equals("/c/aaa"));
+  check(m.get("Α").size()==2);check(ProjectLinks.link(m,"Α",a).size()==2);
+  check(!ProjectLinks.candidate(a,"/c/aaa",true));
+  check(!ProjectLinks.candidate(b,"/c/aaa",false));
+  check(ProjectLinks.candidate(b,"/c/aaa",true));
+  check(!ProjectLinks.candidate("https://chatgpt.com/","",true));
+  check(ProjectLinks.validName("Έργο"));check(!ProjectLinks.validName(" Έργο "));
+  List<String> full=new ArrayList<>();for(int i=0;i<100;i++)full.add("/c/x"+i);m.put("Γ",full);
+  reject(()->ProjectLinks.link(m,"Γ","https://chatgpt.com/c/new"));
+  check(ProjectLinks.link(m,"Γ","https://chatgpt.com/c/x0").size()==100);
+  check(full.get(0).equals("/c/x0"));
+  System.out.println("PASS: "+n+" project link ownership, history and candidate checks");
+ }
+}

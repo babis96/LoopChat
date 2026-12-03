@@ -43,8 +43,9 @@ jobs:
       - name: Classic browser navigation checks
         run: |
           mkdir -p /tmp/classic-qa
-          javac -encoding UTF-8 -d /tmp/classic-qa app/src/main/java/gr/loopchat/app/ClassicBrowser.java tests/ClassicBrowserTest.java
+          javac -encoding UTF-8 -d /tmp/classic-qa app/src/main/java/gr/loopchat/app/ClassicBrowser.java tests/ClassicBrowserTest.java app/src/main/java/gr/loopchat/app/ProjectLinks.java tests/ProjectLinksTest.java
           java -cp /tmp/classic-qa gr.loopchat.app.ClassicBrowserTest
+          java -cp /tmp/classic-qa gr.loopchat.app.ProjectLinksTest
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Sign APK with permanent LoopChat key

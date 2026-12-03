@@ -11,6 +11,35 @@ final class ProjectNotes {
  private static String key(String name){return "project:"+name;}
  static JSONObject load(Context c,String name){try{return new JSONObject(prefs(c).getString(key(name),"{}"));}catch(Exception e){return new JSONObject();}}
  static String current(Context c){return prefs(c).getString("current","LoopChat");}
+ static java.util.List<String> names(Context c){
+  java.util.TreeSet<String> out=new java.util.TreeSet<>();out.add(current(c));
+  for(String k:prefs(c).getAll().keySet())if(k.startsWith("project:"))out.add(k.substring(8));
+  return new java.util.ArrayList<>(out);
+ }
+ static boolean createClassic(Context c,String name){
+  if(!ProjectLinks.validName(name)||names(c).contains(name))return false;
+  return prefs(c).edit().putString(key(name),"{}").putString("current",name).commit();
+ }
+ static boolean selectClassic(Context c,String name){return names(c).contains(name)&&prefs(c).edit().putString("current",name).commit();}
+ static java.util.Map<String,java.util.List<String>> links(Context c){
+  java.util.Map<String,java.util.List<String>> all=new java.util.LinkedHashMap<>();
+  for(String name:names(c)){
+   String raw=prefs(c).getString("chatlinks:"+name,"[]");
+   try{
+    JSONArray a=new JSONArray(raw);java.util.List<String> routes=new java.util.ArrayList<>();
+    if(a.length()>ProjectLinks.MAX_HISTORY)throw new IllegalStateException("Όριο ιστορικού");
+    for(int i=0;i<a.length();i++){String r=a.getString(i);if(ClassicBrowser.reopenUrl(r).isEmpty()||routes.contains(r))throw new IllegalStateException("Μη έγκυρο ιστορικό");routes.add(r);}
+    all.put(name,routes);
+   }catch(JSONException e){throw new IllegalStateException("Μη αναγνώσιμο ιστορικό",e);}
+  }
+  return all;
+ }
+ static String linkedUrl(Context c,String name){return ClassicBrowser.reopenUrl(ProjectLinks.active(links(c).getOrDefault(name,java.util.Collections.emptyList())));}
+ static boolean linkClassic(Context c,String name,String url){
+  if(!names(c).contains(name))return false;
+  java.util.List<String> history=ProjectLinks.link(links(c),name,url);
+  return prefs(c).edit().putString("chatlinks:"+name,new JSONArray(history).toString()).putString("current",name).commit();
+ }
  static String export(Context c){String name=current(c);JSONObject j=load(c,name);return "PROJECT: "+name+"\nMODE: "+j.optString("mode","Implementation")+"\nMISSION: "+j.optString("mission")+"\nCHECKPOINT: "+j.optString("checkpoint")+"\nNEXT TASK: "+j.optString("next")+"\nCONSTRAINTS: "+j.optString("constraints")+"\nUSER-VERIFIED MILESTONES: "+j.optInt("done")+"/"+j.optInt("total");}
  static ProjectPolicy policy(Context c){return ProjectPolicy.read(load(c,current(c)));}
  static String commandFor(Context c,String base,boolean attach){

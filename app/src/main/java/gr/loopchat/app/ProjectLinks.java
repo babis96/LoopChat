@@ -1,0 +1,27 @@
+package gr.loopchat.app;
+import java.util.*;
+/** Local URL registry, independent of chat content and message actions. */
+final class ProjectLinks {
+ static final int MAX_HISTORY=100;
+ static boolean validName(String s){return s!=null&&!s.trim().isEmpty()&&s.equals(s.trim())&&s.length()<=100;}
+ static String active(List<String> history){return history.isEmpty()?"":history.get(history.size()-1);}
+ static String owner(Map<String,List<String>> all,String route){
+  if(route.isEmpty())return "";
+  for(Map.Entry<String,List<String>> e:all.entrySet())if(e.getValue().contains(route))return e.getKey();
+  return "";
+ }
+ static List<String> link(Map<String,List<String>> all,String name,String url){
+  if(!validName(name))throw new IllegalArgumentException("Μη έγκυρο όνομα έργου");
+  String route=ClassicBrowser.conversationRoute(url);if(route.isEmpty())throw new IllegalArgumentException("Άνοιξε ιδιωτική συνομιλία");
+  String owner=owner(all,route);
+  if(!owner.isEmpty()&&!owner.equals(name))throw new IllegalArgumentException("Η συνομιλία ανήκει ήδη στο "+owner);
+  List<String> result=new ArrayList<>(all.getOrDefault(name,Collections.emptyList()));
+  if(active(result).equals(route))return result;
+  result.remove(route);
+  if(result.size()>=MAX_HISTORY)throw new IllegalArgumentException("Όριο ιστορικού — οι παλιές συνομιλίες διατηρούνται");
+  result.add(route);return result;
+ }
+ static boolean candidate(String url,String oldRoute,boolean homeSeen){
+  String r=ClassicBrowser.conversationRoute(url);return homeSeen&&!r.isEmpty()&&!r.equals(oldRoute);
+ }
+}
