@@ -14,7 +14,7 @@ final class MissionPortfolio {
   switch(action){
    case "RECONCILE":return 0;
    case "REVIEW_ARCHIVE":return 1;
-   case "WAIT_RESULT":return 2;
+   case "BATCH_WAIT":case "WAIT_RESULT":return 2;
    case "REVIEW":return 3;
    case "REVIEW_CRITERIA":return 4;
    case "READY":return 5;
