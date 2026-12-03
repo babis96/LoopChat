@@ -19,6 +19,21 @@ final class MissionBatch {
    if("PENDING".equals(t.getString("state"))&&!t.getBoolean("approvalRequired")&&t.getInt("attempts")<t.getInt("maxAttempts")&&MissionPlan.depsAccepted(p,t))ids.add(t.getString("id"));
   }return ids;
  }
+ static List<String> suggest(JSONObject m)throws JSONException{
+  List<String> ids=eligible(m);if(ids.size()<2)return Collections.emptyList();
+  JSONObject p=m.getJSONObject("plan");int max=Math.min(Math.min(MAX_TASKS,ids.size()),p.getInt("maxAttempts")-p.getInt("spent"));
+  if(max<2)return Collections.emptyList();
+  // A bounded dry run. No attempts, approvals or revisions are persisted.
+  List<String> chosen=new ArrayList<>();
+  for(String id:ids){if(chosen.size()==max)break;List<String> trial=new ArrayList<>(chosen);trial.add(id);
+   if(trial.size()==1){chosen=trial;continue;}
+   try{prepare(m,trial);chosen=trial;}catch(IllegalArgumentException ex){
+    // Refuse the candidate, not the whole workspace. Only context overflow is a sizing signal.
+    if(!ex.getMessage().contains("context")&&!ex.getMessage().contains("48000"))throw ex;
+   }
+  }
+  return chosen.size()>=2?chosen:Collections.emptyList();
+ }
  static JSONObject prepare(JSONObject m,List<String> selected)throws JSONException{
   JSONObject p=m.getJSONObject("plan");
   MissionModel.check(selected!=null&&selected.size()>=2&&selected.size()<=MAX_TASKS&&new HashSet<>(selected).size()==selected.size()&&eligible(m).containsAll(selected),"Επίλεξε 2–5 διαθέσιμες ανεξάρτητες εργασίες");
