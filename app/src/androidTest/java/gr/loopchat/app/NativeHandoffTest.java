@@ -54,4 +54,18 @@ public class NativeHandoffTest {
  @Test public void ordinaryChatRejectsInvalidGoal(){
   for(String x:new String[]{null," ","x".repeat(4001)}){try{NativeChatPrompt.start(x,"");fail("Unexpected goal");}catch(IllegalArgumentException expected){}}
  }
+ @Test public void acceptsExplicitMarkerSharing(){
+  for(String action:new String[]{android.content.Intent.ACTION_SEND,android.content.Intent.ACTION_PROCESS_TEXT}){
+   assertEquals(NativeChatPrompt.Marker.CONTINUE,NativeMarkerShare.received(action,"text/plain"," TB_CONTINUE "));
+   assertEquals(NativeChatPrompt.Marker.COMPLETE,NativeMarkerShare.received(action,"text/plain","TB_COMPLETE"));
+   assertEquals(NativeChatPrompt.Marker.BLOCKED,NativeMarkerShare.received(action,"text/plain","TB_BLOCKED"));
+  }
+ }
+ @Test public void rejectsNonMarkerContent(){
+  for(String s:new String[]{null,"","https://chatgpt.com/share/example","Answer\nTB_CONTINUE","TB_CONTINUE extra","x".repeat(65)})assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_SEND,"text/plain",s));
+ }
+ @Test public void rejectsUnrelatedIntent(){
+  assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_VIEW,"text/plain","TB_CONTINUE"));
+  assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_SEND,"text/html","TB_CONTINUE"));
+ }
 }
