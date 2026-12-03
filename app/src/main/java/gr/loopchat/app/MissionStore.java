@@ -71,4 +71,8 @@ final class MissionStore {
   JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev&&!archive(id).isEmpty(),"Το έργο άλλαξε ή λείπει το αντίγραφο");
   JSONObject updated=MissionBackup.confirmReview(current,note);write(updated);return updated;
  }}
+ JSONObject importTaskResult(String id,int rev,String raw)throws JSONException{synchronized(LOCK){
+  JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev&&!current.optBoolean("restoreReviewRequired"),"Το έργο άλλαξε ή απαιτεί έλεγχο");
+  JSONObject updated=MissionResult.importResult(current,raw);write(updated);return updated;
+ }}
 }
