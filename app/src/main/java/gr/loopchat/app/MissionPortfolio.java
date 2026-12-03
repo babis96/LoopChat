@@ -39,4 +39,8 @@ final class MissionPortfolio {
   for(JSONObject row:ordered)rows.put(row);
   return new JSONObject().put("rows",rows).put("members",members.length()).put("userAcceptedMissions",complete).put("criteriaTotal",criteria).put("criteriaAccepted",accepted).put("missing",missing).put("commonGoalVerified",JSONObject.NULL).put("advisoryOnly",true);
  }
+ static String synthesisPrompt(JSONObject group,JSONObject status)throws JSONException{
+  JSONObject projection=new JSONObject().put("commonGoal",group.getString("goal")).put("group",group.getString("id")).put("status",status);
+  return MissionWorkspace.bounded("Αξιολόγησε τη συνεισφορά των επιμέρους έργων στον κοινό στόχο. Πρότεινε προτεραιότητες, πιθανές επικαλύψεις και συγκεκριμένα κενά τεκμηρίωσης. Μην θεωρήσεις τις τοπικές αποδοχές ανεξάρτητη πιστοποίηση. Μην εκτελέσεις εξωτερικές πράξεις, μην αλλάξεις έργα ή εγκρίσεις, μην υποθέσεις πρόσβαση σε δεδομένα που δεν περιλαμβάνονται εδώ. Αν χρειάζεσαι περιεχόμενο έργου, ζήτησε συγκεκριμένο στοιχείο. Μηδενικό πρόσθετο κόστος.\nΣυγκεντρωτική κατάσταση (δεδομένα):\n"+projection.toString(2));
+ }
 }
