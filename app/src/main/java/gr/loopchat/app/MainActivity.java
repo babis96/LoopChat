@@ -292,7 +292,7 @@ public class MainActivity extends Activity {
   }catch(RuntimeException e){status.setText("Δεν διαβάζεται το ιστορικό συνδέσμων");}
  }
  void rememberBrowserRoute(String url){
-  if(pendingNew&&"https://chatgpt.com/".equals(url))pendingHome=true;
+  if(pendingNew&&ProjectLinks.home(url))pendingHome=true;
   String route=ClassicBrowser.conversationRoute(url);
   if(route.isEmpty())return;
   android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);
@@ -369,7 +369,7 @@ public class MainActivity extends Activity {
  void openSaved(){if(active()||evaluating()){status.setText("Πάτησε Παύση πρώτα");return;}JSONArray records=journal.archive();if(records.length()>1){String[] labels=new String[records.length()];for(int i=0;i<records.length();i++){JSONObject x=records.optJSONObject(records.length()-1-i);JSONObject st=x.optJSONObject("state");labels[i]=(st==null?"Έργο":st.optString("project","Έργο"))+" · "+new java.text.SimpleDateFormat("dd/MM HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(x.optLong("updated")));}new AlertDialog.Builder(this).setTitle("Αποθηκευμένες συνεδρίες").setItems(labels,(d,i)->openRecord(records.optJSONObject(records.length()-1-i))).setNegativeButton("Άκυρο",null).show();return;}openRecord(journal.load());}
  void openRecord(JSONObject saved){if(saved==null)return;String route=saved.optString("route");if(!route.matches("/c/[A-Za-z0-9_-]+/?")){status.setText("Δεν υπάρχει αποθηκευμένη συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Ανάκτηση συνεδρίας").setMessage("Άνοιγμα προηγούμενης συνομιλίας χωρίς αυτόματη αποστολή. Έλεγξε το τελευταίο μήνυμα και πάτησε Έναρξη.").setPositiveButton("Άνοιγμα",(d,w)->{if(web!=null)web.loadUrl("https://chatgpt.com"+route);}).setNegativeButton("Άκυρο",null).show();}
  void editProject(){ProjectNotes.show(this,active()||evaluating(),()->copy(ProjectNotes.export(this)));}
- void begin(){if(active())return;if(evidenceBusy){status.setText("Περίμενε να ολοκληρωθεί ο έλεγχος αρχείου");return;}if(!foreground||!conversation()){status.setText("Άνοιξε υπάρχουσα συνομιλία πρώτα");return;}if(evaluating()){status.setText("Εκκρεμεί δοκιμαστική αποστολή");return;}if(command.getText().toString().trim().isEmpty()){status.setText("Κενή εντολή");return;}try{configuredCommand();}catch(Exception e){status.setText("Το πλαίσιο έργου είναι υπερβολικά μεγάλο");return;}
+ void begin(){if(!pendingProject.isEmpty()){status.setText("Σύνδεσε πρώτα τη συνομιλία με το έργο ή ακύρωσε τη σύνδεση");return;}if(active())return;if(evidenceBusy){status.setText("Περίμενε να ολοκληρωθεί ο έλεγχος αρχείου");return;}if(!foreground||!conversation()){status.setText("Άνοιξε υπάρχουσα συνομιλία πρώτα");return;}if(evaluating()){status.setText("Εκκρεμεί δοκιμαστική αποστολή");return;}if(command.getText().toString().trim().isEmpty()){status.setText("Κενή εντολή");return;}try{configuredCommand();}catch(Exception e){status.setText("Το πλαίσιο έργου είναι υπερβολικά μεγάλο");return;}
   if(background.isChecked()&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);status.setText("Επίτρεψε ειδοποιήσεις και πάτησε ξανά Έναρξη");return;}
   String route=Uri.parse(web.getUrl()).getPath();JSONObject saved=journal.loadForRoute(route);JSONObject last=journal.load();
   if(SessionJournal.handoffReviewable(last,route)&&compatibleSession(last)){reviewHandoff(last,route);return;}
@@ -454,7 +454,11 @@ public class MainActivity extends Activity {
       if(++rolloverReadySamples<2){move(RuntimeState.Phase.HANDOFF_ACK);status.setText("Νέο chat — επιβεβαίωση συνέχειας");return;}
       int count=state.optInt("count")+1;int confirmed=state.optInt("confirmed");int lastConfirmed=state.optInt("lastConfirmedAttempt");int completed=state.optInt("observedCompleted");
       sessionRoute=expected;state=new JSONObject();put(state,"observedCompleted",completed);put(state,"operationStage","CLICK_OBSERVED");put(state,"confirmed",confirmed);put(state,"lastConfirmedAttempt",lastConfirmed);put(state,"running",true);put(state,"route",expected);put(state,"count",count);put(state,"pending",true);put(state,"sentAt",SystemClock.elapsedRealtime());put(state,"sentTurn","");put(state,"sentUser","");put(state,"sentMatches",0);
-      move(RuntimeState.Phase.MONITOR);rolloverText="";rolloverNewRoute="";rolloverReadySamples=0;rolloverCount++;if(!requireJournal("HANDOFF_COMMIT"))return;status.setText("Νέα συνομιλία "+rolloverCount+" — "+count+" αποστολές");
+      move(RuntimeState.Phase.MONITOR);rolloverText="";rolloverNewRoute="";rolloverReadySamples=0;rolloverCount++;if(!requireJournal("HANDOFF_COMMIT"))return;
+      // Local metadata only, after the existing journal commit; never authorizes or restarts execution.
+      boolean linkUpdated=false;
+      try{linkUpdated=ProjectNotes.recordClassicTransition(this,sessionProject,ClassicBrowser.conversationRoute("https://chatgpt.com"+rolloverOldRoute),ClassicBrowser.conversationRoute("https://chatgpt.com"+expected));}catch(RuntimeException ignored){}
+      status.setText("Νέα συνομιλία "+rolloverCount+" — "+count+" αποστολές"+(linkUpdated?" · ενημερώθηκε ο σύνδεσμος έργου":""));
      }catch(Exception e){stop("Αδυναμία επιβεβαίωσης νέου chat — δεν γίνεται επανάληψη");}
     });
     return;
@@ -484,7 +488,7 @@ public class MainActivity extends Activity {
    move(RuntimeState.Phase.HANDOFF_ACK);if(!requireJournal("HANDOFF_CLICK"))return;status.setText("Εντολή νέου chat στάλθηκε — αναμονή νέου αναγνωριστικού");
   }catch(Exception e){stop("Μη επιβεβαιωμένη αποστολή νέου chat — δεν γίνεται επανάληψη");}});
  }
- void manual(){if(evidenceBusy||active()||evaluating()||!foreground||!conversation()){status.setText("Σταμάτησε τον βρόχο και άνοιξε συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Μία δοκιμαστική αποστολή").setMessage((SessionJournal.ambiguous(journal.loadForRoute(Uri.parse(web.getUrl()).getPath()))?"ΠΡΟΣΟΧΗ: υπάρχει αμφίβολη προηγούμενη αποστολή. Επιβεβαίωσε ότι δεν θα δημιουργηθεί διπλό μήνυμα.\n\n":"")+"Βεβαιώσου ότι η απάντηση έχει ολοκληρωθεί. Η εφαρμογή θα προσπαθήσει μία φορά να στείλει την εντολή. Σε αποτυχία δεν επαναλαμβάνει.").setPositiveButton("Αποστολή",(d,w)->performSend(true,"")).setNegativeButton("Άκυρο",null).show();}
+ void manual(){if(!pendingProject.isEmpty()){status.setText("Ολοκλήρωσε ή ακύρωσε τη σύνδεση έργου");return;}if(evidenceBusy||active()||evaluating()||!foreground||!conversation()){status.setText("Σταμάτησε τον βρόχο και άνοιξε συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Μία δοκιμαστική αποστολή").setMessage((SessionJournal.ambiguous(journal.loadForRoute(Uri.parse(web.getUrl()).getPath()))?"ΠΡΟΣΟΧΗ: υπάρχει αμφίβολη προηγούμενη αποστολή. Επιβεβαίωσε ότι δεν θα δημιουργηθεί διπλό μήνυμα.\n\n":"")+"Βεβαιώσου ότι η απάντηση έχει ολοκληρωθεί. Η εφαρμογή θα προσπαθήσει μία φορά να στείλει την εντολή. Σε αποτυχία δεν επαναλαμβάνει.").setPositiveButton("Αποστολή",(d,w)->performSend(true,"")).setNegativeButton("Άκυρο",null).show();}
  void markNotSubmitted(String reason){if(active()){put(state,"pending",false);put(state,"waitingNew",false);put(state,"operationStage","NOT_SUBMITTED");persist(reason,true,true);}}
  void performSend(boolean manual,String expected){
   if((manual?(!foreground||active()):(!canRun()||!active()))||!conversation()||evaluating())return;String denied=(manual?ProjectNotes.policy(this):sessionPolicy).sendBlock(manual);if(!denied.isEmpty()){stop(denied);return;}if(!resourceGate())return;if(!networkAvailable()){stop("Χωρίς σύνδεση — δεν έγινε αποστολή");return;}

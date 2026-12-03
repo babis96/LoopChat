@@ -18,9 +18,18 @@ final class ProjectNotes {
  }
  static boolean createClassic(Context c,String name){
   if(!ProjectLinks.validName(name)||names(c).contains(name))return false;
-  return prefs(c).edit().putString(key(name),"{}").putString("current",name).commit();
+  android.content.SharedPreferences store=prefs(c);String old=current(c);
+  android.content.SharedPreferences.Editor edit=store.edit().putString(key(name),"{}").putString("current",name);
+  if(!store.contains(key(old)))edit.putString(key(old),"{}");
+  return edit.commit();
  }
- static boolean selectClassic(Context c,String name){return names(c).contains(name)&&prefs(c).edit().putString("current",name).commit();}
+ static boolean selectClassic(Context c,String name){
+  if(!names(c).contains(name))return false;
+  android.content.SharedPreferences store=prefs(c);String old=current(c);
+  android.content.SharedPreferences.Editor edit=store.edit().putString("current",name);
+  if(!store.contains(key(old)))edit.putString(key(old),"{}");
+  return edit.commit();
+ }
  static java.util.Map<String,java.util.List<String>> links(Context c){
   java.util.Map<String,java.util.List<String>> all=new java.util.LinkedHashMap<>();
   for(String name:names(c)){
@@ -39,6 +48,12 @@ final class ProjectNotes {
   if(!names(c).contains(name))return false;
   java.util.List<String> history=ProjectLinks.link(links(c),name,url);
   return prefs(c).edit().putString("chatlinks:"+name,new JSONArray(history).toString()).putString("current",name).commit();
+ }
+ /** Mirror an already recorded transition into local history only. No navigation or message action. */
+ static boolean recordClassicTransition(Context c,String name,String previous,String next){
+  java.util.List<String> history=ProjectLinks.transition(links(c),name,previous,next);
+  if(history==null)return false;
+  return prefs(c).edit().putString("chatlinks:"+name,new JSONArray(history).toString()).commit();
  }
  static String export(Context c){String name=current(c);JSONObject j=load(c,name);return "PROJECT: "+name+"\nMODE: "+j.optString("mode","Implementation")+"\nMISSION: "+j.optString("mission")+"\nCHECKPOINT: "+j.optString("checkpoint")+"\nNEXT TASK: "+j.optString("next")+"\nCONSTRAINTS: "+j.optString("constraints")+"\nUSER-VERIFIED MILESTONES: "+j.optInt("done")+"/"+j.optInt("total");}
  static ProjectPolicy policy(Context c){return ProjectPolicy.read(load(c,current(c)));}

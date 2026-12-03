@@ -21,6 +21,17 @@ final class ProjectLinks {
   if(result.size()>=MAX_HISTORY)throw new IllegalArgumentException("Όριο ιστορικού — οι παλιές συνομιλίες διατηρούνται");
   result.add(route);return result;
  }
+ static boolean home(String url){
+  if(url==null)return false;
+  try{java.net.URI u=new java.net.URI(url);return "https".equals(u.getScheme())&&"chatgpt.com".equals(u.getRawAuthority())&&(u.getRawPath().isEmpty()||"/".equals(u.getRawPath()));}
+  catch(java.net.URISyntaxException e){return false;}
+ }
+ static List<String> transition(Map<String,List<String>> all,String name,String previous,String next){
+  List<String> history=all.get(name);
+  if(history==null||!active(history).equals(previous)||previous.equals(next)||ClassicBrowser.reopenUrl(next).isEmpty())return null;
+  if(!owner(all,next).isEmpty()&&!owner(all,next).equals(name))return null;
+  return link(all,name,ClassicBrowser.reopenUrl(next));
+ }
  static boolean candidate(String url,String oldRoute,boolean homeSeen){
   String r=ClassicBrowser.conversationRoute(url);return homeSeen&&!r.isEmpty()&&!r.equals(oldRoute);
  }
