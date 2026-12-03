@@ -20,10 +20,16 @@ final class MissionScreen {
  private EditText field(LinearLayout b,String hint,String value,int lines){EditText e=new EditText(a);e.setHint(hint);e.setText(value);e.setGravity(Gravity.TOP);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);e.setMinLines(lines);b.addView(e);return e;}
  private void button(LinearLayout b,String text,Runnable run){Button v=new Button(a);v.setAllCaps(false);v.setText(text);v.setOnClickListener(w->run.run());b.addView(v);}
  private void copy(String label,String text){if(label.startsWith("LoopChat")&&!label.contains("snapshot")&&!label.equals("LoopChat report"))MissionWorkspace.bounded(text);ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText(label,text));Toast.makeText(a,"Αντιγράφηκε — επικόλληση από εσένα",Toast.LENGTH_SHORT).show();if(NativeHandoff.isPromptLabel(label))new android.os.Handler(android.os.Looper.getMainLooper()).post(()->NativeHandoff.offer(a));}
- void library(){
-  List<String> ids=store.ids();List<String> labels=new ArrayList<>();labels.add("＋ Νέα αποστολή");labels.add("＋ Από το επιλεγμένο παλιό έργο");labels.add("＋ Εισαγωγή αντιγράφου");labels.add("★ Νέο έργο από έναν στόχο / εκκρεμής πρόταση");labels.add("Ομάδες έργων / κοινός στόχος");
+ void library(){library(0);}
+ private void library(int requestedPage){
+  List<String> all=store.ids();int page=MissionLibraryPage.clamp(requestedPage,all.size()),pages=MissionLibraryPage.pages(all.size());
+  List<String> ids=MissionLibraryPage.slice(all,page);
+  List<String> labels=new ArrayList<>();labels.add("＋ Νέα αποστολή");labels.add("＋ Από το επιλεγμένο παλιό έργο");labels.add("＋ Εισαγωγή αντιγράφου");labels.add("★ Νέο έργο από έναν στόχο / εκκρεμής πρόταση");labels.add("Ομάδες έργων / κοινός στόχος");
   for(String id:ids){try{JSONObject m=store.get(id);labels.add(m.getString("title")+" · "+MissionModel.acceptedCount(m)+"/"+m.getJSONArray("criteria").length());}catch(Exception e){labels.add("Μη αναγνώσιμο έργο · "+id);}}
-  new AlertDialog.Builder(a).setTitle("LoopChat Mission • τοπικό Work").setItems(labels.toArray(new String[0]),(d,i)->{if(i==0){create(false);return;}if(i==1){create(true);return;}if(i==2){restoreDialog();return;}if(i==3){goalIntake();return;}if(i==4){portfolioLibrary();return;}detail(ids.get(i-5));}).setNegativeButton("Κλείσιμο",null).show();
+  AlertDialog.Builder builder=new AlertDialog.Builder(a).setTitle("Έργα · "+all.size()+" · Σελίδα "+(page+1)+"/"+pages).setItems(labels.toArray(new String[0]),(d,i)->{if(i==0){create(false);return;}if(i==1){create(true);return;}if(i==2){restoreDialog();return;}if(i==3){goalIntake();return;}if(i==4){portfolioLibrary();return;}detail(ids.get(i-5));}).setNegativeButton("Κλείσιμο",null);
+  if(page>0)builder.setNeutralButton("Προηγούμενη",(d,i)->library(page-1));
+  if(page+1<pages)builder.setPositiveButton("Επόμενη",(d,i)->library(page+1));
+  builder.show();
  }
  private void create(boolean legacy){
   String oldName=legacy?ProjectNotes.current(a):"";JSONObject old=legacy?ProjectNotes.load(a,oldName):new JSONObject();
