@@ -48,6 +48,10 @@ final class QuickWorkScreen {
   LinearLayout box=new LinearLayout(a);box.setOrientation(1);int pad=(int)(16*a.getResources().getDisplayMetrics().density);box.setPadding(pad,pad,pad,pad);
   TextView info=new TextView(a);info.setText(report.isEmpty()?"Εκκρεμής εργασία: η αποστολή και η εκτέλεση δεν έχουν επιβεβαιωθεί. Επικόλλησε μόνο την αναφορά JSON που επέλεξες να αντιγράψεις από το ChatGPT.":"Αποθηκευμένη αναφορά — ΜΗ ΕΠΑΛΗΘΕΥΜΕΝΗ. Δεν πιστοποιεί ολοκλήρωση.\n"+report);box.addView(info);
   EditText raw=new EditText(a);raw.setHint("Αναφορά JSON");raw.setMinLines(4);if(report.isEmpty())box.addView(raw);
+  if(report.isEmpty()){
+   Button recover=new Button(a);recover.setText("Ανάκτηση υπάρχοντος prompt");recover.setOnClickListener(v->new AlertDialog.Builder(a).setTitle("Έλεγχος προηγούμενης αποστολής").setMessage("Αν το prompt έχει ήδη σταλεί, μην το ξαναστείλεις. Η ανάκτηση αντιγράφει μόνο κείμενο.")
+    .setPositiveButton("Αντιγραφή",(x,y)->{String prompt=prefs.getString("prompt","");if(!prompt.isEmpty()){ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("LoopChat Quick Work",prompt));NativeHandoff.offer(a);}}).setNegativeButton("Άκυρο",null).show());box.addView(recover);
+  }
   Button open=new Button(a);open.setText("Άνοιγμα ChatGPT");open.setOnClickListener(v->{if(!NativeHandoff.open(a))Toast.makeText(a,"Δεν βρέθηκε ChatGPT",Toast.LENGTH_SHORT).show();});box.addView(open);
   ScrollView scroll=new ScrollView(a);scroll.addView(box);
   AlertDialog d=new AlertDialog.Builder(a).setTitle("Quick Work — "+id).setView(scroll).setPositiveButton(report.isEmpty()?"Έλεγχος αναφοράς":"Κλείσιμο",null).setNeutralButton("Διαγραφή τοπικής εργασίας",null).setNegativeButton("Πίσω",null).create();
