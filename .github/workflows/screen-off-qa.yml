@@ -33,6 +33,11 @@ jobs:
           node-version: "22"
       - run: node tests/detection.test.js && node tests/send.test.js && node tests/engine.test.js && node tests/reliability.test.js
       - run: node research/v2/quick-work.test.js
+      - name: Classic browser navigation checks
+        run: |
+          mkdir -p /tmp/classic-qa
+          javac -encoding UTF-8 -d /tmp/classic-qa app/src/main/java/gr/loopchat/app/ClassicBrowser.java tests/ClassicBrowserTest.java
+          java -cp /tmp/classic-qa gr.loopchat.app.ClassicBrowserTest
       - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable KVM
         run: |

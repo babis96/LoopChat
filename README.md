@@ -15,3 +15,7 @@ node tests/engine.test.js checks pure decision logic; Android build and real Web
 
 ## Native mode (1.8.0 candidate)
 Open the separate LoopChat Native launcher. It does not initialize a WebView. Use ΤΒ — κανονική συνομιλία to prepare a new goal or continuation. You select the conversation, paste and send yourself. Only an explicitly confirmed TB_CONTINUE allows preparing a continuation. TB_COMPLETE, TB_BLOCKED and unknown state do not. This does not automate the official app or guarantee unlimited use. No Cloud Work, API key, scheduling or extra billing initiated by LoopChat. The local project screens are optional.
+
+
+## Classic browser 2.0.1
+Dedicated local browser navigation: back, explicit reopen of the last foreground conversation, and a visible page-loading indicator. Only a strictly validated ChatGPT conversation path is remembered in private preferences, without query or fragment; no new content capture or network connection. Settings panel height adapts to the available display and Back dismisses it before navigating. No changes to the existing JavaScript loop, send/marker rules, background execution, or native workspace. Existing app ID and permanent signing workflow retained. Twenty pure Java tests cover navigation and compact dimensions; actual live WebView behavior must be tested separately.
