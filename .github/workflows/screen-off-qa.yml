@@ -52,7 +52,7 @@ jobs:
             adb shell pm grant gr.loopchat.app android.permission.POST_NOTIFICATIONS
             adb shell wm dismiss-keyguard
             adb shell am instrument -w gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee screen-off-qa.txt
-            grep -q 'OK (157 tests)' screen-off-qa.txt
+            grep -q 'OK (161 tests)' screen-off-qa.txt
             grep -q 'gr.loopchat.app.NativeHandoffTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionRecoveryTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionLibraryPageTest:' screen-off-qa.txt
@@ -71,6 +71,7 @@ jobs:
             grep -q 'gr.loopchat.app.RuntimeStateTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.SessionJournalTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.LegacyLocalArchiveTest:' screen-off-qa.txt
+            grep -q 'gr.loopchat.app.LocalEvidencePanelTest:' screen-off-qa.txt
             if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' screen-off-qa.txt; then exit 1; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

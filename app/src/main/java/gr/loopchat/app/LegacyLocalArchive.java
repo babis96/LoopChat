@@ -15,6 +15,8 @@ final class LegacyLocalArchive {
   b.append(bounded(name)).append("\n");
   for(String k:new String[]{"mode","mission","constraints","checkpoint","next"})b.append(k).append(": ").append(bounded(j.optString(k))).append("\n");
   b.append("Δηλωμένα ορόσημα: ").append(j.optInt("done")).append("/").append(j.optInt("total"));
+  JSONArray history=j.optJSONArray("history");
+  if(history!=null)for(int i=history.length()-1;i>=Math.max(0,history.length()-10);i--){JSONObject h=history.optJSONObject(i);if(h!=null)b.append("\n\nΠαλαιότερο checkpoint · ").append(new Date(h.optLong("time"))).append("\n").append(bounded(h.optString("checkpoint")));}
   return b.toString();
  }
  static List<JSONObject> sessions(JSONArray a){

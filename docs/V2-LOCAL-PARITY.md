@@ -13,3 +13,6 @@ Goal: preserve all supported local capabilities of the existing installation wit
 | Offline continuity | Existing local records retained | Device upgrade/restore acceptance pending |
 
 No WebView automation changes, no automatic submissions or imported command execution. New branch retains the signed RC1 baseline; no release requested. Four additional instrumentation tests, expected total 157. Local archive access does not migrate, overwrite or execute prior sessions. The queue retains its existing explicit user operations. No claim of complete parity.
+
+## Follow-up
+Native file identity checking reuses EvidenceStore and its existing records. User explicitly selects a content URI and expected SHA-256. No upload, shell, or automatic remote action. Legacy checkpoint history is now visible (latest ten). Four new tests; 161 expected. The file picker and recreation behavior need physical device acceptance. No claim of full parity.

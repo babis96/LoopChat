@@ -19,4 +19,10 @@ public class LegacyLocalArchiveTest {
   arr.put("bad");assertEquals(19,LegacyLocalArchive.sessions(arr).size());assertEquals(29,LegacyLocalArchive.sessions(arr).get(0).getJSONObject("state").getInt("count"));assertTrue(LegacyLocalArchive.sessions(null).isEmpty());
  }
  @Test public void fieldsAreBounded(){StringBuilder b=new StringBuilder();for(int i=0;i<5000;i++)b.append('x');assertTrue(LegacyLocalArchive.bounded(b.toString()).length()<4100);}
+
+ @Test public void checkpointHistoryIsBoundedAndNewestFirst()throws Exception{
+  JSONArray history=new JSONArray();for(int i=0;i<12;i++)history.put(new JSONObject().put("checkpoint","VALUE_"+i+";").put("time",i));
+  String s=LegacyLocalArchive.checkpoint("QA",new JSONObject().put("history",history));
+  assertTrue(s.indexOf("VALUE_11;")<s.indexOf("VALUE_10;"));assertTrue(s.contains("VALUE_2;"));assertFalse(s.contains("VALUE_1;"));assertFalse(s.contains("VALUE_0;"));
+ }
 }
