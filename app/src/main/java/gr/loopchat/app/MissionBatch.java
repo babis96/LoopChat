@@ -25,7 +25,7 @@ final class MissionBatch {
   MissionModel.check(selected.size()<=p.getInt("maxAttempts")-p.getInt("spent"),"Ανεπαρκές υπόλοιπο προσπαθειών");
   JSONObject out=MissionModel.copy(m),plan=out.getJSONObject("plan");JSONArray items=new JSONArray();
   for(String id:selected){
-   JSONObject t=MissionPlan.task(plan,id);MissionStrategy.beforeStart(t);t.remove("evidence");t.remove("acceptedEvidence");t.remove("report");
+   JSONObject t=MissionPlan.task(plan,id);MissionStrategy.beforeStart(t);t.remove("batchStatus");t.remove("evidence");t.remove("acceptedEvidence");t.remove("report");
    t.put("state","RUNNING").put("attempts",t.getInt("attempts")+1);
    t.getJSONArray("history").put(new JSONObject().put("action","START").put("attempt",t.getInt("attempts")).put("note","User-approved content-only batch"));
    items.put(new JSONObject().put("task",id).put("attempt",t.getInt("attempts")));
