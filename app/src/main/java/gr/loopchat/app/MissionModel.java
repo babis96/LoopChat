@@ -33,16 +33,22 @@ final class MissionModel {
  }
  static void boundJson(String raw,int limit){
   check(raw!=null&&raw.length()<=limit,"Υπερβολικό μέγεθος JSON");
-  int depth=0;boolean quoted=false,escape=false;
-  for(int i=0;i<raw.length();i++){
-   char c=raw.charAt(i);
-   if(quoted){if(escape)escape=false;else if(c==92)escape=true;else if(c==34)quoted=false;continue;}
-   if(c==34){quoted=true;continue;}
-   check(c!=39,"Χρησιμοποίησε κανονικά διπλά εισαγωγικά JSON");
-   if(c=='{'||c=='['){depth++;check(depth<=32,"Υπερβολικό βάθος JSON");}
-   else if(c=='}'||c==']'){depth--;check(depth>=0,"Μη έγκυρο JSON");}
+  // Strict streaming preflight prevents deep nesting, duplicate names and lenient JSON syntax.
+  try(android.util.JsonReader r=new android.util.JsonReader(new java.io.StringReader(raw))){
+   r.setLenient(false);check(r.peek()==android.util.JsonToken.BEGIN_OBJECT,"Απαιτείται αντικείμενο JSON");
+   scanJson(r,0,new int[]{0});check(r.peek()==android.util.JsonToken.END_DOCUMENT,"Επιπλέον περιεχόμενο JSON");
+  }catch(java.io.IOException|IllegalStateException e){throw new IllegalArgumentException("Μη έγκυρο JSON",e);}
+ }
+ private static void scanJson(android.util.JsonReader r,int depth,int[] count)throws java.io.IOException{
+  check(depth<=32&&++count[0]<=20000,"Υπερβολική πολυπλοκότητα JSON");
+  switch(r.peek()){
+   case BEGIN_OBJECT:r.beginObject();Set<String> seen=new HashSet<>();while(r.hasNext()){check(seen.add(r.nextName()),"Διπλό πεδίο JSON");scanJson(r,depth+1,count);}r.endObject();break;
+   case BEGIN_ARRAY:r.beginArray();while(r.hasNext())scanJson(r,depth+1,count);r.endArray();break;
+   case STRING:case NUMBER:r.nextString();break;
+   case BOOLEAN:r.nextBoolean();break;
+   case NULL:r.nextNull();break;
+   default:throw new IllegalArgumentException("Μη έγκυρο JSON");
   }
-  check(!quoted&&!escape&&depth==0,"Μη έγκυρη δομή JSON");
  }
  static JSONObject importReport(JSONObject mission,String raw)throws JSONException{
   boundJson(raw,MAX_RAW);
