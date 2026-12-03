@@ -272,6 +272,7 @@ final class MissionScreen {
    if(ids.size()<2){message("Ομάδα","Δεν υπάρχουν αρκετές ανεξάρτητες εργασίες.");return;}
    LinearLayout b=box();label(b,"Επίλεξε 2–5 εργασίες μόνο για παραγωγή περιεχομένου στην απάντηση. Όχι αλλαγές σε αποθετήρια, αποστολές, αγορές ή άλλες εξωτερικές πράξεις. Οι αναφορές απαιτούν χωριστό έλεγχο.");
    List<CheckBox> checks=new ArrayList<>();for(String task:ids){CheckBox c=new CheckBox(a);c.setText(task+" · "+MissionPlan.task(m.getJSONObject("plan"),task).getString("title"));checks.add(c);b.addView(c);}
+   button(b,"Πρόταση ομάδας βάσει μεγέθους context",()->{try{List<String> recommended=MissionBatch.suggest(store.get(id));if(recommended.isEmpty()){message("Πρόταση","Δεν βρέθηκε ομάδα που χωρά στο όριο. Επίλεξε μεμονωμένη εργασία.");return;}for(int i=0;i<ids.size();i++)checks.get(i).setChecked(recommended.contains(ids.get(i)));}catch(Exception e){error(e);}});
    AlertDialog d=new AlertDialog.Builder(a).setTitle("Ομαδική εργασία").setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->detail(id)).setPositiveButton("Έγκριση και αντιγραφή",null).create();
    d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{
     List<String> selected=new ArrayList<>();for(int i=0;i<ids.size();i++)if(checks.get(i).isChecked())selected.add(ids.get(i));
