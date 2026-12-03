@@ -98,6 +98,7 @@ final class MissionScreen {
     JSONObject decision=MissionPlan.decision(m);String action=decision.getString("action"),task=decision.getString("task");
     label(b,"Προσπάθειες: "+p.getInt("spent")+"/"+p.getInt("maxAttempts")+" · κόστος 0€ (τοπικός προϋπολογισμός)\nΕπόμενη ενέργεια: "+action+(task.isEmpty()?"":" · "+task)+"\nΗ αποδοχή εργασιών δηλώνεται από εσένα, δεν πιστοποιεί αυτόματα τα κριτήρια του έργου.");
     JSONObject signals=MissionPlan.stagnation(m);label(b,"Αποδεκτές εργασίες: "+signals.getInt("acceptedTasks")+" · αποτυχίες: "+signals.getInt("failedAttempts")+" · όμοιες αναφορές: "+signals.getInt("repeatedReports")+(signals.getBoolean("warning")?"\nΠιθανή στασιμότητα — έλεγξε τη μέθοδο.":""));
+    JSONObject advanced=MissionStagnation.inspect(m);label(b,"Παρόμοιες αναφορές: "+advanced.getInt("similarReports")+" · επαναλαμβανόμενα σύνολα πηγών: "+advanced.getInt("repeatedReferenceSets")+(advanced.getBoolean("warning")?"\nΠιθανή στασιμότητα: "+advanced.getJSONArray("flaggedTasks"):"")+"\nΕνδείξεις μόνο — όχι απόδειξη αποτυχίας.");
     JSONArray tasks=p.getJSONArray("tasks");for(int k=0;k<tasks.length();k++){JSONObject t=tasks.getJSONObject(k);label(b,t.getString("id")+" · "+t.getString("title")+"\n"+t.getString("state")+" · "+t.getInt("attempts")+"/"+t.getInt("maxAttempts")+" · εξαρτήσεις "+t.getJSONArray("deps").toString()+"\nΣτρατηγική: "+t.getString("strategy")+(t.optBoolean("approvalRequired")?" · απαιτείται έγκριση":""));}
     if(!Arrays.asList("WAIT_RESULT","REVIEW","RECONCILE").contains(action)){
      button(b,"Αντιγραφή prompt αναθεώρησης σχεδίου",()->{try{copy("LoopChat amendment",MissionPlan.amendmentPrompt(store.get(id)));}catch(Exception e){error(e);}});
@@ -117,9 +118,14 @@ final class MissionScreen {
      label(b,"Πριν συνεχίσεις, έλεγξε αν η προηγούμενη ενέργεια πραγματοποιήθηκε. Μην την επαναλάβεις στα τυφλά.");
      eventButton(b,d,id,rev,task,"APPLIED","Επιβεβαίωση υπάρχοντος αποτελέσματος");eventButton(b,d,id,rev,task,"NOT_APPLIED","Επιβεβαίωση μη εκτέλεσης");
     }else if("REPLAN".equals(action)){
-     label(b,"Η προηγούμενη μέθοδος απέτυχε. Χρειάζεται ουσιαστικά διαφορετική μέθοδος, όχι απλώς νέο όνομα.");
-     button(b,"Αντιγραφή prompt επανασχεδιασμού",()->{try{copy("LoopChat replan",MissionPlan.replanPrompt(store.get(id)));}catch(Exception e){error(e);}});
-     eventButton(b,d,id,rev,task,"REPLAN","Καταχώριση διαφορετικής στρατηγικής");
+     label(b,"Η προηγούμενη μέθοδος απέτυχε. Χρειάζεται διάγνωση και διαφορετική μέθοδος.");
+     JSONObject diagnosis=MissionPlan.task(p,task).optJSONObject("diagnosis");
+     if(diagnosis!=null){JSONObject advice=diagnosis.getJSONObject("advice");label(b,diagnosis.getString("failure")+" · "+diagnosis.getString("reason")+"\n"+MissionStrategy.label(advice.getString("action"))+" "+advice.getString("mode"));}
+     button(b,"Διάγνωση / επανέλεγχος εμποδίου",()->{d.dismiss();diagnoseDialog(id,rev,task);});
+     if(diagnosis!=null&&"PROPOSE_ALTERNATIVE".equals(diagnosis.getJSONObject("advice").getString("action"))){
+      button(b,"Αντιγραφή prompt επανασχεδιασμού",()->{try{copy("LoopChat replan",MissionPlan.replanPrompt(store.get(id)));}catch(Exception e){error(e);}});
+      eventButton(b,d,id,rev,task,"REPLAN","Καταχώριση διαφορετικής στρατηγικής");
+     }
     }
    }d.show();
   }catch(Exception e){error(e);}
@@ -199,5 +205,16 @@ final class MissionScreen {
   }catch(Exception e){error(e);}});
   button(b,"Ακύρωση προσωρινού στόχου",()->new AlertDialog.Builder(a).setTitle("Διαγραφή πρόχειρου στόχου;").setNegativeButton("Όχι",null).setPositiveButton("Ναι",(x,y)->{try{store.cancelIntake(id);d.dismiss();library();}catch(Exception e){error(e);}}).show());
   d.show();
+ }
+ private void diagnoseDialog(String id,int rev,String task){
+  LinearLayout b=box();label(b,"Κατάγραψε την πραγματική αιτία και μόνο τις μεθόδους που έχεις επιβεβαιώσει διαθέσιμες. Η συμβουλή δεν δίνει εξωτερική άδεια. Αν υπάρχει αβέβαιη πράξη, όριο υπηρεσίας ή έλλειψη έγκρισης, μην προχωράς πριν επιλυθεί.");
+  Spinner failure=new Spinner(a);failure.setAdapter(new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,MissionStrategy.FAILURES));b.addView(failure);
+  EditText reason=field(b,"Τεκμηριωμένη αιτία / τι άλλαξε","",3);
+  CheckBox[] options=new CheckBox[MissionStrategy.MODES.length];for(int i=0;i<options.length;i++){options[i]=new CheckBox(a);options[i].setText(MissionStrategy.MODES[i]);b.addView(options[i]);}
+  AlertDialog d=new AlertDialog.Builder(a).setTitle("Διάγνωση αποτυχίας").setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->planScreen(id)).setPositiveButton("Καταγραφή",null).create();
+  d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{
+   Set<String> available=new LinkedHashSet<>();for(int i=0;i<options.length;i++)if(options[i].isChecked())available.add(MissionStrategy.MODES[i]);
+   store.diagnoseTask(id,rev,task,String.valueOf(failure.getSelectedItem()),reason.getText().toString(),available);d.dismiss();planScreen(id);
+  }catch(Exception e){error(e);}}));d.show();
  }
 }
