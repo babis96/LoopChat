@@ -51,10 +51,11 @@ final class MissionScreen {
     if(cp!=null&&cp.getJSONArray("claims").length()>0)button(b,"Έλεγχος τελικών κριτηρίων",()->{d.dismiss();reviewList(id,rev);});
     button(b,"Αντιγραφή prompt τελικής αξιολόγησης",()->{try{copy("LoopChat final review",MissionWorkspace.finalReviewPrompt(store.get(id)));}catch(Exception e){error(e);}});
    }else if("PLAN_REQUIRED".equals(action))button(b,"Δημιουργία σχεδίου",()->{d.dismiss();planScreen(id);});
+   else if("BATCH_WAIT".equals(action))button(b,"Εισαγωγή αποτελεσμάτων ομάδας",()->{d.dismiss();batchPending(id);});
    else if("WAIT_RESULT".equals(action)){
     button(b,"Εισαγωγή αποτελέσματος",()->{d.dismiss();taskResultDialog(id,rev);});
     button(b,"Αντιγραφή prompt τρέχουσας εργασίας",()->{try{copy("LoopChat task",MissionPlan.workPrompt(store.get(id)));}catch(Exception e){error(e);}});
-   }else if("READY".equals(action))eventButton(b,d,id,rev,route.getString("task"),"START","Έναρξη και αντιγραφή prompt");
+   }else if("READY".equals(action)){eventButton(b,d,id,rev,route.getString("task"),"START","Έναρξη και αντιγραφή prompt");if(MissionBatch.eligible(m).size()>=2)button(b,"Ομάδα ανεξάρτητων εργασιών",()->{d.dismiss();batchSelect(id);});}
    else button(b,MissionWorkspace.label(action),()->{d.dismiss();planScreen(id);});
    if(!"PLAN_REQUIRED".equals(action))button(b,"Πλήρες σχέδιο εργασιών",()->{d.dismiss();planScreen(id);});
    if(m.optJSONObject("plan")==null)button(b,"Ελεύθερη εργασία χωρίς σχέδιο",()->{try{copy("LoopChat mission prompt",MissionWorkspace.bounded(MissionModel.prompt(store.get(id))));}catch(Exception e){error(e);}});
@@ -100,13 +101,14 @@ final class MissionScreen {
     JSONObject signals=MissionPlan.stagnation(m);label(b,"Αποδεκτές εργασίες: "+signals.getInt("acceptedTasks")+" · αποτυχίες: "+signals.getInt("failedAttempts")+" · όμοιες αναφορές: "+signals.getInt("repeatedReports")+(signals.getBoolean("warning")?"\nΠιθανή στασιμότητα — έλεγξε τη μέθοδο.":""));
     JSONObject advanced=MissionStagnation.inspect(m);label(b,"Παρόμοιες αναφορές: "+advanced.getInt("similarReports")+" · επαναλαμβανόμενα σύνολα πηγών: "+advanced.getInt("repeatedReferenceSets")+(advanced.getBoolean("warning")?"\nΠιθανή στασιμότητα: "+advanced.getJSONArray("flaggedTasks"):"")+"\nΕνδείξεις μόνο — όχι απόδειξη αποτυχίας.");
     JSONArray tasks=p.getJSONArray("tasks");for(int k=0;k<tasks.length();k++){JSONObject t=tasks.getJSONObject(k);label(b,t.getString("id")+" · "+t.getString("title")+(t.has("parent")?" · Υποεργασία "+t.optString("parent"):"")+"\n"+t.getString("state")+" · "+t.getInt("attempts")+"/"+t.getInt("maxAttempts")+" · εξαρτήσεις "+t.getJSONArray("deps").toString()+"\nΣτρατηγική: "+t.getString("strategy")+(t.optBoolean("approvalRequired")?" · απαιτείται έγκριση":""));}
-    if(!Arrays.asList("WAIT_RESULT","REVIEW","RECONCILE").contains(action)){
+    if(!Arrays.asList("WAIT_RESULT","BATCH_WAIT","REVIEW","RECONCILE").contains(action)){
      button(b,"Διάσπαση σύνθετης εργασίας",()->{d.dismiss();splitList(id,rev);});
      if(p.optJSONArray("decompositions")==null){button(b,"Αντιγραφή prompt αναθεώρησης σχεδίου",()->{try{copy("LoopChat amendment",MissionPlan.amendmentPrompt(store.get(id)));}catch(Exception e){error(e);}});
      button(b,"Εισαγωγή αναθεωρημένου σχεδίου",()->{d.dismiss();planImport(id,rev,true);});}else label(b,"Η γενική αναθεώρηση ιεραρχικού σχεδίου δεν υποστηρίζεται ακόμη.");
      button(b,"Ανάκληση αποδεκτής εργασίας",()->{d.dismiss();invalidateList(id,rev);});
     }
-    if("READY".equals(action))eventButton(b,d,id,rev,task,"START","Έναρξη επόμενης εργασίας");
+    if("BATCH_WAIT".equals(action))button(b,"Εκκρεμής ομάδα",()->{d.dismiss();batchPending(id);});
+    else if("READY".equals(action)){eventButton(b,d,id,rev,task,"START","Έναρξη επόμενης εργασίας");if(MissionBatch.eligible(m).size()>=2)button(b,"Ομάδα ανεξάρτητων εργασιών",()->{d.dismiss();batchSelect(id);});}
     else if("WAIT_RESULT".equals(action)){
      button(b,"Αντιγραφή prompt τρέχουσας εργασίας",()->{try{copy("LoopChat task",MissionPlan.workPrompt(store.get(id)));}catch(Exception e){error(e);}});
      button(b,"Εισαγωγή αποτελέσματος και τεκμηρίων",()->{d.dismiss();taskResultDialog(id,rev);});
@@ -114,7 +116,7 @@ final class MissionScreen {
     }else if("REVIEW".equals(action)){
      JSONObject reviewTask=MissionPlan.task(p,task);label(b,"Αναφορά: "+reviewTask.optString("report"));JSONArray records=reviewTask.optJSONArray("evidence");if(records!=null)for(int j=0;j<records.length();j++){JSONObject e=records.getJSONObject(j);label(b,e.getString("kind")+" · "+e.getString("reference")+"\n"+e.getString("trust")+(e.has("sha256")?"\nSHA-256: "+e.getString("sha256"):""));}
      button(b,"Προσθήκη τεκμηρίου",()->{d.dismiss();evidenceDialog(id,rev,task);});
-     eventButton(b,d,id,rev,task,"ACCEPT","Αποδοχή μετά από έλεγχο");eventButton(b,d,id,rev,task,"REJECT","Απόρριψη");
+     if(!"BLOCKED".equals(reviewTask.optString("batchStatus")))eventButton(b,d,id,rev,task,"ACCEPT","Αποδοχή μετά από έλεγχο");else label(b,"Αναφέρθηκε εμπόδιο — απαιτείται απόρριψη και διάγνωση.");eventButton(b,d,id,rev,task,"REJECT","Απόρριψη");
     }else if("RECONCILE".equals(action)){
      label(b,"Πριν συνεχίσεις, έλεγξε αν η προηγούμενη ενέργεια πραγματοποιήθηκε. Μην την επαναλάβεις στα τυφλά.");
      eventButton(b,d,id,rev,task,"APPLIED","Επιβεβαίωση υπάρχοντος αποτελέσματος");eventButton(b,d,id,rev,task,"NOT_APPLIED","Επιβεβαίωση μη εκτέλεσης");
@@ -263,6 +265,29 @@ final class MissionScreen {
    AlertDialog d=new AlertDialog.Builder(a).setTitle(g.getString("title")).setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->portfolioLibrary()).create();
    button(b,"Αντιγραφή prompt συντονισμού",()->{try{copy("LoopChat portfolio",MissionPortfolio.synthesisPrompt(store.portfolio(id),store.portfolioStatus(id)));}catch(Exception e){error(e);}});
    JSONArray rows=status.getJSONArray("rows");for(int i=0;i<rows.length();i++){JSONObject r=rows.getJSONObject(i);String member=r.getString("id"),action=r.getString("action");if("MISSING".equals(action))label(b,"Μη διαθέσιμο έργο · "+member);else button(b,r.getString("title")+" — "+MissionWorkspace.label(action),()->{d.dismiss();detail(member);});}d.show();
+  }catch(Exception e){error(e);}
+ }
+ private void batchSelect(String id){
+  try{JSONObject m=store.get(id);int rev=m.getInt("revision");List<String> ids=MissionBatch.eligible(m);
+   if(ids.size()<2){message("Ομάδα","Δεν υπάρχουν αρκετές ανεξάρτητες εργασίες.");return;}
+   LinearLayout b=box();label(b,"Επίλεξε 2–5 εργασίες μόνο για παραγωγή περιεχομένου στην απάντηση. Όχι αλλαγές σε αποθετήρια, αποστολές, αγορές ή άλλες εξωτερικές πράξεις. Οι αναφορές απαιτούν χωριστό έλεγχο.");
+   List<CheckBox> checks=new ArrayList<>();for(String task:ids){CheckBox c=new CheckBox(a);c.setText(task+" · "+MissionPlan.task(m.getJSONObject("plan"),task).getString("title"));checks.add(c);b.addView(c);}
+   AlertDialog d=new AlertDialog.Builder(a).setTitle("Ομαδική εργασία").setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->detail(id)).setPositiveButton("Έγκριση και αντιγραφή",null).create();
+   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{
+    List<String> selected=new ArrayList<>();for(int i=0;i<ids.size();i++)if(checks.get(i).isChecked())selected.add(ids.get(i));
+    JSONObject started=store.startBatch(id,rev,selected);d.dismiss();copy("LoopChat batch",MissionBatch.prompt(started));batchPending(id);
+   }catch(Exception e){error(e);}}));d.show();
+  }catch(Exception e){error(e);}
+ }
+ private void batchPending(String id){
+  try{JSONObject m=store.get(id),batch=m.getJSONObject("plan").getJSONObject("batch");int rev=m.getInt("revision");LinearLayout b=box();
+   label(b,"Εκκρεμούν "+batch.getJSONArray("items").length()+" εργασίες. Επικόλλησε το JSON της ήδη αποσταλείσας ομάδας. Μην ξαναστείλεις στα τυφλά το prompt αν δεν γνωρίζεις την προηγούμενη έκβαση.");
+   EditText raw=field(b,"JSON αποτελεσμάτων ομάδας","",6);
+   AlertDialog d=new AlertDialog.Builder(a).setTitle("Εκκρεμής ομάδα").setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->detail(id)).setPositiveButton("Εισαγωγή",null).create();
+   button(b,"Αντιγραφή υπάρχοντος prompt (χωρίς αποστολή)",()->{try{copy("LoopChat batch",MissionBatch.prompt(store.get(id)));}catch(Exception e){error(e);}});
+   button(b,"Επικόλληση JSON",()->{ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);ClipData clip=cm.getPrimaryClip();if(clip!=null&&clip.getItemCount()>0){CharSequence value=clip.getItemAt(0).getText();if(value!=null&&value.length()<=MissionBatch.MAX_RAW)raw.setText(value);else raw.setError("Μη έγκυρο μέγεθος");}});
+   button(b,"Αβέβαιη έκβαση / διακοπή ομάδας",()->new AlertDialog.Builder(a).setTitle("Σήμανση όλων ως αβέβαιων;").setMessage("Οι προσπάθειες παραμένουν καταγεγραμμένες. Πρέπει να διευκρινιστούν πριν από νέα εργασία.").setNegativeButton("Όχι",null).setPositiveButton("Ναι",(x,y)->{try{store.abandonBatch(id,rev,"User marked interrupted batch as uncertain");d.dismiss();detail(id);}catch(Exception e){error(e);}}).show());
+   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{store.importBatch(id,rev,raw.getText().toString());d.dismiss();detail(id);}catch(Exception e){error(e);}}));d.show();
   }catch(Exception e){error(e);}
  }
 }
