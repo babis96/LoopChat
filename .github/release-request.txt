@@ -1,4 +1,3 @@
-LoopChat 1.8.1 (versionCode 37)
-Native text marker sharing, explicit confirmation and clipboard-only continuation. Ordinary ChatGPT only.
-Exact candidate ee94adc1074022ef2deb66cd8da70ff8fcd32054: 126 Android tests passed (run 47017763477).
-Permanent signing key; public standard runners only. No API, Cloud Work, extra paid services or automated extraction.
+LoopChat 2.0.0-rc1 (versionCode 38)
+Certified candidate ff742eadad693ea7b6628c6409a15ef4b718ba47
+Android QA 47130731889: OK (153 tests). Local diagnostics only; live Termux acceptance pending. Release candidate, not stable production certification.
