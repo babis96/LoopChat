@@ -35,6 +35,7 @@ final class TermuxResults {
  static synchronized boolean finish(Context c,TermuxActions.Action a,String id,Bundle b){
   SharedPreferences p=prefs(c);if(a==null||id==null||!id.equals(p.getString(key(a,"id"),""))||!"PENDING".equals(p.getString(key(a,"state"),"")))return false;
   String status=state(b),output="";
+  if(a==TermuxActions.Action.TEST&&"SUCCESS".equals(status)&&!"TB_ACTION_OK".equals(b.getString("stdout","").trim()))status="FAILED";
   if(b!=null){
    output="exitCode: "+(b.get("exitCode") instanceof Integer?b.getInt("exitCode"):"?")+"\n";
    for(String k:new String[]{"stdout","stderr","errmsg"}){Object v=b.get(k);if(v instanceof String&&!((String)v).isEmpty())output+=k+": "+bounded((String)v)+"\n";}

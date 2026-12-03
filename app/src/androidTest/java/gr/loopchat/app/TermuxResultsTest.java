@@ -17,4 +17,12 @@ public class TermuxResultsTest {
  @Test public void batchAndStaleResults(){assertTrue(TermuxResults.begin(c,TermuxActions.Action.values(),id));assertFalse(TermuxResults.begin(c,TermuxActions.Action.values(),id));assertFalse(TermuxResults.finish(c,TermuxActions.Action.TEST,"other",result(-1,0)));assertTrue(TermuxResults.finish(c,TermuxActions.Action.TEST,id,result(-1,0)));assertFalse(TermuxResults.finish(c,TermuxActions.Action.TEST,id,result(-1,0)));assertTrue(TermuxResults.pending(c));TermuxResults.abandon(c);assertFalse(TermuxResults.pending(c));assertFalse(TermuxResults.finish(c,TermuxActions.Action.ARCH,id,result(-1,0)));assertTrue(TermuxResults.report(c).contains("TB_ACTION_OK"));}
  @Test public void callbackIdentityAndBoundedOutput(){Intent a=TermuxActions.callback(c,TermuxActions.Action.TEST,id),b=TermuxActions.callback(c,TermuxActions.Action.ARCH,id);assertFalse(a.filterEquals(b));assertEquals(TermuxResultReceiver.class.getName(),a.getComponent().getClassName());assertTrue(TermuxResults.bounded("x".repeat(9000)).endsWith("[truncated]"));}
  @Test public void receiverProcessesOnlyMatchingPendingResult(){assertTrue(TermuxResults.begin(c,new TermuxActions.Action[]{TermuxActions.Action.TEST},id));Intent i=TermuxActions.callback(c,TermuxActions.Action.TEST,id).putExtra("result",result(-1,0));new TermuxResultReceiver().onReceive(c,i);assertFalse(TermuxResults.pending(c));assertTrue(TermuxResults.report(c).contains("SUCCESS"));}
+
+ @Test public void connectionTestRequiresExpectedOutput(){
+  assertTrue(TermuxResults.begin(c,new TermuxActions.Action[]{TermuxActions.Action.TEST},id));
+  Bundle b=result(-1,0);b.putString("stdout","different");
+  assertTrue(TermuxResults.finish(c,TermuxActions.Action.TEST,id,b));
+  assertEquals("FAILED",TermuxResults.states(c)[0]);
+  assertEquals(ActionRouter.Next.REVIEW_FAILURE,ActionRouter.choose(TermuxResults.states(c)));
+ }
 }
