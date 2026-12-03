@@ -28,30 +28,47 @@ final class MissionStore {
  }}
  JSONObject importReport(String id,int expectedRevision,String raw)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
+  MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");
   JSONObject updated=MissionModel.importReport(current,raw);write(updated);return updated;
  }}
  JSONObject review(String id,int expectedRevision,String criterion,String note,boolean accepted)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
+  MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");
   JSONObject updated=MissionModel.review(current,criterion,note,accepted);write(updated);return updated;
  }}
  JSONObject approvePlan(String id,int expectedRevision,String raw,int budget)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
+  MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");
   JSONObject updated=MissionPlan.approve(current,raw,budget);write(updated);return updated;
  }}
  JSONObject taskEvent(String id,int expectedRevision,String task,String action,String note)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(MissionModel.integer(current,"revision")==expectedRevision,"Το έργο άλλαξε — άνοιξέ το ξανά");
+  MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");
   JSONObject updated=MissionPlan.transition(current,task,action,note);write(updated);return updated;
  }}
  JSONObject attachEvidence(String id,int rev,String task,String kind,String reference,String excerpt)throws Exception{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev,"Το έργο άλλαξε");
+  MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");
   JSONObject updated=MissionEvidence.attach(current,task,kind,reference,excerpt);write(updated);return updated;
  }}
  JSONObject invalidate(String id,int rev,String task,String reason)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev,"Το έργο άλλαξε");
+  MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");
   JSONObject updated=MissionEvidence.invalidate(current,task,reason);write(updated);return updated;
  }}
  JSONObject amendPlan(String id,int rev,String raw,int budget)throws JSONException{synchronized(LOCK){
   JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev,"Το έργο άλλαξε");
+  MissionModel.check(!current.optBoolean("restoreReviewRequired"),"Απαιτείται έλεγχος του αντιγράφου");
   JSONObject updated=MissionPlan.amend(current,raw,budget);write(updated);return updated;
+ }}
+ JSONObject restore(String raw)throws JSONException{synchronized(LOCK){
+  MissionModel.check(ids().size()<MAX_MISSIONS,"Μέγιστο 50 έργα");String id=UUID.randomUUID().toString();
+  JSONObject draft=MissionBackup.restoreDraft(raw,id);
+  MissionModel.check(prefs.edit().putString(key(id),draft.toString()).putString("archive:"+id,raw).commit(),"Αποτυχία αποθήκευσης αντιγράφου");return draft;
+ }}
+ String archive(String id){return prefs.getString("archive:"+id,"");}
+ JSONObject confirmRestore(String id,int rev,String note)throws JSONException{synchronized(LOCK){
+  JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev&&!archive(id).isEmpty(),"Το έργο άλλαξε ή λείπει το αντίγραφο");
+  JSONObject updated=MissionBackup.confirmReview(current,note);write(updated);return updated;
  }}
 }
