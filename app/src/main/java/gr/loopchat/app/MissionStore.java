@@ -68,7 +68,7 @@ final class MissionStore {
  }}
  JSONObject restore(String raw)throws JSONException{synchronized(LOCK){
   MissionModel.check(ids().size()<MAX_MISSIONS,"Μέγιστο 50 έργα");String id=UUID.randomUUID().toString();
-  JSONObject draft=MissionBackup.restoreDraft(raw,id);
+  JSONObject draft=MissionBackup.restoreDraft(raw,id);MissionRecovery.validate(draft);
   MissionModel.check(prefs.edit().putString(key(id),draft.toString()).putString("archive:"+id,raw).commit(),"Αποτυχία αποθήκευσης αντιγράφου");return draft;
  }}
  String archive(String id){return prefs.getString("archive:"+id,"");}
@@ -96,7 +96,7 @@ final class MissionStore {
  JSONObject approveIntake(String id,String raw,int budget)throws JSONException{synchronized(LOCK){
   JSONObject d=intakeDraft();MissionModel.check(d!=null&&id.equals(d.getString("id"))&&!ids().contains(id),"Η πρόταση άλλαξε");
   MissionModel.check(ids().size()<MAX_MISSIONS,"Μέγιστο 50 έργα");
-  JSONObject m=MissionIntake.candidate(d,raw,budget);String data=m.toString();MissionModel.check(data.length()<=MAX_BYTES,"Υπερβολικό μέγεθος έργου");
+  JSONObject m=MissionIntake.candidate(d,raw,budget);MissionRecovery.validate(m);String data=m.toString();MissionModel.check(data.length()<=MAX_BYTES,"Υπερβολικό μέγεθος έργου");
   MissionModel.check(prefs.edit().putString(key(id),data).remove("intake:draft").commit(),"Αποτυχία αποθήκευσης");return m;
  }}
  JSONObject diagnoseTask(String id,int rev,String task,String failure,String reason,Set<String> available)throws JSONException{synchronized(LOCK){
