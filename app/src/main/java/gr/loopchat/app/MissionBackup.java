@@ -6,7 +6,7 @@ import java.util.*;
 final class MissionBackup {
  static final int MAX_RAW=256000;
  static JSONObject read(String raw)throws JSONException{
-  MissionModel.check(raw!=null&&raw.length()<=MAX_RAW,"Μέγιστο αντίγραφο 256000 χαρακτήρες");
+  MissionModel.boundJson(raw,MAX_RAW);
   JSONTokener tok=new JSONTokener(raw);Object x=tok.nextValue();MissionModel.check(x instanceof JSONObject&&tok.nextClean()==0,"Απαιτείται ένα JSON αντικείμενο");
   JSONObject m=(JSONObject)x;
   MissionModel.check(MissionModel.integer(m,"version")==1&&MissionModel.id(MissionModel.str(m,"id",48)),"Άγνωστο αντίγραφο");
