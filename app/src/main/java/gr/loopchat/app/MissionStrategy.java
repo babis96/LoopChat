@@ -50,7 +50,7 @@ final class MissionStrategy {
   String mode=t.optString("selectedMode","");if(!mode.isEmpty()){
    Set<String> tried=strings(t.optJSONArray("triedModes"));tried.add(mode);t.put("triedModes",new JSONArray(tried));
   }
-  t.remove("diagnosis");t.remove("selectedMode");
+  t.put("activeMode",mode);t.remove("diagnosis");t.remove("selectedMode");
  }
  static String label(String action){
   switch(action){
