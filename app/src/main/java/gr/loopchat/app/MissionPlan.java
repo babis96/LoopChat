@@ -7,7 +7,7 @@ final class MissionPlan {
  static final int MAX_RAW=32000, MAX_TASKS=40;
  static void check(boolean b,String m){MissionModel.check(b,m);}
  static JSONObject parse(String raw)throws JSONException{
-  check(raw!=null&&raw.length()<=MAX_RAW,"Μέγιστο μέγεθος σχεδίου: 32000");
+  MissionModel.boundJson(raw,MAX_RAW);
   JSONTokener t=new JSONTokener(raw);Object x=t.nextValue();check(x instanceof JSONObject&&t.nextClean()==0,"Απαιτείται ένα JSON αντικείμενο");return (JSONObject)x;
  }
  static JSONObject proposal(JSONObject m,String raw)throws JSONException{
