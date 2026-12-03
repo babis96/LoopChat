@@ -59,4 +59,9 @@ public class MissionHierarchyTest {
   JSONObject group=MissionPortfolio.create("G","Group","Goal",Arrays.asList("A","B"));Map<String,JSONObject> found=new HashMap<>();found.put("A",a);found.put("B",b);
   JSONObject r=MissionPortfolio.inspect(group,found);assertEquals(1,r.getInt("missing"));assertEquals("A",r.getJSONArray("rows").getJSONObject(0).getString("id"));assertEquals("READY",r.getJSONArray("rows").getJSONObject(0).getString("action"));
  }
+ @Test public void synthesisUsesOnlySelectedSummaryAndNoExecutionAuthority()throws Exception{
+  JSONObject a=plan(mission("A"),8),b=plan(mission("B"),8),other=mission("SECRET_OTHER");
+  JSONObject g=MissionPortfolio.create("G","Group","Common goal",Arrays.asList("A","B"));Map<String,JSONObject> found=new HashMap<>();found.put("A",a);found.put("B",b);found.put("SECRET_OTHER",other);
+  String p=MissionPortfolio.synthesisPrompt(g,MissionPortfolio.inspect(g,found));assertTrue(p.contains("Common goal"));assertTrue(p.contains("Μην εκτελέσεις εξωτερικές πράξεις"));assertFalse(p.contains("SECRET_OTHER"));
+ }
 }
