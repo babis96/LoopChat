@@ -35,9 +35,7 @@ final class QuickWorkScreen {
     String text=prompt(goal.getText().toString(),constraints.getText().toString(),UUID.randomUUID().toString());
     ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
     cm.setPrimaryClip(ClipData.newPlainText("LoopChat Quick Work",text));d.dismiss();
-    new AlertDialog.Builder(a).setTitle("Prompt έτοιμο").setMessage("Επικόλλησε και έλεγξε την εντολή πριν τη στείλεις. Το LoopChat δεν πιστοποιεί την εκτέλεση.")
-      .setPositiveButton("Άνοιγμα ChatGPT",(x,y)->{if(!NativeHandoff.open(a))Toast.makeText(a,"Δεν βρέθηκε διαθέσιμη εφαρμογή ChatGPT. Το prompt παραμένει στο πρόχειρο.",Toast.LENGTH_LONG).show();})
-      .setNegativeButton("Παραμονή",null).show();
+    NativeHandoff.offer(a);
    }catch(Exception e){goal.setError(e.getMessage()==null?"Δεν δημιουργήθηκε prompt":e.getMessage());}
   }));d.show();
  }
