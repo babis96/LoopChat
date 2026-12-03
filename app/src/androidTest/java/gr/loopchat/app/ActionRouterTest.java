@@ -16,4 +16,15 @@ public class ActionRouterTest {
  @Test public void arbitraryTrustedCatalogRespectsGraph(){ActionRegistry.Catalog c=new ActionRegistry.Catalog(Arrays.asList(new ActionRegistry.Spec("B","B","echo",Arrays.asList("A"),"b"),new ActionRegistry.Spec("A","A","echo",Collections.emptyList(),"a")));Map<String,String> s=new HashMap<>();s.put("A","NOT_RUN");s.put("B","FAILED");assertEquals(Collections.singletonList("A"),ActionRouter.plan(c,s).ids);s.put("A","SUCCESS");assertEquals(Collections.singletonList("B"),ActionRouter.plan(c,s).ids);}
  @Test(expected=IllegalArgumentException.class) public void rejectsCyclicCatalog(){new ActionRegistry.Catalog(Arrays.asList(new ActionRegistry.Spec("A","A","echo",Arrays.asList("B")),new ActionRegistry.Spec("B","B","echo",Arrays.asList("A"))));}
  @Test(expected=IllegalArgumentException.class) public void rejectsMissingDependency(){new ActionRegistry.Catalog(Arrays.asList(new ActionRegistry.Spec("A","A","echo",Arrays.asList("B"))));}
+
+ @Test public void indirectDependencyCannotBeSkippedByLegacySuccess(){
+  ActionRegistry.Catalog c=new ActionRegistry.Catalog(Arrays.asList(
+   new ActionRegistry.Spec("C","C","echo",Arrays.asList("B")),
+   new ActionRegistry.Spec("B","B","echo",Arrays.asList("A")),
+   new ActionRegistry.Spec("A","A","echo",Collections.emptyList())));
+  Map<String,String> s=new HashMap<>();s.put("A","NOT_RUN");s.put("B","SUCCESS");s.put("C","FAILED");
+  assertEquals(Collections.singletonList("A"),ActionRouter.plan(c,s).ids);
+  s.put("A","SUCCESS");assertEquals(Collections.singletonList("C"),ActionRouter.plan(c,s).ids);
+ }
+ @Test(expected=IllegalArgumentException.class) public void rejectsDuplicateId(){ActionRegistry.Spec a=new ActionRegistry.Spec("A","A","echo",Collections.emptyList());new ActionRegistry.Catalog(Arrays.asList(a,a));}
 }
