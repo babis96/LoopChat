@@ -1,0 +1,3 @@
+# V2 candidate — local storage integrity
+
+Strict JSON validation now runs before reading or writing mission snapshots, including restored drafts and approved intake plans. The pre-existing parser rejects duplicate names, trailing data, invalid syntax, depth >32 and more than 20,000 values. The existing 256,000-character snapshot limit remains. A previously accepted malformed or unusually complex snapshot can now be quarantined; raw snapshots remain available and no migration or deletion is performed. Two Android regression tests cover corrupt input preservation and Unicode/escape round trips. Existing version and signing configuration are unchanged. Candidate only; do not promote before QA.

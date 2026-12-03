@@ -62,4 +62,25 @@ public class MissionRecoveryTest {
    JSONObject u=again.abandonBatch(id,b.getInt("revision"),"Response unavailable");assertFalse(u.has("preparedPrompt"));assertEquals("RECONCILE_FIRST",MissionRecovery.inspect(s.get(id)));assertEquals(2,s.get(id).getJSONObject("plan").getInt("spent"));rejects(()->s.startBatch(id,u.getInt("revision"),Arrays.asList("A","B")));
   }finally{c.getSharedPreferences(ns,Context.MODE_PRIVATE).edit().remove("mission:"+id).commit();}
  }
+
+ @Test public void strictStorageRejectsDuplicateFieldsAndTrailingData()throws Exception{
+  Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();String ns="loopchat_strict_storage_test";MissionStore s=new MissionStore(c,ns);
+  JSONObject m=s.create("QA","Goal","",Arrays.asList("Build","Test"),"");String id=m.getString("id"),key="mission:"+id,raw=m.toString();
+  android.content.SharedPreferences prefs=c.getSharedPreferences(ns,Context.MODE_PRIVATE);
+  try{
+   String[] malformed={raw+" trailing",raw.substring(0,raw.length()-1)+",\"revision\":0}",raw.substring(0,raw.length()-1)+",\"nested\":"+ "[".repeat(34)+"0"+"]".repeat(34)+"}"};
+   for(String bad:malformed){
+    assertTrue(prefs.edit().putString(key,bad).commit());
+    rejects(()->s.get(id));rejects(()->s.approvePlan(id,0,rawPlan(m),8));assertEquals(bad,s.rawSnapshot(id));
+   }
+   assertTrue(prefs.edit().putString(key,raw).commit());
+   assertEquals(raw,s.get(id).toString());assertEquals("ROUTE_WORKSPACE",MissionRecovery.inspect(s.approvePlan(id,0,rawPlan(m),8)));
+  }finally{prefs.edit().remove(key).commit();}
+ }
+ @Test public void strictStorageAcceptsEscapedAndUnicodeText()throws Exception{
+  Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();String ns="loopchat_unicode_storage_test";MissionStore s=new MissionStore(c,ns);
+  JSONObject m=s.create("Έργο","Δοκιμή \"quotes\" \\ slash\nline","",Arrays.asList("Έλεγχος"),"");String id=m.getString("id");
+  try{assertEquals(m.toString(),new MissionStore(c,ns).get(id).toString());}
+  finally{c.getSharedPreferences(ns,Context.MODE_PRIVATE).edit().remove("mission:"+id).commit();}
+ }
 }
