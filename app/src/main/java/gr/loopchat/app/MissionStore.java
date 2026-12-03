@@ -77,4 +77,23 @@ final class MissionStore {
   JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev&&!current.optBoolean("restoreReviewRequired"),"Το έργο άλλαξε ή απαιτεί έλεγχο");
   JSONObject updated=MissionResult.importResult(current,raw);write(updated);return updated;
  }}
+ JSONObject intakeDraft()throws JSONException{
+  String raw=prefs.getString("intake:draft",null);return raw==null?null:new JSONObject(raw);
+ }
+ JSONObject startIntake(String goal,String constraints,String profile)throws JSONException{synchronized(LOCK){
+  MissionModel.check(intakeDraft()==null,"Υπάρχει εκκρεμής πρόταση. Συνέχισε ή ακύρωσέ την.");
+  MissionModel.check(ids().size()<MAX_MISSIONS,"Μέγιστο 50 έργα");
+  JSONObject d=MissionIntake.draft(UUID.randomUUID().toString(),goal,constraints,profile);
+  MissionModel.check(prefs.edit().putString("intake:draft",d.toString()).commit(),"Αποτυχία αποθήκευσης");return d;
+ }}
+ void cancelIntake(String id)throws JSONException{synchronized(LOCK){
+  JSONObject d=intakeDraft();MissionModel.check(d!=null&&id.equals(d.getString("id")),"Η πρόταση άλλαξε");
+  MissionModel.check(prefs.edit().remove("intake:draft").commit(),"Αποτυχία ακύρωσης");
+ }}
+ JSONObject approveIntake(String id,String raw,int budget)throws JSONException{synchronized(LOCK){
+  JSONObject d=intakeDraft();MissionModel.check(d!=null&&id.equals(d.getString("id"))&&!ids().contains(id),"Η πρόταση άλλαξε");
+  MissionModel.check(ids().size()<MAX_MISSIONS,"Μέγιστο 50 έργα");
+  JSONObject m=MissionIntake.candidate(d,raw,budget);String data=m.toString();MissionModel.check(data.length()<=MAX_BYTES,"Υπερβολικό μέγεθος έργου");
+  MissionModel.check(prefs.edit().putString(key(id),data).remove("intake:draft").commit(),"Αποτυχία αποθήκευσης");return m;
+ }}
 }
