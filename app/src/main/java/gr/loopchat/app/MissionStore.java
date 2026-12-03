@@ -104,4 +104,18 @@ final class MissionStore {
   JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev&&!current.optBoolean("restoreReviewRequired"),"Το έργο άλλαξε ή απαιτεί έλεγχο");
   JSONObject updated=MissionHierarchy.candidate(current,raw);write(updated);return updated;
  }}
+ List<String> portfolioIds(){List<String> ids=new ArrayList<>();for(String k:prefs.getAll().keySet())if(k.startsWith("portfolio:"))ids.add(k.substring(10));Collections.sort(ids);return ids;}
+ JSONObject portfolio(String id)throws JSONException{
+  MissionModel.check(MissionModel.id(id),"Μη έγκυρο ID");String raw=prefs.getString("portfolio:"+id,null);MissionModel.check(raw!=null,"Δεν υπάρχει ομάδα έργων");JSONObject g=new JSONObject(raw);MissionModel.check(id.equals(g.getString("id"))&&g.getInt("version")==1,"Μη έγκυρη ομάδα");return g;
+ }
+ JSONObject createPortfolio(String title,String goal,List<String> members)throws JSONException{synchronized(LOCK){
+  MissionModel.check(portfolioIds().size()<20,"Μέχρι 20 ομάδες έργων");for(String member:members)get(member);
+  JSONObject g=MissionPortfolio.create(UUID.randomUUID().toString(),title,goal,members);
+  MissionModel.check(prefs.edit().putString("portfolio:"+g.getString("id"),g.toString()).commit(),"Αποτυχία αποθήκευσης ομάδας");return g;
+ }}
+ JSONObject portfolioStatus(String id)throws JSONException{synchronized(LOCK){
+  JSONObject group=portfolio(id);JSONArray members=group.getJSONArray("members");Map<String,JSONObject> found=new LinkedHashMap<>();
+  for(int i=0;i<members.length();i++){String k=members.getString(i);try{found.put(k,get(k));}catch(Exception ignored){}}
+  return MissionPortfolio.inspect(group,found);
+ }}
 }
