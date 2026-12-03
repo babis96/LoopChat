@@ -27,5 +27,5 @@ final class MissionRoles {
   }
   return "Λειτουργικές οπτικές: "+role+("PLAN".equals(stage)?" Πρότεινε, αμφισβήτησε και σύνθεσε ένα ελέγξιμο σχέδιο.":" Εφάρμοσε μόνο όσες οπτικές είναι ουσιαστικές. Δώσε σύντομη σύνοψη αποφάσεων και πραγματικό QA, όχι ιδιωτικό συλλογισμό.");
  }
- static String forTask(JSONObject m,JSONObject t)throws JSONException{return select(m.optString("profile","AUTO"),m.getString("goal")+" "+t.getString("title"));}
+ static String forTask(JSONObject m,JSONObject t)throws JSONException{String p=m.optString("profile","AUTO");if(valid(p)&&!"AUTO".equals(p))return p;String taskProfile=select("AUTO",t.getString("title"));return "GENERAL".equals(taskProfile)?select("AUTO",m.getString("goal")):taskProfile;}
 }
