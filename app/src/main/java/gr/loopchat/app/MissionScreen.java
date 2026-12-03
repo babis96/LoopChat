@@ -49,7 +49,7 @@ final class MissionScreen {
    if("SUMMARY".equals(action))button(b,"Προβολή τελικής αναφοράς",()->{try{message("Αναφορά έργου",MissionWorkspace.report(store.get(id)));}catch(Exception e){error(e);}});
    else if("REVIEW_CRITERIA".equals(action)){
     if(cp!=null&&cp.getJSONArray("claims").length()>0)button(b,"Έλεγχος τελικών κριτηρίων",()->{d.dismiss();reviewList(id,rev);});
-    button(b,"Αντιγραφή prompt τελικής αξιολόγησης",()->{try{copy("LoopChat final review",MissionWorkspace.bounded(MissionModel.prompt(store.get(id))));}catch(Exception e){error(e);}});
+    button(b,"Αντιγραφή prompt τελικής αξιολόγησης",()->{try{copy("LoopChat final review",MissionWorkspace.finalReviewPrompt(store.get(id)));}catch(Exception e){error(e);}});
    }else if("PLAN_REQUIRED".equals(action))button(b,"Δημιουργία σχεδίου",()->{d.dismiss();planScreen(id);});
    else if("WAIT_RESULT".equals(action)){
     button(b,"Εισαγωγή αποτελέσματος",()->{d.dismiss();taskResultDialog(id,rev);});
@@ -62,8 +62,10 @@ final class MissionScreen {
    for(int i=0;i<criteria.length();i++){JSONObject c=criteria.getJSONObject(i);String cid=c.getString("id");JSONObject r=reviews.optJSONObject(cid);String state=r==null?"Εκκρεμεί":("USER_ACCEPTED".equals(r.optString("state"))?"Αποδεκτό":"Απαιτεί διόρθωση");label(b,cid+" — "+c.getString("text")+"\n"+state);}
    if(cp!=null)label(b,"Τελευταία αναφορά (μη επαληθευμένη): "+cp.getString("status")+"\n"+cp.getString("summary"));
    button(b,"Αντιγραφή αναφοράς έργου",()->{try{copy("LoopChat report",MissionWorkspace.report(store.get(id)));}catch(Exception e){error(e);}});
-   button(b,"Εισαγωγή checkpoint",()->{d.dismiss();importDialog(id,rev);});
-   if(cp!=null&&cp.getJSONArray("claims").length()>0)button(b,"Έλεγχος τεκμηρίων / αποδοχή",()->{d.dismiss();reviewList(id,rev);});
+   if(MissionWorkspace.criterionReviewAvailable(m)){
+    button(b,"Εισαγωγή checkpoint",()->{d.dismiss();importDialog(id,rev);});
+    if(cp!=null&&cp.getJSONArray("claims").length()>0&&!"REVIEW_CRITERIA".equals(action))button(b,"Έλεγχος τεκμηρίων / αποδοχή",()->{d.dismiss();reviewList(id,rev);});
+   }
    button(b,"Ιστορικό",()->{try{JSONArray h=store.get(id).getJSONArray("history");StringBuilder s=new StringBuilder();for(int i=h.length()-1;i>=0;i--){JSONObject x=h.getJSONObject(i);s.append(x.getInt("revision")).append(" · ").append(x.getString("status")).append("\n").append(x.getString("summary")).append("\n\n");}message("Ιστορικό αναφορών",s.length()==0?"Δεν υπάρχουν αναφορές":s.toString());}catch(Exception e){error(e);}});
    button(b,"Αντιγραφή τοπικού snapshot",()->{try{copy("LoopChat mission snapshot",store.get(id).toString(2));}catch(Exception e){error(e);}});
    label(b,"Στείλε το prompt στο chat και επικόλλησε εδώ μόνο το JSON της αναφοράς. Δεν αποστέλλονται αυτόματα μηνύματα από αυτή την οθόνη.");d.show();
