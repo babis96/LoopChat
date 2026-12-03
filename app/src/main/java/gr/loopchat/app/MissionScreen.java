@@ -261,6 +261,7 @@ final class MissionScreen {
  private void portfolioDetail(String id){
   try{JSONObject g=store.portfolio(id),status=store.portfolioStatus(id);LinearLayout b=box();label(b,"Κοινός στόχος: "+g.getString("goal")+"\nΈργα με αποδοχή χρήστη: "+status.getInt("userAcceptedMissions")+"/"+status.getInt("members")+" · μη διαθέσιμα: "+status.getInt("missing")+"\nΚριτήρια: "+status.getInt("criteriaAccepted")+"/"+status.getInt("criteriaTotal")+"\nΟ κοινός στόχος δεν έχει ανεξάρτητη πιστοποίηση. Η σειρά είναι σύσταση προσοχής, όχι αυτόματη εκτέλεση.");
    AlertDialog d=new AlertDialog.Builder(a).setTitle(g.getString("title")).setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->portfolioLibrary()).create();
+   button(b,"Αντιγραφή prompt συντονισμού",()->{try{copy("LoopChat portfolio",MissionPortfolio.synthesisPrompt(store.portfolio(id),store.portfolioStatus(id)));}catch(Exception e){error(e);}});
    JSONArray rows=status.getJSONArray("rows");for(int i=0;i<rows.length();i++){JSONObject r=rows.getJSONObject(i);String member=r.getString("id"),action=r.getString("action");if("MISSING".equals(action))label(b,"Μη διαθέσιμο έργο · "+member);else button(b,r.getString("title")+" — "+MissionWorkspace.label(action),()->{d.dismiss();detail(member);});}d.show();
   }catch(Exception e){error(e);}
  }
