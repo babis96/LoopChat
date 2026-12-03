@@ -22,4 +22,17 @@ public class NativeHandoffTest {
  @Test(expected=IllegalArgumentException.class) public void rejectsEmptyGoal() throws Exception {QuickWorkScreen.prompt("   ","","M1");}
  @Test(expected=IllegalArgumentException.class) public void rejectsOversizeConstraints() throws Exception {QuickWorkScreen.prompt("Test","x".repeat(2001),"M1");}
  @Test(expected=IllegalArgumentException.class) public void rejectsInvalidIdentifier() throws Exception {QuickWorkScreen.prompt("Test","","../../bad");}
+ @Test public void onlyPromptsOfferHandoff(){
+  assertTrue(NativeHandoff.isPromptLabel("LoopChat task"));assertTrue(NativeHandoff.isPromptLabel("LoopChat batch"));assertFalse(NativeHandoff.isPromptLabel("LoopChat report"));assertFalse(NativeHandoff.isPromptLabel("LoopChat mission snapshot"));assertFalse(NativeHandoff.isPromptLabel(null));
+ }
+ private JSONObject report(String status,String next)throws Exception{
+  return new JSONObject().put("version",1).put("mission","M1").put("revision",0).put("status",status).put("summary","Example").put("artifacts",new org.json.JSONArray().put("Artifact")).put("next",next);
+ }
+ @Test public void reportIsUnverified()throws Exception{
+  JSONObject x=QuickWorkReport.parse("M1",report("REPORTED","").toString());assertEquals("UNVERIFIED_REPORT",x.getString("trust"));assertFalse(x.getBoolean("automaticallyAccepted"));assertFalse(x.getBoolean("automaticReplay"));
+ }
+ @Test(expected=org.json.JSONException.class) public void rejectsWrongMission()throws Exception{QuickWorkReport.parse("M2",report("REPORTED","").toString());}
+ @Test(expected=org.json.JSONException.class) public void rejectsPartialWithoutNext()throws Exception{QuickWorkReport.parse("M1",report("PARTIAL","").toString());}
+ @Test(expected=org.json.JSONException.class) public void rejectsTrailingText()throws Exception{QuickWorkReport.parse("M1",report("REPORTED","").toString()+" extra");}
+
 }
