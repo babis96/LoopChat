@@ -35,7 +35,7 @@ final class TermuxActions {
     .setData(Uri.parse("loopchat-result://local/"+action.name()+"/"+id));
  }
  static void show(Activity a){
-  String[] states=TermuxResults.states(a);ActionRouter.Plan plan=ActionRouter.plan(states);ActionRouter.Next next=plan.next;
+  TermuxResults.Snapshot states=TermuxResults.snapshot(a);ActionRouter.Plan plan=ActionRouter.plan(states.states());ActionRouter.Next next=plan.next;
   AlertDialog.Builder builder=new AlertDialog.Builder(a).setTitle("TB Actions — επόμενη ενέργεια")
    .setMessage(TermuxResults.report(a)+"\n\n"+ActionRouter.label(next)).setNegativeButton("Κλείσιμο",null);
   if(next==ActionRouter.Next.CHECK_PENDING){
@@ -45,7 +45,7 @@ final class TermuxActions {
    builder.setNeutralButton("Αντιγραφή αναφοράς",(d,i)->copyReport(a));
   }else if(next!=ActionRouter.Next.INVALID){
    builder.setPositiveButton(ActionRouter.label(next),(d,i)->{
-    if(!java.util.Arrays.equals(states,TermuxResults.states(a))){show(a);return;}
+    if(!TermuxResults.matches(a,states)){show(a);return;}
     if(next==ActionRouter.Next.APPROVE_TEST||next==ActionRouter.Next.APPROVE_REMAINING)confirm(a,selection(plan),states);
     else if(next==ActionRouter.Next.REVIEW_FAILURE)reviewFailure(a,states);
    });
@@ -56,35 +56,35 @@ final class TermuxActions {
   ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
   cm.setPrimaryClip(ClipData.newPlainText("TB Actions results",TermuxResults.report(a)));
  }
- private static void reconcile(Activity a,String[] states){
+ private static void reconcile(Activity a,TermuxResults.Snapshot states){
   new AlertDialog.Builder(a).setTitle("Έλεγχος προηγούμενης εκτέλεσης")
    .setMessage("Έλεγξε πρώτα το Termux. Η σήμανση UNKNOWN δεν ακυρώνει τυχόν εκτέλεση και απορρίπτει καθυστερημένα αποτελέσματα.")
    .setNegativeButton("Άκυρο",null).setPositiveButton("Σήμανση UNKNOWN",(d,i)->{
-    if(java.util.Arrays.equals(states,TermuxResults.states(a)))TermuxResults.abandon(a);
+    TermuxResults.abandon(a,states);
     show(a);
    }).show();
  }
  private static Action[] selection(ActionRouter.Plan p){
   Action[] out=new Action[p.ids.size()];for(int i=0;i<out.length;i++)out[i]=Action.valueOf(p.ids.get(i));return out;
  }
- private static void reviewFailure(Activity a,String[] states){
-  Action[] selected=selection(ActionRouter.plan(states));
+ private static void reviewFailure(Activity a,TermuxResults.Snapshot states){
+  Action[] selected=selection(ActionRouter.plan(states.states()));
   if(selected.length==0){new AlertDialog.Builder(a).setTitle("Απαιτείται έλεγχος").setMessage("Δεν υπάρχει ασφαλής πρόταση επανεκτέλεσης. Έλεγξε τα τοπικά αποτελέσματα.").setPositiveButton("Κλείσιμο",null).show();return;}
   new AlertDialog.Builder(a).setTitle("Διάγνωση και επανέλεγχος").setMessage(TermuxResults.report(a)+"\n\nΈλεγξε εγκατάσταση, άδειες και αν ολοκληρώθηκαν οι προηγούμενες εντολές. Επανέλεγχος μόνο των συγκεκριμένων διαγνωστικών ανάγνωσης. Καμία αυτόματη επανάληψη.")
    .setNegativeButton("Κλείσιμο",null).setPositiveButton("Έλεγξα — προετοιμασία επανελέγχου",(d,i)->confirm(a,selected,states)).show();
  }
  private static void results(Activity a){show(a);}
- private static void confirm(Activity a,Action[] actions,String[] expected){
-  if(actions.length==0||!java.util.Arrays.equals(expected,TermuxResults.states(a))){show(a);return;}
+ private static void confirm(Activity a,Action[] actions,TermuxResults.Snapshot expected){
+  if(actions.length==0||!TermuxResults.matches(a,expected)){show(a);return;}
   StringBuilder preview=new StringBuilder("Εντολές:\n");
   for(Action action:actions)preview.append(action.preview()).append("\n");
   preview.append("\nΜόνο ανάγνωση. Μία έγκριση για τις συγκεκριμένες εντολές. Τα αποτελέσματα αποθηκεύονται μόνο τοπικά, μέχρι την επόμενη εκτέλεση. Δεν αποστέλλονται αυτόματα.");
   new AlertDialog.Builder(a).setTitle("Έγκριση διαγνωστικών").setMessage(preview)
    .setNegativeButton("Άκυρο",null).setPositiveButton("Εκτέλεση στο Termux",(d,i)->{
-    if(java.util.Arrays.equals(expected,TermuxResults.states(a)))run(a,actions);else show(a);
+    if(TermuxResults.matches(a,expected))run(a,actions,expected);else show(a);
    }).show();
  }
- private static void run(Activity a,Action[] actions){
+ private static void run(Activity a,Action[] actions,TermuxResults.Snapshot expected){
   if(a.isFinishing()||a.isDestroyed())return;
   boolean granted=a.checkSelfPermission(PERMISSION)==PackageManager.PERMISSION_GRANTED;
   MainActivity owner=LoopService.owner.get();
@@ -93,10 +93,10 @@ final class TermuxActions {
    new AlertDialog.Builder(a).setTitle("Δεν εκτελέστηκε").setMessage(msg).setPositiveButton("OK",null).show();return;
   }
   String id=UUID.randomUUID().toString();
-  if(!TermuxResults.begin(a,actions,id)){
+  if(!TermuxResults.begin(a,actions,id,expected)){
    new AlertDialog.Builder(a).setTitle("Δεν ξεκίνησε νέα εργασία").setMessage("Εκκρεμεί προηγούμενη εκτέλεση ή απέτυχε η αποθήκευση. Έλεγξε πρώτα το Termux. Μην επαναλαμβάνεις αβέβαιες εργασίες.")
     .setNeutralButton("Σήμανση ως αβέβαιη",(d,i)->new AlertDialog.Builder(a).setTitle("Έχεις ελέγξει τις εκκρεμείς εντολές;").setMessage("Δεν ακυρώνει εντολές στο Termux. Τα καθυστερημένα αποτελέσματα δεν θα γίνουν δεκτά.")
-      .setNegativeButton("Άκυρο",null).setPositiveButton("Σήμανση UNKNOWN",(x,y)->{TermuxResults.abandon(a);results(a);}).show())
+      .setNegativeButton("Άκυρο",null).setPositiveButton("Σήμανση UNKNOWN",(x,y)->{TermuxResults.abandon(a,expected);results(a);}).show())
     .setPositiveButton("Αποτελέσματα",(d,i)->results(a)).show();return;
   }
   for(Action action:actions){
