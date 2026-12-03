@@ -30,7 +30,8 @@ final class MissionPortfolio {
   for(int i=0;i<members.length();i++){
    String id=members.getString(i);JSONObject m=missions.get(id);
    if(m==null||!id.equals(m.optString("id"))){missing++;ordered.add(new JSONObject().put("id",id).put("title","Μη διαθέσιμο έργο").put("action","MISSING").put("priority",9));continue;}
-   JSONObject r=MissionWorkspace.route(m);String action=r.getString("action");
+   JSONObject r;try{r=MissionWorkspace.route(m);}catch(JSONException|IllegalArgumentException e){missing++;ordered.add(new JSONObject().put("id",id).put("title","Μη αναγνώσιμο έργο").put("action","MISSING").put("priority",9));continue;}
+   String action=r.getString("action");
    if("SUMMARY".equals(action))complete++;criteria+=r.getInt("criteriaTotal");accepted+=r.getInt("criteriaAccepted");
    ordered.add(r.put("id",id).put("title",m.getString("title")).put("priority",priority(action)));
   }
