@@ -83,7 +83,9 @@ final class MissionPlan {
  }
  static JSONObject decision(JSONObject m)throws JSONException{
   JSONObject p=m.optJSONObject("plan");if(p==null)return choice("PLAN_REQUIRED","");
+  if(p.has("batch"))return choice("BATCH_WAIT","");
   JSONArray a=p.getJSONArray("tasks");int accepted=0;
+  for(String state:new String[]{"UNKNOWN","RUNNING","REVIEW"})for(int i=0;i<a.length();i++){JSONObject t=a.getJSONObject(i);if(state.equals(t.getString("state")))return choice("UNKNOWN".equals(state)?"RECONCILE":"RUNNING".equals(state)?"WAIT_RESULT":"REVIEW",t.getString("id"));}
   for(int i=0;i<a.length();i++){JSONObject t=a.getJSONObject(i);String s=t.getString("state"),id=t.getString("id");
    if("UNKNOWN".equals(s))return choice("RECONCILE",id);
    if("RUNNING".equals(s))return choice("WAIT_RESULT",id);
@@ -104,12 +106,12 @@ final class MissionPlan {
   check(id.equals(d.getString("task")),"Η εργασία δεν είναι η τρέχουσα προτεραιότητα");
   String next=d.getString("action");
   switch(action){
-   case "START":check("READY".equals(next),"Δεν είναι διαθέσιμη");MissionStrategy.beforeStart(t);t.remove("evidence");t.remove("acceptedEvidence");t.remove("report");t.put("state","RUNNING").put("attempts",t.getInt("attempts")+1);p.put("spent",p.getInt("spent")+1);break;
+   case "START":check("READY".equals(next),"Δεν είναι διαθέσιμη");t.remove("batchStatus");MissionStrategy.beforeStart(t);t.remove("evidence");t.remove("acceptedEvidence");t.remove("report");t.put("state","RUNNING").put("attempts",t.getInt("attempts")+1);p.put("spent",p.getInt("spent")+1);break;
    case "REPORT":check("WAIT_RESULT".equals(next),"Δεν υπάρχει ενεργή προσπάθεια");t.put("state","REVIEW").put("report",note);break;
    case "UNKNOWN":check("WAIT_RESULT".equals(next),"Δεν υπάρχει ενεργή προσπάθεια");t.put("state","UNKNOWN");break;
-   case "APPLIED":check("RECONCILE".equals(next),"Δεν εκκρεμεί συμφωνία");t.put("state","REVIEW").put("report",note);break;
+   case "APPLIED":check("RECONCILE".equals(next),"Δεν εκκρεμεί συμφωνία");t.remove("batchStatus");t.put("state","REVIEW").put("report",note);break;
    case "NOT_APPLIED":check("RECONCILE".equals(next),"Δεν εκκρεμεί συμφωνία");t.put("state","FAILED");break;
-   case "ACCEPT":check("REVIEW".equals(next),"Δεν υπάρχει αναφορά προς έλεγχο");t.put("state","USER_ACCEPTED").put("acceptedEvidence",t.optJSONArray("evidence")==null?new JSONArray():new JSONArray(t.getJSONArray("evidence").toString()));break;
+   case "ACCEPT":check("REVIEW".equals(next),"Δεν υπάρχει αναφορά προς έλεγχο");check(!"BLOCKED".equals(t.optString("batchStatus")),"Η εργασία αναφέρθηκε ως μη εκτελεσμένη. Απόρριψε και επανασχεδίασε.");t.put("state","USER_ACCEPTED").put("acceptedEvidence",t.optJSONArray("evidence")==null?new JSONArray():new JSONArray(t.getJSONArray("evidence").toString()));break;
    case "REJECT":check("REVIEW".equals(next),"Δεν υπάρχει αναφορά προς έλεγχο");t.put("state","FAILED");break;
    case "REPLAN":
     check("REPLAN".equals(next),"Δεν επιτρέπεται επανασχεδιασμός");MissionStrategy.beforeReplan(t);
