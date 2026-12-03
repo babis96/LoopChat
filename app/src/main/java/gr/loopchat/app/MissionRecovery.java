@@ -37,14 +37,17 @@ final class MissionRecovery {
   JSONArray deps=by.get(id).getJSONArray("deps");Set<String> seen=new HashSet<>();for(int i=0;i<deps.length();i++){Object d=deps.get(i);require(d instanceof String&&seen.add((String)d),"διπλή ή μη έγκυρη εξάρτηση");visit((String)d,by,visiting,done);}
   visiting.remove(id);done.add(id);
  }
+ private static String digest(String text){
+  try{return MissionEvidence.hash(text);}catch(Exception e){throw new IllegalStateException("SHA-256 unavailable",e);}
+ }
  static void seal(JSONObject m,String prompt)throws JSONException{
   String action=inspect(m);require("RESOLVE_TASK".equals(action)||"RESOLVE_BATCH".equals(action),"δεν υπάρχει ενεργή προσπάθεια");
-  m.put("preparedPrompt",new JSONObject().put("revision",m.getInt("revision")).put("action",action).put("text",MissionWorkspace.bounded(prompt)));
+  m.put("preparedPrompt",new JSONObject().put("revision",m.getInt("revision")).put("action",action).put("text",MissionWorkspace.bounded(prompt)).put("sha256",digest(prompt)));
  }
  static void validate(JSONObject m)throws JSONException{
   String action=inspect(m);if(!m.has("preparedPrompt"))return;
   JSONObject p=m.getJSONObject("preparedPrompt");require(action.equals(p.getString("action"))&&("RESOLVE_TASK".equals(action)||"RESOLVE_BATCH".equals(action))&&p.getInt("revision")==m.getInt("revision"),"προετοιμασμένο prompt");
-  MissionModel.str(p,"text",48000);
+  String text=MissionModel.str(p,"text",48000);require(digest(text).equals(p.getString("sha256")),"αλλοιωμένο prompt");
  }
  static String prepared(JSONObject m)throws JSONException{
   validate(m);JSONObject p=m.optJSONObject("preparedPrompt");if(p!=null)return p.getString("text");
