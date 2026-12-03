@@ -46,6 +46,7 @@ final class MissionPlan {
  }
  static JSONObject amendmentPreview(JSONObject m,String raw,int budget)throws JSONException{
   JSONObject old=m.getJSONObject("plan");MissionEvidence.idle(old);
+  check(old.optJSONArray("decompositions")==null,"Η γενική αναθεώρηση ιεραρχικού σχεδίου δεν υποστηρίζεται ακόμη. Χρησιμοποίησε διάσπαση ή επανασχεδιασμό εργασίας.");
   check(budget>=old.getInt("maxAttempts")&&budget<=100,"Το όριο δεν μειώνεται και δεν υπερβαίνει τις 100 προσπάθειες");
   JSONObject base=MissionModel.copy(m);base.remove("plan");JSONObject proposed=proposal(base,raw);JSONArray next=proposed.getJSONArray("tasks"),prev=old.getJSONArray("tasks");
   Map<String,JSONObject> byId=new HashMap<>();for(int i=0;i<next.length();i++){JSONObject t=next.getJSONObject(i);byId.put(t.getString("id"),t);}
