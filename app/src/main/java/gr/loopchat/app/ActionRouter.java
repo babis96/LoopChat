@@ -15,8 +15,8 @@ final class ActionRouter {
  }
  static int[] retrySelection(String[] states){
   if(choose(states)!=Next.REVIEW_FAILURE)return new int[0];
-  if(Arrays.asList("FAILED","ERROR","UNKNOWN").contains(states[0]))return new int[]{0};
-  if(!"SUCCESS".equals(states[0]))return new int[0];
+  // Legacy versions could run other diagnostics before checking the connection.
+  if(!"SUCCESS".equals(states[0]))return new int[]{0};
   int[] out=new int[2];int n=0;
   for(int i=1;i<states.length;i++)if(Arrays.asList("FAILED","ERROR","UNKNOWN").contains(states[i]))out[n++]=i;
   return Arrays.copyOf(out,n);

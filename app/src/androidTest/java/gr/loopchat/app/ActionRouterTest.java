@@ -14,6 +14,7 @@ public class ActionRouterTest {
 
  @Test public void reviewedRetrySelectionRespectsConnectionAndPending(){
   assertArrayEquals(new int[]{0},ActionRouter.retrySelection(new String[]{"ERROR","FAILED","UNKNOWN"}));
+  assertArrayEquals(new int[]{0},ActionRouter.retrySelection(new String[]{"NOT_RUN","FAILED","SUCCESS"}));
   assertArrayEquals(new int[]{1,2},ActionRouter.retrySelection(new String[]{"SUCCESS","FAILED","UNKNOWN"}));
   assertArrayEquals(new int[0],ActionRouter.retrySelection(new String[]{"SUCCESS","FAILED","PENDING"}));
   assertArrayEquals(new int[0],ActionRouter.retrySelection(new String[]{"SUCCESS","SUCCESS","SUCCESS"}));
