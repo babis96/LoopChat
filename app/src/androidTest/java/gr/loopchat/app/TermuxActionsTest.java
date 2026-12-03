@@ -14,7 +14,7 @@ public class TermuxActionsTest {
    Intent x=TermuxActions.intent(actions[i]);assertEquals("com.termux.RUN_COMMAND",x.getAction());
    assertEquals("com.termux",x.getComponent().getPackageName());assertEquals("com.termux.app.RunCommandService",x.getComponent().getClassName());
    assertEquals("$PREFIX/bin/"+bins[i],x.getStringExtra("com.termux.RUN_COMMAND_PATH"));assertArrayEquals(args[i],x.getStringArrayExtra("com.termux.RUN_COMMAND_ARGUMENTS"));
-   assertFalse(x.getBooleanExtra("com.termux.RUN_COMMAND_BACKGROUND",true));assertEquals(5,x.getExtras().size());
+   assertTrue(x.getBooleanExtra("com.termux.RUN_COMMAND_BACKGROUND",false));assertEquals(4,x.getExtras().size());
   }
  }
  @Test public void permissionAndBusyGate(){assertTrue(TermuxActions.permitted(true,false,false,false));for(int i=0;i<16;i++){boolean p=(i&1)!=0,a=(i&2)!=0,e=(i&4)!=0,r=(i&8)!=0;assertEquals(i==1,TermuxActions.permitted(p,a,e,r));}}
