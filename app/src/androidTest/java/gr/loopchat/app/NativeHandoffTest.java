@@ -68,4 +68,21 @@ public class NativeHandoffTest {
   assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_VIEW,"text/plain","TB_CONTINUE"));
   assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_SEND,"text/html","TB_CONTINUE"));
  }
+ private boolean hasWebView(android.view.View v){
+  if(v instanceof android.webkit.WebView)return true;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(hasWebView(g.getChildAt(i)))return true;}
+  return false;
+ }
+ @Test public void nativeWorkspaceLaunchesWithoutWebView(){
+  try(androidx.test.core.app.ActivityScenario<NativeWorkspaceActivity> s=androidx.test.core.app.ActivityScenario.launch(NativeWorkspaceActivity.class)){
+   s.onActivity(a->{assertFalse(a.isFinishing());assertFalse(hasWebView(a.getWindow().getDecorView()));assertEquals(-1,LoopService.runningSession);});
+  }
+ }
+ @Test public void markerShareClearsIncomingIntent(){
+  android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
+  android.content.Intent i=new android.content.Intent(c,NativeMarkerShare.class).setAction(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,"TB_COMPLETE");
+  try(androidx.test.core.app.ActivityScenario<NativeMarkerShare> s=androidx.test.core.app.ActivityScenario.launch(i)){
+   s.onActivity(a->{assertFalse(a.isFinishing());assertNull(a.getIntent().getAction());assertNull(a.getIntent().getExtras());});
+  }
+ }
 }
