@@ -21,9 +21,9 @@ final class MissionScreen {
  private void button(LinearLayout b,String text,Runnable run){Button v=new Button(a);v.setAllCaps(false);v.setText(text);v.setOnClickListener(w->run.run());b.addView(v);}
  private void copy(String label,String text){if(label.startsWith("LoopChat")&&!label.contains("snapshot")&&!label.equals("LoopChat report"))MissionWorkspace.bounded(text);ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText(label,text));Toast.makeText(a,"Αντιγράφηκε — επικόλληση από εσένα",Toast.LENGTH_SHORT).show();}
  void library(){
-  List<String> ids=store.ids();List<String> labels=new ArrayList<>();labels.add("＋ Νέα αποστολή");labels.add("＋ Από το επιλεγμένο παλιό έργο");labels.add("＋ Εισαγωγή αντιγράφου");
+  List<String> ids=store.ids();List<String> labels=new ArrayList<>();labels.add("＋ Νέα αποστολή");labels.add("＋ Από το επιλεγμένο παλιό έργο");labels.add("＋ Εισαγωγή αντιγράφου");labels.add("★ Νέο έργο από έναν στόχο / εκκρεμής πρόταση");
   for(String id:ids){try{JSONObject m=store.get(id);labels.add(m.getString("title")+" · "+MissionModel.acceptedCount(m)+"/"+m.getJSONArray("criteria").length());}catch(Exception e){labels.add("Μη αναγνώσιμο έργο · "+id);}}
-  new AlertDialog.Builder(a).setTitle("LoopChat Mission • τοπικό Work").setItems(labels.toArray(new String[0]),(d,i)->{if(i==0){create(false);return;}if(i==1){create(true);return;}if(i==2){restoreDialog();return;}detail(ids.get(i-3));}).setNegativeButton("Κλείσιμο",null).show();
+  new AlertDialog.Builder(a).setTitle("LoopChat Mission • τοπικό Work").setItems(labels.toArray(new String[0]),(d,i)->{if(i==0){create(false);return;}if(i==1){create(true);return;}if(i==2){restoreDialog();return;}if(i==3){goalIntake();return;}detail(ids.get(i-4));}).setNegativeButton("Κλείσιμο",null).show();
  }
  private void create(boolean legacy){
   String oldName=legacy?ProjectNotes.current(a):"";JSONObject old=legacy?ProjectNotes.load(a,oldName):new JSONObject();
@@ -177,5 +177,27 @@ final class MissionScreen {
   button(b,"Επικόλληση από πρόχειρο",()->{ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);ClipData clip=cm.getPrimaryClip();if(clip!=null&&clip.getItemCount()>0){CharSequence value=clip.getItemAt(0).getText();if(value!=null&&value.length()<=MissionResult.MAX_RAW)raw.setText(value);else raw.setError("Απαιτείται κείμενο έως 16000 χαρακτήρες");}});
   AlertDialog d=new AlertDialog.Builder(a).setTitle("Αποτέλεσμα εργασίας").setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->detail(id)).setPositiveButton("Έλεγχος και εισαγωγή",null).create();
   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{store.importTaskResult(id,rev,raw.getText().toString());d.dismiss();detail(id);}catch(Exception e){error(e);}}));d.show();
+ }
+ private void goalIntake(){
+  try{
+   JSONObject existing=store.intakeDraft();if(existing!=null){intakeDetail(existing);return;}
+   LinearLayout b=box();label(b,"Πες τι θέλεις να πετύχεις. Το chat θα προτείνει κριτήρια και σχέδιο, για μία συνολική έγκριση. Δεν χρειάζεται να τα γράψεις ένα προς ένα.");
+   EditText goal=field(b,"Τι θέλεις να πετύχεις;","",4),constraints=field(b,"Προαιρετικοί περιορισμοί","",2);
+   Spinner profile=new Spinner(a);profile.setAdapter(new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,MissionRoles.PROFILES));b.addView(profile);
+   AlertDialog d=new AlertDialog.Builder(a).setTitle("Νέο έργο").setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->library()).setPositiveButton("Δημιουργία",null).create();
+   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{JSONObject draft=store.startIntake(goal.getText().toString(),constraints.getText().toString(),String.valueOf(profile.getSelectedItem()));d.dismiss();intakeDetail(draft);}catch(Exception e){error(e);}}));d.show();
+  }catch(Exception e){error(e);}
+ }
+ private void intakeDetail(JSONObject draft)throws JSONException{
+  String id=draft.getString("id");LinearLayout b=box();label(b,"Στόχος: "+draft.getString("goal")+"\nΠροφίλ: "+MissionRoles.select(draft.getString("profile"),draft.getString("goal"))+"\nΗ πρόταση αποθηκεύεται προσωρινά στο κινητό.");
+  AlertDialog d=new AlertDialog.Builder(a).setTitle("Σχεδιασμός έργου").setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->library()).create();
+  button(b,"Αντιγραφή prompt σχεδιασμού",()->{try{copy("LoopChat intake",MissionIntake.prompt(draft));}catch(Exception e){error(e);}});
+  EditText raw=field(b,"Επικόλλησε εδώ το JSON πρότασης","",5),budget=field(b,"Όριο προσπαθειών (1–100)","40",1);budget.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+  button(b,"Προεπισκόπηση κριτηρίων και σχεδίου",()->{try{
+   final String input=raw.getText().toString();final int cap=Integer.parseInt(budget.getText().toString());JSONObject candidate=MissionIntake.candidate(draft,input,cap);
+   new AlertDialog.Builder(a).setTitle("Μία συνολική έγκριση").setMessage(MissionIntake.preview(candidate)).setNegativeButton("Διόρθωση",null).setPositiveButton("Εγκρίνω",(x,y)->{try{JSONObject m=store.approveIntake(id,input,cap);d.dismiss();detail(m.getString("id"));}catch(Exception e){error(e);}}).show();
+  }catch(Exception e){error(e);}});
+  button(b,"Ακύρωση προσωρινού στόχου",()->new AlertDialog.Builder(a).setTitle("Διαγραφή πρόχειρου στόχου;").setNegativeButton("Όχι",null).setPositiveButton("Ναι",(x,y)->{try{store.cancelIntake(id);d.dismiss();library();}catch(Exception e){error(e);}}).show());
+  d.show();
  }
 }
