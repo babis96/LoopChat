@@ -51,7 +51,8 @@ jobs:
             adb shell pm grant gr.loopchat.app android.permission.POST_NOTIFICATIONS
             adb shell wm dismiss-keyguard
             adb shell am instrument -w gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee screen-off-qa.txt
-            grep -q 'OK (70 tests)' screen-off-qa.txt
+            grep -q 'OK (78 tests)' screen-off-qa.txt
+            grep -q 'gr.loopchat.app.MissionStrategyTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionIntakeTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionWorkspaceTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionEvidenceTest:' screen-off-qa.txt
