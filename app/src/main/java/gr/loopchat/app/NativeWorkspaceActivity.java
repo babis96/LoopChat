@@ -29,6 +29,7 @@ public final class NativeWorkspaceActivity extends Activity {
   button(box,"TB Actions — εργαλεία Termux",()->TermuxActions.show(this));
   button(box,"Ουρά έργων",()->ProjectQueue.show(this));
   button(box,"Παλαιότερα έργα και ιστορικό",()->LegacyLocalArchive.show(this));
+  button(box,"Επιλογή και σημειώσεις παλιού έργου",()->LocalProjectEditor.show(this));
   button(box,"Έλεγχος ταυτότητας αρχείων",()->evidence.show());
   button(box,"Συνολική αναφορά προόδου",()->LocalProgressPanel.show(this));
   button(box,"Πόροι συσκευής",()->LocalResourcePanel.show(this));
