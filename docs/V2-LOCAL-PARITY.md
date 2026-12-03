@@ -16,3 +16,6 @@ No WebView automation changes, no automatic submissions or imported command exec
 
 ## Follow-up
 Native file identity checking reuses EvidenceStore and its existing records. User explicitly selects a content URI and expected SHA-256. No upload, shell, or automatic remote action. Legacy checkpoint history is now visible (latest ten). Four new tests; 161 expected. The file picker and recreation behavior need physical device acceptance. No claim of full parity.
+
+## Unified reporting and resources
+A native read-only progress report aggregates existing mission criteria and tasks, due/completed queue items, selected legacy project milestones and latest hash evidence, and diagnostic statuses. Counts remain distinct and are not an overall completion percentage. Missions are read on a worker, capped at 50; unreadable entries are reported. Resource panel takes a one-shot advisory RAM/battery/thermal/storage snapshot and links Android settings; no background process or external control. Seven tests added, 168 expected. Physical device and upgrade acceptance remain open. No autonomous chat adapter.

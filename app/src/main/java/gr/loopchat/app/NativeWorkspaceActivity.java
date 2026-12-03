@@ -30,6 +30,8 @@ public final class NativeWorkspaceActivity extends Activity {
   button(box,"Ουρά έργων",()->ProjectQueue.show(this));
   button(box,"Παλαιότερα έργα και ιστορικό",()->LegacyLocalArchive.show(this));
   button(box,"Έλεγχος ταυτότητας αρχείων",()->evidence.show());
+  button(box,"Συνολική αναφορά προόδου",()->LocalProgressPanel.show(this));
+  button(box,"Πόροι συσκευής",()->LocalResourcePanel.show(this));
   Button classic=new Button(this);classic.setText("Άνοιγμα Classic Loop (WebView)");classic.setAllCaps(false);classic.setOnClickListener(v->{startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));finish();});box.addView(classic);
   setContentView(scroll);
  }
