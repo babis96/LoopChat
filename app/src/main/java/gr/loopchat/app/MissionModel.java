@@ -31,8 +31,21 @@ final class MissionModel {
   for(String c:criteria){check(c!=null&&!c.trim().isEmpty()&&c.length()<=1000&&seen.add(c.trim()),"Κενό, διπλό ή υπερβολικά μεγάλο κριτήριο");a.put(new JSONObject().put("id","C"+(a.length()+1)).put("text",c.trim()));}
   return new JSONObject().put("version",VERSION).put("id",id).put("title",title.trim()).put("goal",goal.trim()).put("constraints",constraints).put("legacyProject",legacy).put("maxCost",0).put("revision",0).put("criteria",a).put("history",new JSONArray()).put("checkpoint",JSONObject.NULL).put("reviews",new JSONObject());
  }
+ static void boundJson(String raw,int limit){
+  check(raw!=null&&raw.length()<=limit,"Υπερβολικό μέγεθος JSON");
+  int depth=0;boolean quoted=false,escape=false;
+  for(int i=0;i<raw.length();i++){
+   char c=raw.charAt(i);
+   if(quoted){if(escape)escape=false;else if(c==92)escape=true;else if(c==34)quoted=false;continue;}
+   if(c==34){quoted=true;continue;}
+   check(c!=39,"Χρησιμοποίησε κανονικά διπλά εισαγωγικά JSON");
+   if(c=='{'||c=='['){depth++;check(depth<=32,"Υπερβολικό βάθος JSON");}
+   else if(c=='}'||c==']'){depth--;check(depth>=0,"Μη έγκυρο JSON");}
+  }
+  check(!quoted&&!escape&&depth==0,"Μη έγκυρη δομή JSON");
+ }
  static JSONObject importReport(JSONObject mission,String raw)throws JSONException{
-  check(raw!=null&&raw.length()<=MAX_RAW,"Το checkpoint υπερβαίνει το όριο");
+  boundJson(raw,MAX_RAW);
   JSONTokener tok=new JSONTokener(raw);Object parsed=tok.nextValue();check(parsed instanceof JSONObject&&tok.nextClean()==0,"Απαιτείται μόνο ένα JSON αντικείμενο");
   JSONObject x=(JSONObject)parsed;keys(x,"version","mission","revision","status","summary","next","claims");
   check(integer(x,"version")==VERSION&&str(x,"mission",48).equals(mission.getString("id"))&&integer(x,"revision")==integer(mission,"revision"),"Ξένο ή παλιό checkpoint");
