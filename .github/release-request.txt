@@ -1,3 +1,4 @@
-LoopChat 1.7.0
-Recovery consistency, exact prepared prompts, signed APK and 104-test Android QA.
-Standard public runners only; no paid services.
+LoopChat 1.8.0 (versionCode 36)
+Ordinary ChatGPT only. Native launcher + manual TB, Quick Work and local Mission.
+Exact code candidate 636470d35b91f016e2f71999b24caa5bf47c8141: 120 Android tests passed (run 47014558154).
+Permanent signing key; standard public runners only. No API, Cloud Work or extra paid services.
