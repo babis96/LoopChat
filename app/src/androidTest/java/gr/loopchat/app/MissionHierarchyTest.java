@@ -54,4 +54,9 @@ public class MissionHierarchyTest {
   try{JSONObject p=s.approvePlan(id,0,planRaw(a),8);JSONObject n=s.decompose(id,p.getInt("revision"),split(p,"A","X","Y").toString());assertEquals(n.toString(),new MissionStore(c,ns).get(id).toString());rejects(()->s.decompose(id,p.getInt("revision"),split(p,"A","X","Y").toString()));JSONObject g=s.createPortfolio("Group","Goal",Arrays.asList(id,other));group=g.getString("id");assertEquals(2,new MissionStore(c,ns).portfolioStatus(group).getInt("members"));assertEquals(b.toString(),s.get(other).toString());
   }finally{c.getSharedPreferences(ns,Context.MODE_PRIVATE).edit().remove("mission:"+id).remove("mission:"+other).remove("portfolio:"+group).commit();}
  }
+ @Test public void corruptMemberDoesNotBreakOtherProjects()throws Exception{
+  JSONObject a=plan(mission("A"),8),b=new JSONObject().put("id","B");
+  JSONObject group=MissionPortfolio.create("G","Group","Goal",Arrays.asList("A","B"));Map<String,JSONObject> found=new HashMap<>();found.put("A",a);found.put("B",b);
+  JSONObject r=MissionPortfolio.inspect(group,found);assertEquals(1,r.getInt("missing"));assertEquals("A",r.getJSONArray("rows").getJSONObject(0).getString("id"));assertEquals("READY",r.getJSONArray("rows").getJSONObject(0).getString("action"));
+ }
 }
