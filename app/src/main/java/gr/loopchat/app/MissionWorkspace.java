@@ -20,6 +20,7 @@ final class MissionWorkspace {
    case "PLAN_REQUIRED":return "Δημιούργησε σχέδιο εργασίας";
    case "READY":return "Ξεκίνα την επόμενη εργασία";
    case "WAIT_RESULT":return "Συνέχισε την τρέχουσα εργασία";
+   case "BATCH_WAIT":return "Εισαγωγή αποτελεσμάτων ομάδας";
    case "REVIEW":return "Έλεγξε το αποτέλεσμα";
    case "RECONCILE":return "Διευκρίνισε την αβέβαιη έκβαση";
    case "REPLAN":return "Δοκίμασε διαφορετική μέθοδο";
