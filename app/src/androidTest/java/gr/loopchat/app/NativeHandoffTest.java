@@ -54,4 +54,44 @@ public class NativeHandoffTest {
  @Test public void ordinaryChatRejectsInvalidGoal(){
   for(String x:new String[]{null," ","x".repeat(4001)}){try{NativeChatPrompt.start(x,"");fail("Unexpected goal");}catch(IllegalArgumentException expected){}}
  }
+ @Test public void acceptsExplicitMarkerSharing(){
+  for(String action:new String[]{android.content.Intent.ACTION_SEND,android.content.Intent.ACTION_PROCESS_TEXT}){
+   assertEquals(NativeChatPrompt.Marker.CONTINUE,NativeMarkerShare.received(action,"text/plain"," TB_CONTINUE "));
+   assertEquals(NativeChatPrompt.Marker.COMPLETE,NativeMarkerShare.received(action,"text/plain","TB_COMPLETE"));
+   assertEquals(NativeChatPrompt.Marker.BLOCKED,NativeMarkerShare.received(action,"text/plain","TB_BLOCKED"));
+  }
+ }
+ @Test public void rejectsNonMarkerContent(){
+  for(String s:new String[]{null,"","https://chatgpt.com/share/example","Answer\nTB_CONTINUE","TB_CONTINUE extra","x".repeat(65)})assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_SEND,"text/plain",s));
+ }
+ @Test public void rejectsUnrelatedIntent(){
+  assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_VIEW,"text/plain","TB_CONTINUE"));
+  assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_SEND,"text/html","TB_CONTINUE"));
+ }
+ private boolean hasWebView(android.view.View v){
+  if(v instanceof android.webkit.WebView)return true;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(hasWebView(g.getChildAt(i)))return true;}
+  return false;
+ }
+ @Test public void nativeWorkspaceLaunchesWithoutWebView(){
+  try(androidx.test.core.app.ActivityScenario<NativeWorkspaceActivity> s=androidx.test.core.app.ActivityScenario.launch(NativeWorkspaceActivity.class)){
+   s.onActivity(a->{assertFalse(a.isFinishing());assertFalse(hasWebView(a.getWindow().getDecorView()));assertEquals(-1,LoopService.runningSession);});
+  }
+ }
+ @Test public void markerShareClearsIncomingIntent(){
+  android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
+  android.content.Intent i=new android.content.Intent(c,NativeMarkerShare.class).setAction(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,"TB_COMPLETE");
+  try(androidx.test.core.app.ActivityScenario<NativeMarkerShare> s=androidx.test.core.app.ActivityScenario.launch(i)){
+   s.onActivity(a->{assertFalse(a.isFinishing());assertEquals(android.content.Intent.ACTION_SEND,a.getIntent().getAction());assertEquals("text/plain",a.getIntent().getType());assertNull(a.getIntent().getExtras());assertNull(a.getIntent().getClipData());});
+  }
+ }
+ @Test public void sanitizedIntentRetainsIdentityNotPayload(){
+  android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
+  for(String action:new String[]{android.content.Intent.ACTION_SEND,android.content.Intent.ACTION_PROCESS_TEXT}){
+   android.content.Intent i=new android.content.Intent(c,NativeMarkerShare.class).setAction(action).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,"TB_CONTINUE").putExtra(android.content.Intent.EXTRA_PROCESS_TEXT,"TB_BLOCKED");
+   i.setClipData(android.content.ClipData.newPlainText("fixture","discard"));
+   android.content.Intent clean=NativeMarkerShare.sanitized(i);
+   assertTrue(i.filterEquals(clean));assertNull(clean.getExtras());assertNull(clean.getClipData());assertNotNull(i.getExtras());
+  }
+ }
 }

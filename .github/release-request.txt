@@ -1,4 +1,4 @@
-LoopChat 1.8.0 (versionCode 36)
-Ordinary ChatGPT only. Native launcher + manual TB, Quick Work and local Mission.
-Exact code candidate 636470d35b91f016e2f71999b24caa5bf47c8141: 120 Android tests passed (run 47014558154).
-Permanent signing key; standard public runners only. No API, Cloud Work or extra paid services.
+LoopChat 1.8.1 (versionCode 37)
+Native text marker sharing, explicit confirmation and clipboard-only continuation. Ordinary ChatGPT only.
+Exact candidate ee94adc1074022ef2deb66cd8da70ff8fcd32054: 126 Android tests passed (run 47017763477).
+Permanent signing key; public standard runners only. No API, Cloud Work, extra paid services or automated extraction.
