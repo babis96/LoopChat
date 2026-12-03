@@ -118,4 +118,16 @@ final class MissionStore {
   for(int i=0;i<members.length();i++){String k=members.getString(i);try{found.put(k,get(k));}catch(Exception ignored){}}
   return MissionPortfolio.inspect(group,found);
  }}
+ JSONObject startBatch(String id,int rev,List<String> tasks)throws JSONException{synchronized(LOCK){
+  JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev,"Το έργο άλλαξε");
+  JSONObject updated=MissionBatch.prepare(current,tasks);write(updated);return updated;
+ }}
+ JSONObject importBatch(String id,int rev,String raw)throws JSONException{synchronized(LOCK){
+  JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev&&!current.optBoolean("restoreReviewRequired"),"Το έργο άλλαξε ή απαιτεί έλεγχο");
+  JSONObject updated=MissionBatch.importResult(current,raw);write(updated);return updated;
+ }}
+ JSONObject abandonBatch(String id,int rev,String reason)throws JSONException{synchronized(LOCK){
+  JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev&&!current.optBoolean("restoreReviewRequired"),"Το έργο άλλαξε ή απαιτεί έλεγχο");
+  JSONObject updated=MissionBatch.abandon(current,reason);write(updated);return updated;
+ }}
 }
