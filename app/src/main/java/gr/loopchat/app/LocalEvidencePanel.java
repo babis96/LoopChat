@@ -22,7 +22,7 @@ final class LocalEvidencePanel {
  void show(){
   LinearLayout box=new LinearLayout(a);box.setOrientation(1);int pad=(int)(16*a.getResources().getDisplayMetrics().density);box.setPadding(pad,pad,pad,pad);
   EditText p=new EditText(a),l=new EditText(a),x=new EditText(a);p.setHint("Έργο");p.setText(ProjectNotes.current(a));l.setHint("Όνομα παραδοτέου");x.setHint("Αναμενόμενο SHA-256");x.setSingleLine(true);box.addView(p);box.addView(l);box.addView(x);
-  TextView info=new TextView(a);info.setText("Επιλέγεις εσύ το αρχείο. Έως 128 MB, τοπικός υπολογισμός. Το hash πρέπει να προέρχεται από ανεξάρτητη αξιόπιστη πηγή. Συμφωνία hash δεν αποδεικνύει ορθότητα.");box.addView(info);
+  TextView info=new TextView(a);info.setText("Επιλέγεις εσύ το αρχείο. Έως "+LocalResourcePanel.fileLimitMiB(a)+" MiB, τοπικός υπολογισμός. Το hash πρέπει να προέρχεται από ανεξάρτητη αξιόπιστη πηγή. Συμφωνία hash δεν αποδεικνύει ορθότητα.");box.addView(info);
   AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Ταυτότητα αρχείου").setView(box).setPositiveButton("Επιλογή αρχείου",null).setNeutralButton("Ιστορικό",null).setNegativeButton("Κλείσιμο",null).create();
   dialog.setOnShowListener(v->{
    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(z->{String name=p.getText().toString().trim();if(name.isEmpty()||name.length()>100){p.setError("1–100 χαρακτήρες");return;}report(name);});
@@ -42,11 +42,11 @@ final class LocalEvidencePanel {
   Uri uri=data==null?null:data.getData();
   if(result!=Activity.RESULT_OK)return;
   if(uri==null||!"content".equals(uri.getScheme())||!valid(p,l,x)||!BUSY.compareAndSet(false,true)){toast("Δεν ξεκίνησε ο έλεγχος. Επίλεξε ξανά.");return;}
-  Context app=a.getApplicationContext();toast("Τοπικός έλεγχος SHA-256…");
+  Context app=a.getApplicationContext();final long limit=LocalResourcePanel.fileLimitBytes(app);toast("Τοπικός έλεγχος SHA-256…");
   new Thread(()->{
    String message;
    try(InputStream in=app.getContentResolver().openInputStream(uri)){
-    JSONObject record=EvidenceStore.record(p,l,x,EvidenceStore.hash(in,EvidenceStore.MAX_BYTES));
+    JSONObject record=EvidenceStore.record(p,l,x,EvidenceStore.hash(in,limit));
     if(!EvidenceStore.add(app,record))throw new IllegalStateException("Storage");
     message=record.optBoolean("match")?"SHA-256 συμφωνεί — αποθηκεύτηκε":"SHA-256 διαφέρει — αποθηκεύτηκε";
    }catch(Exception e){message="Αποτυχία ελέγχου (πρόσβαση, μέγεθος ή αποθήκευση)";}

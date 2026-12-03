@@ -19,3 +19,5 @@ Native file identity checking reuses EvidenceStore and its existing records. Use
 
 ## Unified reporting and resources
 A native read-only progress report aggregates existing mission criteria and tasks, due/completed queue items, selected legacy project milestones and latest hash evidence, and diagnostic statuses. Counts remain distinct and are not an overall completion percentage. Missions are read on a worker, capped at 50; unreadable entries are reported. Resource panel takes a one-shot advisory RAM/battery/thermal/storage snapshot and links Android settings; no background process or external control. Seven tests added, 168 expected. Physical device and upgrade acceptance remain open. No autonomous chat adapter.
+
+A user-selected 32/64/128 MiB cap now applies to the next native file hash, with 128 MiB default for compatibility and 32 MiB on malformed settings. The cap is captured before reading the file; it is a byte-read limit, not a RAM allocation claim. 169 instrumentation tests expected. Classic resource policy unchanged.

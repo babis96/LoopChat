@@ -7,6 +7,18 @@ import android.widget.Toast;
 
 /** One-shot resource snapshot, advisory only. No wake lock, periodic work or service launch. */
 final class LocalResourcePanel {
+ private static final String PREF="local_resource_limits";
+ static int normalizeLimit(int value){return value==32||value==64||value==128?value:32;}
+ static int fileLimitMiB(Context c){try{return normalizeLimit(c.getSharedPreferences(PREF,Context.MODE_PRIVATE).getInt("file_mib",128));}catch(RuntimeException e){return 32;}}
+ static long fileLimitBytes(Context c){return fileLimitMiB(c)*1048576L;}
+ private static void chooseLimit(Activity a){
+  String[] labels={"32 MiB","64 MiB","128 MiB"};int[] values={32,64,128};
+  int current=fileLimitMiB(a),selected=current==32?0:current==64?1:2;
+  new AlertDialog.Builder(a).setTitle("Όριο τοπικού ελέγχου αρχείου").setSingleChoiceItems(labels,selected,(d,i)->{
+   if(!a.getSharedPreferences(PREF,Context.MODE_PRIVATE).edit().putInt("file_mib",values[i]).commit())Toast.makeText(a,"Δεν αποθηκεύτηκε το όριο",Toast.LENGTH_SHORT).show();
+   d.dismiss();show(a);
+  }).setNegativeButton("Κλείσιμο",null).show();
+ }
  static String mib(long bytes){return bytes<0?"Άγνωστο":(bytes/1048576L)+" MiB";}
  static int battery(int level,int scale){return level<0||scale<=0||level>scale?-1:(int)(100L*level/scale);}
  static String thermal(int value){
@@ -25,8 +37,8 @@ final class LocalResourcePanel {
   return report(avail,total,low,charge,charging,heat,space,saver);
  }
  static void show(Activity a){
-  new AlertDialog.Builder(a).setTitle("Πόροι συσκευής").setMessage(read(a))
+  new AlertDialog.Builder(a).setTitle("Πόροι συσκευής").setMessage(read(a)+"\n\nΌριο επόμενου τοπικού ελέγχου: "+fileLimitMiB(a)+" MiB")
    .setNeutralButton("Ρυθμίσεις Android",(d,i)->{try{a.startActivity(new Intent(Settings.ACTION_SETTINGS));}catch(RuntimeException e){Toast.makeText(a,"Δεν άνοιξαν οι ρυθμίσεις",Toast.LENGTH_SHORT).show();}})
-   .setPositiveButton("Ανανέωση",(d,i)->show(a)).setNegativeButton("Κλείσιμο",null).show();
+   .setPositiveButton("Όριο αρχείου",(d,i)->chooseLimit(a)).setNegativeButton("Κλείσιμο",null).show();
  }
 }
