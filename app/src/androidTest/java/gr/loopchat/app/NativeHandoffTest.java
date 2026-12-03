@@ -35,4 +35,7 @@ public class NativeHandoffTest {
  @Test(expected=org.json.JSONException.class) public void rejectsPartialWithoutNext()throws Exception{QuickWorkReport.parse("M1",report("PARTIAL","").toString());}
  @Test(expected=org.json.JSONException.class) public void rejectsTrailingText()throws Exception{QuickWorkReport.parse("M1",report("REPORTED","").toString()+" extra");}
 
+ @Test public void nativeWorkspaceBlocksBusyClassic(){
+  for(int i=0;i<8;i++)assertEquals(i!=0,NativeWorkspaceActivity.blocked((i&1)!=0,(i&2)!=0,(i&4)!=0));
+ }
 }

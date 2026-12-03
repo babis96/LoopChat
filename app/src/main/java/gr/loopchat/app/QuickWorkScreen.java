@@ -52,6 +52,7 @@ final class QuickWorkScreen {
    Button recover=new Button(a);recover.setText("Ανάκτηση υπάρχοντος prompt");recover.setOnClickListener(v->new AlertDialog.Builder(a).setTitle("Έλεγχος προηγούμενης αποστολής").setMessage("Αν το prompt έχει ήδη σταλεί, μην το ξαναστείλεις. Η ανάκτηση αντιγράφει μόνο κείμενο.")
     .setPositiveButton("Αντιγραφή",(x,y)->{String prompt=prefs.getString("prompt","");if(!prompt.isEmpty()){ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("LoopChat Quick Work",prompt));NativeHandoff.offer(a);}}).setNegativeButton("Άκυρο",null).show());box.addView(recover);
   }
+  if(!report.isEmpty()){Button export=new Button(a);export.setText("Αντιγραφή μη επαληθευμένης αναφοράς");export.setOnClickListener(v->{ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("LoopChat Quick Work report",report));Toast.makeText(a,"Αντιγράφηκε",Toast.LENGTH_SHORT).show();});box.addView(export);}
   Button open=new Button(a);open.setText("Άνοιγμα ChatGPT");open.setOnClickListener(v->{if(!NativeHandoff.open(a))Toast.makeText(a,"Δεν βρέθηκε ChatGPT",Toast.LENGTH_SHORT).show();});box.addView(open);
   ScrollView scroll=new ScrollView(a);scroll.addView(box);
   AlertDialog d=new AlertDialog.Builder(a).setTitle("Quick Work — "+id).setView(scroll).setPositiveButton(report.isEmpty()?"Έλεγχος αναφοράς":"Κλείσιμο",null).setNeutralButton("Διαγραφή τοπικής εργασίας",null).setNegativeButton("Πίσω",null).create();
