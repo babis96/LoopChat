@@ -37,7 +37,7 @@ final class MissionHierarchy {
   MissionModel.check(unfinished<=old.getInt("maxAttempts")-old.getInt("spent"),"Ανεπαρκές υπόλοιπο προσπαθειών");
   JSONObject out=MissionModel.copy(m),p=out.getJSONObject("plan");p.put("tasks",merged);
   JSONArray history=p.optJSONArray("decompositions");if(history==null)history=new JSONArray();history.put(new JSONObject().put("parent",MissionModel.copy(parent)).put("children",new JSONArray(ids)).put("revision",m.getInt("revision")));p.put("decompositions",history);
-  out.getJSONObject("reviews").remove(parent.getString("criterion"));out.put("checkpoint",JSONObject.NULL);return MissionEvidence.bump(out);
+  JSONObject reviews=out.getJSONObject("reviews");for(String affected:MissionEvidence.closure(old,parentId))reviews.remove(MissionPlan.task(old,affected).getString("criterion"));out.put("checkpoint",JSONObject.NULL);return MissionEvidence.bump(out);
  }
  static JSONObject definition(JSONObject t)throws JSONException{JSONObject d=new JSONObject();for(String k:new String[]{"id","title","criterion","deps","strategy","maxAttempts","approvalRequired"})d.put(k,t.get(k));return d;}
  static String prompt(JSONObject m,String id)throws JSONException{
