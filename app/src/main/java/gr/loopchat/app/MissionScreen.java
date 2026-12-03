@@ -21,9 +21,9 @@ final class MissionScreen {
  private void button(LinearLayout b,String text,Runnable run){Button v=new Button(a);v.setAllCaps(false);v.setText(text);v.setOnClickListener(w->run.run());b.addView(v);}
  private void copy(String label,String text){if(label.startsWith("LoopChat")&&!label.contains("snapshot")&&!label.equals("LoopChat report"))MissionWorkspace.bounded(text);ClipboardManager cm=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText(label,text));Toast.makeText(a,"Αντιγράφηκε — επικόλληση από εσένα",Toast.LENGTH_SHORT).show();}
  void library(){
-  List<String> ids=store.ids();List<String> labels=new ArrayList<>();labels.add("＋ Νέα αποστολή");labels.add("＋ Από το επιλεγμένο παλιό έργο");labels.add("＋ Εισαγωγή αντιγράφου");labels.add("★ Νέο έργο από έναν στόχο / εκκρεμής πρόταση");
+  List<String> ids=store.ids();List<String> labels=new ArrayList<>();labels.add("＋ Νέα αποστολή");labels.add("＋ Από το επιλεγμένο παλιό έργο");labels.add("＋ Εισαγωγή αντιγράφου");labels.add("★ Νέο έργο από έναν στόχο / εκκρεμής πρόταση");labels.add("Ομάδες έργων / κοινός στόχος");
   for(String id:ids){try{JSONObject m=store.get(id);labels.add(m.getString("title")+" · "+MissionModel.acceptedCount(m)+"/"+m.getJSONArray("criteria").length());}catch(Exception e){labels.add("Μη αναγνώσιμο έργο · "+id);}}
-  new AlertDialog.Builder(a).setTitle("LoopChat Mission • τοπικό Work").setItems(labels.toArray(new String[0]),(d,i)->{if(i==0){create(false);return;}if(i==1){create(true);return;}if(i==2){restoreDialog();return;}if(i==3){goalIntake();return;}detail(ids.get(i-4));}).setNegativeButton("Κλείσιμο",null).show();
+  new AlertDialog.Builder(a).setTitle("LoopChat Mission • τοπικό Work").setItems(labels.toArray(new String[0]),(d,i)->{if(i==0){create(false);return;}if(i==1){create(true);return;}if(i==2){restoreDialog();return;}if(i==3){goalIntake();return;}if(i==4){portfolioLibrary();return;}detail(ids.get(i-5));}).setNegativeButton("Κλείσιμο",null).show();
  }
  private void create(boolean legacy){
   String oldName=legacy?ProjectNotes.current(a):"";JSONObject old=legacy?ProjectNotes.load(a,oldName):new JSONObject();
@@ -99,10 +99,11 @@ final class MissionScreen {
     label(b,"Προσπάθειες: "+p.getInt("spent")+"/"+p.getInt("maxAttempts")+" · κόστος 0€ (τοπικός προϋπολογισμός)\nΕπόμενη ενέργεια: "+action+(task.isEmpty()?"":" · "+task)+"\nΗ αποδοχή εργασιών δηλώνεται από εσένα, δεν πιστοποιεί αυτόματα τα κριτήρια του έργου.");
     JSONObject signals=MissionPlan.stagnation(m);label(b,"Αποδεκτές εργασίες: "+signals.getInt("acceptedTasks")+" · αποτυχίες: "+signals.getInt("failedAttempts")+" · όμοιες αναφορές: "+signals.getInt("repeatedReports")+(signals.getBoolean("warning")?"\nΠιθανή στασιμότητα — έλεγξε τη μέθοδο.":""));
     JSONObject advanced=MissionStagnation.inspect(m);label(b,"Παρόμοιες αναφορές: "+advanced.getInt("similarReports")+" · επαναλαμβανόμενα σύνολα πηγών: "+advanced.getInt("repeatedReferenceSets")+(advanced.getBoolean("warning")?"\nΠιθανή στασιμότητα: "+advanced.getJSONArray("flaggedTasks"):"")+"\nΕνδείξεις μόνο — όχι απόδειξη αποτυχίας.");
-    JSONArray tasks=p.getJSONArray("tasks");for(int k=0;k<tasks.length();k++){JSONObject t=tasks.getJSONObject(k);label(b,t.getString("id")+" · "+t.getString("title")+"\n"+t.getString("state")+" · "+t.getInt("attempts")+"/"+t.getInt("maxAttempts")+" · εξαρτήσεις "+t.getJSONArray("deps").toString()+"\nΣτρατηγική: "+t.getString("strategy")+(t.optBoolean("approvalRequired")?" · απαιτείται έγκριση":""));}
+    JSONArray tasks=p.getJSONArray("tasks");for(int k=0;k<tasks.length();k++){JSONObject t=tasks.getJSONObject(k);label(b,t.getString("id")+" · "+t.getString("title")+(t.has("parent")?" · Υποεργασία "+t.optString("parent"):"")+"\n"+t.getString("state")+" · "+t.getInt("attempts")+"/"+t.getInt("maxAttempts")+" · εξαρτήσεις "+t.getJSONArray("deps").toString()+"\nΣτρατηγική: "+t.getString("strategy")+(t.optBoolean("approvalRequired")?" · απαιτείται έγκριση":""));}
     if(!Arrays.asList("WAIT_RESULT","REVIEW","RECONCILE").contains(action)){
-     button(b,"Αντιγραφή prompt αναθεώρησης σχεδίου",()->{try{copy("LoopChat amendment",MissionPlan.amendmentPrompt(store.get(id)));}catch(Exception e){error(e);}});
-     button(b,"Εισαγωγή αναθεωρημένου σχεδίου",()->{d.dismiss();planImport(id,rev,true);});
+     button(b,"Διάσπαση σύνθετης εργασίας",()->{d.dismiss();splitList(id,rev);});
+     if(p.optJSONArray("decompositions")==null){button(b,"Αντιγραφή prompt αναθεώρησης σχεδίου",()->{try{copy("LoopChat amendment",MissionPlan.amendmentPrompt(store.get(id)));}catch(Exception e){error(e);}});
+     button(b,"Εισαγωγή αναθεωρημένου σχεδίου",()->{d.dismiss();planImport(id,rev,true);});}else label(b,"Η γενική αναθεώρηση ιεραρχικού σχεδίου δεν υποστηρίζεται ακόμη.");
      button(b,"Ανάκληση αποδεκτής εργασίας",()->{d.dismiss();invalidateList(id,rev);});
     }
     if("READY".equals(action))eventButton(b,d,id,rev,task,"START","Έναρξη επόμενης εργασίας");
@@ -221,5 +222,46 @@ final class MissionScreen {
    Set<String> available=new LinkedHashSet<>();for(int i=0;i<options.length;i++)if(options[i].isChecked())available.add(MissionStrategy.MODES[i]);
    store.diagnoseTask(id,rev,task,String.valueOf(failure.getSelectedItem()),reason.getText().toString(),available);d.dismiss();planScreen(id);
   }catch(Exception e){error(e);}}));d.show();
+ }
+ private void splitList(String id,int rev){
+  try{JSONObject m=store.get(id);MissionModel.check(m.getInt("revision")==rev,"Το έργο άλλαξε");JSONObject p=m.getJSONObject("plan");MissionEvidence.idle(p);
+   JSONArray tasks=p.getJSONArray("tasks");List<String> ids=new ArrayList<>(),labels=new ArrayList<>();
+   for(int i=0;i<tasks.length();i++){JSONObject t=tasks.getJSONObject(i);if(MissionHierarchy.eligible(t)){ids.add(t.getString("id"));labels.add(t.getString("id")+" · "+t.getString("title"));}}
+   if(ids.isEmpty()){message("Διάσπαση","Δεν υπάρχει επιλέξιμη εργασία.");return;}
+   new AlertDialog.Builder(a).setTitle("Επίλεξε σύνθετη εργασία").setItems(labels.toArray(new String[0]),(d,i)->splitDialog(id,rev,ids.get(i))).setNegativeButton("Πίσω",(d,i)->planScreen(id)).show();
+  }catch(Exception e){error(e);}
+ }
+ private void splitDialog(String id,int rev,String task){
+  try{JSONObject m=store.get(id);MissionModel.check(m.getInt("revision")==rev,"Το έργο άλλαξε");
+   LinearLayout b=box();label(b,"Διάσπαση σε 2–8 υποεργασίες. Κληρονομούνται οι εξαρτήσεις και οι εγκρίσεις. Δεν αυξάνεται το όριο προσπαθειών.");
+   button(b,"Αντιγραφή prompt διάσπασης",()->{try{copy("LoopChat decomposition",MissionHierarchy.prompt(store.get(id),task));}catch(Exception e){error(e);}});
+   EditText raw=field(b,"JSON υποεργασιών","",5);
+   AlertDialog d=new AlertDialog.Builder(a).setTitle("Διάσπαση "+task).setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->planScreen(id)).setPositiveButton("Προεπισκόπηση",null).create();
+   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{
+    final String input=raw.getText().toString();JSONObject current=store.get(id);MissionModel.check(current.getInt("revision")==rev,"Το έργο άλλαξε");JSONObject x=new JSONObject(input);MissionModel.check(task.equals(x.getString("parent")),"Λάθος γονική εργασία");JSONObject proposed=MissionHierarchy.candidate(current,input);
+    JSONArray tasks=proposed.getJSONObject("plan").getJSONArray("tasks");StringBuilder preview=new StringBuilder("Προτεινόμενο γράφημα:\n");
+    for(int k=0;k<tasks.length();k++){JSONObject t=tasks.getJSONObject(k);preview.append(t.getString("id")).append(" · ").append(t.getString("title")).append(" · ").append(t.getString("state")).append("\nΕξαρτήσεις: ").append(t.getJSONArray("deps")).append(" · Έγκριση: ").append(t.getBoolean("approvalRequired")).append("\n");}
+    new AlertDialog.Builder(a).setTitle("Έγκριση διάσπασης").setMessage(preview.toString()).setNegativeButton("Διόρθωση",null).setPositiveButton("Εγκρίνω",(x1,y)->{try{store.decompose(id,rev,input);d.dismiss();planScreen(id);}catch(Exception e){error(e);}}).show();
+   }catch(Exception e){error(e);}}));d.show();
+  }catch(Exception e){error(e);}
+ }
+ private void portfolioLibrary(){
+  try{List<String> ids=store.portfolioIds();List<String> labels=new ArrayList<>();labels.add("＋ Νέα ομάδα έργων");for(String id:ids)labels.add(store.portfolio(id).getString("title"));
+   new AlertDialog.Builder(a).setTitle("Κοινός στόχος").setItems(labels.toArray(new String[0]),(d,i)->{if(i==0)portfolioCreate();else portfolioDetail(ids.get(i-1));}).setNegativeButton("Πίσω",(d,i)->library()).show();
+  }catch(Exception e){error(e);}
+ }
+ private void portfolioCreate(){
+  try{List<String> ids=store.ids();if(ids.size()<2){message("Ομάδες","Χρειάζονται τουλάχιστον δύο έργα.");return;}
+   LinearLayout b=box();EditText title=field(b,"Όνομα ομάδας","",1),goal=field(b,"Κοινός στόχος","",3);List<CheckBox> checks=new ArrayList<>();
+   for(String id:ids){CheckBox c=new CheckBox(a);c.setText(store.get(id).getString("title"));checks.add(c);b.addView(c);}
+   AlertDialog d=new AlertDialog.Builder(a).setTitle("Νέα ομάδα").setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->portfolioLibrary()).setPositiveButton("Δημιουργία",null).create();
+   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{List<String> members=new ArrayList<>();for(int i=0;i<ids.size();i++)if(checks.get(i).isChecked())members.add(ids.get(i));JSONObject g=store.createPortfolio(title.getText().toString(),goal.getText().toString(),members);d.dismiss();portfolioDetail(g.getString("id"));}catch(Exception e){error(e);}}));d.show();
+  }catch(Exception e){error(e);}
+ }
+ private void portfolioDetail(String id){
+  try{JSONObject g=store.portfolio(id),status=store.portfolioStatus(id);LinearLayout b=box();label(b,"Κοινός στόχος: "+g.getString("goal")+"\nΈργα με αποδοχή χρήστη: "+status.getInt("userAcceptedMissions")+"/"+status.getInt("members")+" · μη διαθέσιμα: "+status.getInt("missing")+"\nΚριτήρια: "+status.getInt("criteriaAccepted")+"/"+status.getInt("criteriaTotal")+"\nΟ κοινός στόχος δεν έχει ανεξάρτητη πιστοποίηση. Η σειρά είναι σύσταση προσοχής, όχι αυτόματη εκτέλεση.");
+   AlertDialog d=new AlertDialog.Builder(a).setTitle(g.getString("title")).setView(scroll(b)).setNegativeButton("Πίσω",(x,y)->portfolioLibrary()).create();
+   JSONArray rows=status.getJSONArray("rows");for(int i=0;i<rows.length();i++){JSONObject r=rows.getJSONObject(i);String member=r.getString("id"),action=r.getString("action");if("MISSING".equals(action))label(b,"Μη διαθέσιμο έργο · "+member);else button(b,r.getString("title")+" — "+MissionWorkspace.label(action),()->{d.dismiss();detail(member);});}d.show();
+  }catch(Exception e){error(e);}
  }
 }
