@@ -42,12 +42,12 @@ final class MissionRecovery {
  }
  static void seal(JSONObject m,String prompt)throws JSONException{
   String action=inspect(m);require("RESOLVE_TASK".equals(action)||"RESOLVE_BATCH".equals(action),"δεν υπάρχει ενεργή προσπάθεια");
-  m.put("preparedPrompt",new JSONObject().put("revision",m.getInt("revision")).put("action",action).put("text",MissionWorkspace.bounded(prompt)).put("sha256",digest(prompt)));
+  m.put("preparedPrompt",new JSONObject().put("revision",m.getInt("revision")).put("action",action).put("text",MissionWorkspace.bounded(prompt)).put("sha256",digest(prompt)).put("planSha256",digest(m.getJSONObject("plan").toString())));
  }
  static void validate(JSONObject m)throws JSONException{
   String action=inspect(m);if(!m.has("preparedPrompt"))return;
   JSONObject p=m.getJSONObject("preparedPrompt");require(action.equals(p.getString("action"))&&("RESOLVE_TASK".equals(action)||"RESOLVE_BATCH".equals(action))&&p.getInt("revision")==m.getInt("revision"),"προετοιμασμένο prompt");
-  String text=MissionModel.str(p,"text",48000);require(digest(text).equals(p.getString("sha256")),"αλλοιωμένο prompt");
+  String text=MissionModel.str(p,"text",48000);require(digest(text).equals(p.getString("sha256")),"αλλοιωμένο prompt");require(digest(m.getJSONObject("plan").toString()).equals(p.getString("planSha256")),"αλλοιωμένο σχέδιο ενεργής προσπάθειας");
  }
  static String prepared(JSONObject m)throws JSONException{
   validate(m);JSONObject p=m.optJSONObject("preparedPrompt");if(p!=null)return p.getString("text");
