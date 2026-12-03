@@ -1,0 +1,39 @@
+name: Click Lab isolated APK
+on:
+  push:
+    branches: [click-lab-v1]
+    paths: ['clicklab/**', 'settings.gradle', '.github/workflows/click-lab.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository == 'babis96/LoopChat' && github.ref == 'refs/heads/click-lab-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
+      - name: Test fail-closed one-shot gate
+        run: |
+          mkdir -p /tmp/clicklab-qa
+          javac -d /tmp/clicklab-qa clicklab/src/main/java/gr/loopchat/clicklab/ClickGate.java clicklab/qa/ClickGateTest.java
+          java -cp /tmp/clicklab-qa gr.loopchat.clicklab.ClickGateTest
+      - name: Build isolated APK
+        run: gradle --no-daemon :clicklab:assembleDebug
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: LoopChat-Click-Lab
+          path: clicklab/build/outputs/apk/debug/clicklab-debug.apk
+          if-no-files-found: error
+          retention-days: 7
