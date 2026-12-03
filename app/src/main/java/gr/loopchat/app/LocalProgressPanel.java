@@ -21,7 +21,7 @@ final class LocalProgressPanel {
   }
  }
  static JSONArray strictArray(String raw){
-  try{MissionModel.boundJson(raw,1024000);return new JSONArray(raw);}catch(Exception e){return null;}
+  try{if(raw==null||raw.length()>1024000)return null;String wrapped="{\"records\":"+raw+"}";MissionModel.boundJson(wrapped,1024020);return new JSONObject(wrapped).getJSONArray("records");}catch(Exception e){return null;}
  }
  static int[] queueCounts(JSONArray q,long now){
   int[] n=new int[4];if(q==null)return null;
