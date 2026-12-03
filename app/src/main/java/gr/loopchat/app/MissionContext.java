@@ -14,6 +14,7 @@ final class MissionContext {
   JSONObject p=m.getJSONObject("plan"),t=MissionPlan.task(p,id),out=new JSONObject();
   for(String k:new String[]{"id","revision","goal","constraints"})out.put(k,m.get(k));
   JSONArray criteria=m.getJSONArray("criteria");for(int i=0;i<criteria.length();i++){JSONObject c=criteria.getJSONObject(i);if(t.getString("criterion").equals(c.getString("id")))out.put("criterion",c);}
+  out.put("strategyMode",t.optString("activeMode","")).put("stagnationSignals",MissionStagnation.inspect(m));
   out.put("task",taskHeader(t));JSONArray deps=t.getJSONArray("deps"),dependencySummary=new JSONArray();
   // Include exact direct dependency identity and result. If text is too large, keep the full local data and refuse rather than truncate silently.
   for(int i=0;i<deps.length();i++){JSONObject dep=MissionPlan.task(p,deps.getString(i));JSONObject brief=taskHeader(dep);if(dep.has("report"))brief.put("report",dep.getString("report"));JSONArray evidence=dep.optJSONArray("acceptedEvidence");brief.put("evidenceCount",evidence==null?0:evidence.length());dependencySummary.put(brief);}
