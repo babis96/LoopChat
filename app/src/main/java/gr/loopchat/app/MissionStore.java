@@ -100,4 +100,8 @@ final class MissionStore {
   JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev&&!current.optBoolean("restoreReviewRequired"),"Το έργο άλλαξε ή απαιτεί έλεγχο");
   JSONObject updated=MissionStrategy.diagnose(current,task,failure,reason,available);write(updated);return updated;
  }}
+ JSONObject decompose(String id,int rev,String raw)throws JSONException{synchronized(LOCK){
+  JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev&&!current.optBoolean("restoreReviewRequired"),"Το έργο άλλαξε ή απαιτεί έλεγχο");
+  JSONObject updated=MissionHierarchy.candidate(current,raw);write(updated);return updated;
+ }}
 }
