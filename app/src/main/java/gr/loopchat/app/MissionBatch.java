@@ -24,12 +24,15 @@ final class MissionBatch {
   JSONObject p=m.getJSONObject("plan");int max=Math.min(Math.min(MAX_TASKS,ids.size()),p.getInt("maxAttempts")-p.getInt("spent"));
   if(max<2)return Collections.emptyList();
   // A bounded dry run. No attempts, approvals or revisions are persisted.
+  // Prefer compact candidate contexts; the full generated pack is still checked.
+  Map<String,Integer> sizes=new HashMap<>();for(String id:ids)sizes.put(id,MissionContext.forTask(m,id).toString().length());
+  ids.sort(Comparator.comparingInt(sizes::get));
   List<String> chosen=new ArrayList<>();
   for(String id:ids){if(chosen.size()==max)break;List<String> trial=new ArrayList<>(chosen);trial.add(id);
    if(trial.size()==1){chosen=trial;continue;}
    try{prepare(m,trial);chosen=trial;}catch(IllegalArgumentException ex){
     // Refuse the candidate, not the whole workspace. Only context overflow is a sizing signal.
-    if(!ex.getMessage().contains("context")&&!ex.getMessage().contains("48000"))throw ex;
+    String reason=String.valueOf(ex.getMessage());if(!reason.contains("context")&&!reason.contains("48000"))throw ex;
    }
   }
   return chosen.size()>=2?chosen:Collections.emptyList();
