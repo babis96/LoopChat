@@ -96,4 +96,8 @@ final class MissionStore {
   JSONObject m=MissionIntake.candidate(d,raw,budget);String data=m.toString();MissionModel.check(data.length()<=MAX_BYTES,"Υπερβολικό μέγεθος έργου");
   MissionModel.check(prefs.edit().putString(key(id),data).remove("intake:draft").commit(),"Αποτυχία αποθήκευσης");return m;
  }}
+ JSONObject diagnoseTask(String id,int rev,String task,String failure,String reason,Set<String> available)throws JSONException{synchronized(LOCK){
+  JSONObject current=get(id);MissionModel.check(current.getInt("revision")==rev&&!current.optBoolean("restoreReviewRequired"),"Το έργο άλλαξε ή απαιτεί έλεγχο");
+  JSONObject updated=MissionStrategy.diagnose(current,task,failure,reason,available);write(updated);return updated;
+ }}
 }
