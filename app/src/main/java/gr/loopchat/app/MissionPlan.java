@@ -44,6 +44,36 @@ final class MissionPlan {
   for(int i=0;i<tasks.length();i++){JSONObject t=tasks.getJSONObject(i);t.put("state","PENDING").put("attempts",0).put("strategies",new JSONArray().put(t.getString("strategy"))).put("strategyDescription",t.getString("title")).put("strategyDescriptions",new JSONArray().put(t.getString("title"))).put("history",new JSONArray());}
   JSONObject out=MissionModel.copy(m);out.put("plan",p.put("trust","USER_APPROVED_PLAN").put("maxAttempts",budget).put("spent",0).put("maxCost",0));return bump(out);
  }
+ static JSONObject amendmentPreview(JSONObject m,String raw,int budget)throws JSONException{
+  JSONObject old=m.getJSONObject("plan");MissionEvidence.idle(old);
+  check(budget>=old.getInt("maxAttempts")&&budget<=100,"Το όριο δεν μειώνεται και δεν υπερβαίνει τις 100 προσπάθειες");
+  JSONObject base=MissionModel.copy(m);base.remove("plan");JSONObject proposed=proposal(base,raw);JSONArray next=proposed.getJSONArray("tasks"),prev=old.getJSONArray("tasks");
+  Map<String,JSONObject> byId=new HashMap<>();for(int i=0;i<next.length();i++){JSONObject t=next.getJSONObject(i);byId.put(t.getString("id"),t);}
+  for(int i=0;i<prev.length();i++){JSONObject t=prev.getJSONObject(i);if(t.getInt("attempts")==0)continue;JSONObject n=byId.get(t.getString("id"));
+   check(n!=null,"Δεν αφαιρείται εργασία με ιστορικό προσπαθειών");
+   for(String k:new String[]{"title","criterion","strategy","maxAttempts","approvalRequired","deps"})check(String.valueOf(t.get(k)).equals(String.valueOf(n.get(k))),"Δεν αλλάζει ο ορισμός ήδη εκτελεσμένης εργασίας: "+t.getString("id")+" / "+k);
+  }
+  return proposed;
+ }
+ static JSONObject amend(JSONObject m,String raw,int budget)throws JSONException{
+  JSONObject proposed=amendmentPreview(m,raw,budget),old=m.getJSONObject("plan"),out=MissionModel.copy(m);
+  JSONArray next=proposed.getJSONArray("tasks"),prev=old.getJSONArray("tasks"),merged=new JSONArray();
+  Map<String,JSONObject> past=new HashMap<>();for(int i=0;i<prev.length();i++){JSONObject t=prev.getJSONObject(i);past.put(t.getString("id"),t);}
+  for(int i=0;i<next.length();i++){JSONObject t=next.getJSONObject(i),prior=past.get(t.getString("id"));
+   if(prior!=null&&prior.getInt("attempts")>0)merged.put(MissionModel.copy(prior));
+   else{t.put("state","PENDING").put("attempts",0).put("strategies",new JSONArray().put(t.getString("strategy"))).put("strategyDescription",t.getString("title")).put("strategyDescriptions",new JSONArray().put(t.getString("title"))).put("history",new JSONArray());merged.put(t);}
+  }
+  // Existing criterion approvals may not cover new or modified tasks.
+  JSONObject reviews=out.getJSONObject("reviews");for(int i=0;i<next.length();i++){JSONObject t=next.getJSONObject(i),prior=past.get(t.getString("id"));if(prior==null||prior.getInt("attempts")==0)reviews.remove(t.getString("criterion"));}
+  for(int i=0;i<prev.length();i++){JSONObject t=prev.getJSONObject(i);if(t.getInt("attempts")==0)reviews.remove(t.getString("criterion"));}
+  out.put("checkpoint",JSONObject.NULL);
+  out.put("plan",new JSONObject().put("tasks",merged).put("trust","USER_APPROVED_PLAN").put("maxAttempts",budget).put("spent",old.getInt("spent")).put("maxCost",0));
+  return bump(out);
+ }
+ static String amendmentPrompt(JSONObject m)throws JSONException{
+  JSONObject p=m.getJSONObject("plan");MissionEvidence.idle(p);
+  return planPrompt(m)+"\nΑναθεώρηση: διατήρησε ακριβώς τον ορισμό κάθε εργασίας με attempts>0 (id,title,criterion,deps,strategy,maxAttempts,approvalRequired). Μπορείς να αναδιατάξεις ή να προσθέσεις μη εκτελεσμένες εργασίες. Μην μηδενίσεις προσπάθειες, μην επινοείς αποδοχή. Πρότεινε μόνο νέο πλήρες JSON σχεδίου.\nΤρέχον σχέδιο (δεδομένα): "+p.toString();
+ }
  static JSONObject task(JSONObject plan,String id)throws JSONException{
   JSONArray a=plan.getJSONArray("tasks");for(int i=0;i<a.length();i++){JSONObject t=a.getJSONObject(i);if(id.equals(t.getString("id")))return t;}throw new IllegalArgumentException("Άγνωστη εργασία");
  }
@@ -73,12 +103,12 @@ final class MissionPlan {
   check(id.equals(d.getString("task")),"Η εργασία δεν είναι η τρέχουσα προτεραιότητα");
   String next=d.getString("action");
   switch(action){
-   case "START":check("READY".equals(next),"Δεν είναι διαθέσιμη");t.put("state","RUNNING").put("attempts",t.getInt("attempts")+1);p.put("spent",p.getInt("spent")+1);break;
+   case "START":check("READY".equals(next),"Δεν είναι διαθέσιμη");t.remove("evidence");t.remove("acceptedEvidence");t.remove("report");t.put("state","RUNNING").put("attempts",t.getInt("attempts")+1);p.put("spent",p.getInt("spent")+1);break;
    case "REPORT":check("WAIT_RESULT".equals(next),"Δεν υπάρχει ενεργή προσπάθεια");t.put("state","REVIEW").put("report",note);break;
    case "UNKNOWN":check("WAIT_RESULT".equals(next),"Δεν υπάρχει ενεργή προσπάθεια");t.put("state","UNKNOWN");break;
    case "APPLIED":check("RECONCILE".equals(next),"Δεν εκκρεμεί συμφωνία");t.put("state","REVIEW").put("report",note);break;
    case "NOT_APPLIED":check("RECONCILE".equals(next),"Δεν εκκρεμεί συμφωνία");t.put("state","FAILED");break;
-   case "ACCEPT":check("REVIEW".equals(next),"Δεν υπάρχει αναφορά προς έλεγχο");t.put("state","USER_ACCEPTED");break;
+   case "ACCEPT":check("REVIEW".equals(next),"Δεν υπάρχει αναφορά προς έλεγχο");t.put("state","USER_ACCEPTED").put("acceptedEvidence",t.optJSONArray("evidence")==null?new JSONArray():new JSONArray(t.getJSONArray("evidence").toString()));break;
    case "REJECT":check("REVIEW".equals(next),"Δεν υπάρχει αναφορά προς έλεγχο");t.put("state","FAILED");break;
    case "REPLAN":
     check("REPLAN".equals(next),"Δεν επιτρέπεται επανασχεδιασμός");
@@ -89,7 +119,7 @@ final class MissionPlan {
     history.put(strategy);descriptions.put(description);t.put("strategy",strategy).put("strategyDescription",description).put("state","PENDING");t.remove("report");break;
    default:throw new IllegalArgumentException("Άγνωστη ενέργεια");
   }
-  JSONArray h=t.getJSONArray("history");h.put(new JSONObject().put("action",action).put("attempt",t.getInt("attempts")).put("note",note.trim()));
+  JSONArray h=t.getJSONArray("history");JSONObject entry=new JSONObject().put("action",action).put("attempt",t.getInt("attempts")).put("note",note.trim());if(("ACCEPT".equals(action)||"REJECT".equals(action))&&t.has("evidence"))entry.put("evidence",new JSONArray(t.getJSONArray("evidence").toString()));h.put(entry);
   return bump(out);
  }
  private static String normalized(String s){return s.trim().replaceAll("\\s+"," ").toLowerCase(Locale.ROOT);}
