@@ -38,4 +38,20 @@ public class NativeHandoffTest {
  @Test public void nativeWorkspaceBlocksBusyClassic(){
   for(int i=0;i<8;i++)assertEquals(i!=0,NativeWorkspaceActivity.blocked((i&1)!=0,(i&2)!=0,(i&4)!=0));
  }
+ @Test public void ordinaryChatMarkers(){
+  assertEquals(NativeChatPrompt.Marker.CONTINUE,NativeChatPrompt.marker(" TB_CONTINUE "));
+  assertEquals(NativeChatPrompt.Marker.COMPLETE,NativeChatPrompt.marker("TB_COMPLETE"));
+  assertEquals(NativeChatPrompt.Marker.BLOCKED,NativeChatPrompt.marker("TB_BLOCKED"));
+  for(String x:new String[]{null,"","TB_CONTINUE extra","text\nTB_CONTINUE","\u0060TB_CONTINUE\u0060","tb_continue"})assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeChatPrompt.marker(x));
+ }
+ @Test public void ordinaryChatScope(){
+  String p=NativeChatPrompt.start(" Goal "," Limit ");assertTrue(p.contains("πληρωμένο API"));assertTrue(p.contains("κανονική συνομιλία"));assertTrue(p.contains("5 ουσιαστικούς κύκλους"));assertTrue(p.endsWith("Στόχος: Goal\nΠεριορισμοί: Limit"));
+  assertTrue(NativeChatPrompt.continuation("TB_CONTINUE").contains("ίδια συνομιλία"));
+ }
+ @Test public void ordinaryChatRefusesNonContinue(){
+  for(String x:new String[]{null,"","TB_COMPLETE","TB_BLOCKED","TB_CONTINUE extra"}){try{NativeChatPrompt.continuation(x);fail("Unexpected continuation");}catch(IllegalArgumentException expected){}}
+ }
+ @Test public void ordinaryChatRejectsInvalidGoal(){
+  for(String x:new String[]{null," ","x".repeat(4001)}){try{NativeChatPrompt.start(x,"");fail("Unexpected goal");}catch(IllegalArgumentException expected){}}
+ }
 }
