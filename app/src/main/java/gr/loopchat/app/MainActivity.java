@@ -271,7 +271,7 @@ public class MainActivity extends Activity {
   }));d.show();
  }
  boolean projectRouteAllowed(){
-  try{String route=ClassicBrowser.conversationRoute(web==null?null:web.getUrl());String owner=ProjectLinks.owner(ProjectNotes.links(this),route);if(!owner.isEmpty()&&!owner.equals(ProjectNotes.current(this))){status.setText("Η συνομιλία ανήκει στο "+owner+" — επίλεξε το σωστό έργο");return false;}return true;}
+  try{String route=ClassicBrowser.conversationRoute(web==null?null:web.getUrl());java.util.Map<String,java.util.List<String>> registry=ProjectNotes.links(this);String owner=ProjectLinks.owner(registry,route);if(!ProjectLinks.allowedForProject(registry,ProjectNotes.current(this),route)){status.setText("Η συνομιλία ανήκει στο "+owner+" — επίλεξε το σωστό έργο");return false;}return true;}
   catch(RuntimeException e){status.setText("Δεν διαβάζεται το μητρώο έργων — δεν έγινε αποστολή");return false;}
  }
  void openClassicProject(String name){
