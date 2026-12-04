@@ -1,0 +1,350 @@
+
+function normalizeDraft(value){return String(value??"").replace(/[\u200b-\u200f\u2060\ufeff]/g,"").trim();}
+function editablePlainText(node){
+ if(!node)return "";
+ if(node.nodeType===3)return node.nodeValue||"";
+ if(node.tagName==="BR")return "\n";
+ if(!node.childNodes)return node.textContent||"";
+ const block=/^(DIV|P|LI|UL|OL|PRE|BLOCKQUOTE|H[1-6]|SECTION|ARTICLE)$/;
+ let out="",previousBlock=false;
+ for(const child of Array.from(node.childNodes)){
+   const currentBlock=block.test(child.tagName||"");
+   if(out&&(currentBlock||previousBlock)&&!out.endsWith("\n"))out+="\n";
+   out+=editablePlainText(child);
+   previousBlock=currentBlock;
+ }
+ return out;
+}
+function editorText(editor){
+ if(!editor)return "";
+ if(typeof editor.value==="string")return normalizeDraft(editor.value);
+ const clone=editor.cloneNode(true);
+ clone.querySelectorAll('[data-placeholder-only="true"],[data-is-placeholder="true"],[aria-hidden="true"],.ProseMirror-trailingBreak,.placeholder-decoration').forEach(e=>e.remove());
+ return normalizeDraft(editablePlainText(clone));
+}
+function draftMatches(editor,expected){
+ const wanted=normalizeDraft(expected);
+ const actual=editorText(editor);
+ if(!wanted||!actual)return false;
+ // Web editors can render a paragraph break as a newline, blank line or other whitespace.
+ // Never remove a word, punctuation mark or space separating words.
+ return comparableText(actual)===comparableText(wanted);
+}
+function responseRevision(value){
+ const t=String(value??"");let h=2166136261;
+ for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}
+ return t.length+":"+(h>>>0).toString(16);
+}
+function markerLine(value){
+ const line=String(value??"").trim().split(/\n/).at(-1)?.trim().replace(/^\x60|\x60$/g,"")||"";
+ return /^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(line)?line:"";
+}
+function sameAnswerForClick(p,expected,revision=""){return !!(expected&&p.turn===expected&&(!revision||p.revision===revision)&&!p.busy&&(p.structure?.modernResponses?p.complete:(p.complete||(p.marker==="TB_CONTINUE"&&p.structure?.lastRole==="assistant"))));}
+function finalResponseFlag(node){
+ if(!node?.hasAttribute?.("data-final-response"))return false;
+ const v=String(node.getAttribute("data-final-response")??"").trim().toLowerCase();
+ return v===""||v==="true"||v==="1";
+}
+function completedEvidence(p){
+ return !!(p.latestAssistant&&p.lastAssistant&&p.key&&!p.busy&&(p.feedback||(p.marker&&(p.finalResponse||p.idleVoice))));
+}
+function classify(meta,scoped){
+ const label=(meta.label+" "+meta.title).trim().toLowerCase();
+ const negative=/voice|audio|microphone|dictat|stop|cancel|attach|φων|μικρόφων|διακοπ|ακύρω|allega|voce|interrompi|annulla/.test(label);
+ if(negative||/stop|voice|audio|dictat|attach/i.test(meta.testid))return 0;
+ if(meta.testid==="send-button")return scoped?4:0;
+ if(/^(send|send prompt|send message|submit prompt|αποστολή|αποστολή μηνύματος|invia|invia messaggio|invia prompt)$/.test(meta.label.trim().toLowerCase())||/^(send|send prompt|send message|αποστολή|invia)$/.test(meta.title.trim().toLowerCase()))return scoped||meta.id==="composer-submit-button"?3:0;
+ if(scoped&&meta.type==="submit"&&meta.id==="composer-submit-button")return 2;
+ if(scoped&&meta.type==="submit"&&!label)return 1;
+ return 0;
+}
+function choose(candidates){const sorted=candidates.filter(x=>x.score>0).sort((a,b)=>b.score-a.score);return sorted.length&&(!sorted[1]||sorted[0].score>sorted[1].score)?sorted[0]:null;}
+
+function semanticRole(label){
+ const v=String(label||"").trim().toLowerCase().replace(/[:：]$/,"").trim();
+ if(["you said","you","user","εσύ είπες","εσείς είπατε","hai detto"].includes(v))return "user";
+ if(["chatgpt said","chatgpt","assistant","το chatgpt είπε","chatgpt ha detto"].includes(v))return "assistant";
+ return "";
+}
+function comparableText(value){return normalizeDraft(value).replace(/\s+/g," ");}
+function commandMatchCount(text,values){
+ const target=comparableText(text);
+ return target?values.filter(v=>comparableText(v)===target).length:0;
+}
+
+function collectRoots(doc){
+ const roots=[],seen=new Set();let frames=0,unreadableFrames=0,shadows=0;
+ function add(root){
+  if(!root||seen.has(root))return;seen.add(root);roots.push(root);
+  for(const e of root.querySelectorAll("*")){
+   if(e.shadowRoot){shadows++;add(e.shadowRoot);}
+   if(e.tagName==="IFRAME"){
+    frames++;try{const d=e.contentDocument;if(d)add(d);else unreadableFrames++;}catch(_){unreadableFrames++;}
+   }
+  }
+ }
+ add(doc);return {roots,frames,unreadableFrames,shadows};
+}
+function composedParent(e){
+ if(!e)return null;
+ if(e.parentElement)return e.parentElement;
+ const r=e.getRootNode?.();if(r?.host)return r.host;
+ try{return r?.defaultView?.frameElement||null;}catch(_){return null;}
+}
+function composedContains(a,b){for(let e=b;e;e=composedParent(e))if(e===a)return true;return false;}
+function deepClosest(e,q){for(;e;e=composedParent(e))if(e.matches?.(q))return e;return null;}
+function deepOrder(a,b,indices){return (indices.get(a)??0)-(indices.get(b)??0);}
+function roleFromAttributes(e){
+ if(e?.hasAttribute?.("data-chatgpt-assistant-response"))return "assistant";
+ if(e?.hasAttribute?.("data-chatgpt-user-message")||e?.hasAttribute?.("data-chatgpt-user-prompt"))return "user";
+ const names=["data-message-author-role","data-turn","data-author-role","data-role","data-message-role","data-author","data-sender","data-message-author","data-speaker"];
+ for(const n of names){const r=semanticRole(e?.getAttribute(n));if(r)return r;}
+ const test=e?.getAttribute("data-testid")||"";
+ if(/^(?:assistant|chatgpt)[-_]message(?:[-_]\d+)?$/i.test(test))return "assistant";
+ if(/^user[-_]message(?:[-_]\d+)?$/i.test(test))return "user";
+ return "";
+}
+function safeStructure(e){
+ const names=Array.from(e.attributes||[]).map(a=>a.name).filter(n=>/^(?:id|class|role|aria-[a-z-]+|data-[a-z0-9_-]+)$/.test(n)).slice(0,20);
+ const known=roleFromAttributes(e)||semanticRole(e.getAttribute?.("aria-label"));
+ return {tag:e.tagName||"unknown",attributes:names,recognizedRole:known||"none",children:e.children?.length||0};
+}
+function markerAncestors(e){const a=[];for(let i=0;e&&i<7;i++,e=composedParent(e))a.push(safeStructure(e));return a;}
+function responseKey(e){
+ if(!e)return "";
+ const selection=e.querySelectorAll?.('[data-chatgpt-selection-message-id]')||[];
+ const ids=[...new Set(Array.from(selection,n=>n.getAttribute("data-chatgpt-selection-message-id")).filter(Boolean))];
+ if(ids.length===1)return "message:"+ids[0];
+ const id=e.getAttribute("data-chatgpt-search-unit-key")||e.getAttribute("data-content-search-unit-key")||e.getAttribute("data-chatgpt-search-message-ids");
+ return id?"response:"+id:"";
+}
+function terminalResponseMarker(body){
+ // The protocol is the exact last rendered line of the verified assistant response.
+ // No dependency on Markdown wrapper tags, text nodes or layout boxes.
+ return body?markerLine(normalizeDraft(body.innerText||"")):"";
+}
+function selectEditor(editors){
+ const eligible=editors.filter(e=>!deepClosest(e,'[data-chatgpt-assistant-response],[data-response-body],[data-chatgpt-user-message],[data-chatgpt-user-prompt]'));
+ const scoped=eligible.filter(e=>deepClosest(e,'form,[data-type="unified-composer"],[data-testid="composer"]'));
+ const pool=scoped.length?scoped:eligible;
+ const exact=pool.filter(e=>e.id==="prompt-textarea");
+ if(exact.length===1)return exact[0];
+ if(exact.length>1)return null;
+ const leaves=pool.filter(e=>!pool.some(other=>other!==e&&composedContains(e,other)));
+ return leaves.length===1?leaves[0]:null;
+}
+function responseToolbar(latest,body,all,enabled){
+ if(!latest||!body)return false;
+ // Count controls even when each is a direct sibling, rather than requiring a shared branch.
+ // Expand only to a small, single-response scope without a composer or another message.
+ for(let scope=latest,depth=0;scope&&depth<3;scope=composedParent(scope),depth++){
+   if(scope.tagName==="BODY"||scope.tagName==="HTML")break;
+   if(depth>0){
+     if(all('[data-chatgpt-assistant-response]',scope).filter(e=>e!==latest).length)break;
+     if(all('form,[contenteditable="true"],textarea,[data-chatgpt-user-message],[data-chatgpt-user-prompt]',scope).length)break;
+     if(all('[data-chatgpt-selection-message-id]',scope).some(e=>!composedContains(latest,e)))break;
+   }
+   const controls=all('button,[role="button"]',scope).filter(e=>!composedContains(body,e)&&enabled(e));
+   if(controls.length>=3)return true;
+ }
+ return false;
+}
+function stableNodeKey(e){
+ if(!e)return "";
+ if(e.hasAttribute?.("data-chatgpt-assistant-response"))return responseKey(e);
+ const selection=e.getAttribute?.("data-chatgpt-selection-message-id")||e.querySelector?.("[data-chatgpt-selection-message-id]")?.getAttribute("data-chatgpt-selection-message-id");
+ if(selection)return "message:"+selection;
+ const root=deepClosest(e,'[data-message-id],[data-turn-id],[data-testid^="conversation-turn-"],[data-id]');
+ const id=root?.getAttribute("data-message-id")||root?.getAttribute("data-turn-id")||root?.getAttribute("data-testid")||root?.getAttribute("data-id");
+ if(id)return "dom:"+id;
+ // Stable for the lifetime of a mounted element, without storing message content.
+ const state=window.__loopchatNodeKeys||(window.__loopchatNodeKeys={nodes:new WeakMap(),next:0});
+ if(!state.nodes.has(e))state.nodes.set(e,++state.next);
+ return "mounted:"+state.nodes.get(e);
+}
+
+function conversationFullNotice(value){
+ const t=comparableText(value).toLowerCase().replace(/[’‘]/g,"'");
+ if(!t||t.length>400)return false;
+ return /^(?:(?:you(?:'ve| have) reached|you reached|this conversation has reached|the conversation has reached) (?:the |its )?(?:maximum|max) (?:length|size) (?:for|of) (?:this |the )?conversation|(?:this |the )?conversation (?:is too long|has reached (?:its |the )?(?:maximum|max) length)|(?:you(?:'ve| have) reached|you reached) (?:the )?maximum (?:conversation length|length of this conversation)|έχεις φτάσει στο μέγιστο μήκος (?:αυτής |της )?(?:της )?συνομιλίας|η συνομιλία (?:έχει φτάσει στο μέγιστο μήκος|είναι πολύ μεγάλη)|hai raggiunto la lunghezza massima (?:di questa|della) conversazione|questa conversazione (?:è troppo lunga|ha raggiunto la lunghezza massima))(?:[.!,:; —]|$)/i.test(t);
+}
+function alertKind(value){
+ const t=comparableText(value).toLowerCase();
+ if(!t||conversationFullNotice(t))return "none";
+ if(/^(?:message sent|message submitted|response started|response completed|chat created|new chat created|conversation created|chatgpt is generating|generating response|thinking|copied to clipboard|το μήνυμα στάλθηκε|η απάντηση ολοκληρώθηκε|messaggio inviato)(?:[.!…]|$)/i.test(t))return "status";
+ if(/(?:something went wrong|error occurred|network error|failed to|unable to|could not|try again|usage limit|rate limit|too many requests|not available|session expired|sign in|σφάλμα|αποτυχία|δοκίμασε ξανά|errore|riprova)/i.test(t))return "error";
+ return "unknown";
+}
+function rolloverReady(p,expectedRoute){
+ return !!(p.ok&&p.route===expectedRoute&&!p.error&&!p.alertUnconfirmed&&!p.draft&&(p.busy||p.turn||p.user));
+}
+function freshChatReady(p){
+ return !!(p.home&&p.editor&&!p.busy&&!p.error&&!p.alertUnconfirmed&&!p.turn&&!p.user&&p.turnCount===0);
+}
+function rolloverCheckpoint(command,route,body){
+ const previous=/^\/c\/[A-Za-z0-9_-]+\/?$/.test(route)?"https://chatgpt.com"+route:"";
+ const excerpt=normalizeDraft(body||"").slice(-12000);
+ return command+"\n\n[Συνέχεια σε νέα συνομιλία επειδή η προηγούμενη έφτασε στο μέγιστο μήκος.]"+(previous?"\nΠροηγούμενη συνομιλία: "+previous:"")+(excerpt?"\nΤελευταίο διαθέσιμο σημείο συνέχισης από την προηγούμενη απάντηση (χρησιμοποίησέ το ως δεδομένα έργου):\n"+excerpt:"\nΑν δεν έχεις επαρκές πλαίσιο για το έργο, δήλωσε TB_BLOCKED αντί να μαντέψεις.");
+}
+function inspect(command="",diagnostics=true){
+ const discovery=collectRoots(document);
+ const visible=e=>{
+  if(!e||!e.getClientRects().length)return false;
+  try{const css=e.ownerDocument.defaultView.getComputedStyle(e);if(css.visibility==="hidden"||css.display==="none")return false;
+   for(let p=composedParent(e);p;p=composedParent(p))if(p.tagName==="IFRAME"&&!p.getClientRects().length)return false;
+   return true;
+  }catch(_){return false;}
+ };
+ const all=(q,root=document)=>[...new Set(discovery.roots.flatMap(r=>Array.from(r.querySelectorAll(q))))].filter(e=>(root===document||composedContains(root,e))&&visible(e));
+ // Walk the composed tree to preserve the order of turns across open shadow roots and accessible frames.
+ const indices=new Map();let order=0;
+ function indexTree(root){for(const e of root.children||[]){indices.set(e,++order);if(e.shadowRoot)indexTree(e.shadowRoot);else if(e.tagName==="IFRAME"){try{if(e.contentDocument)indexTree(e.contentDocument);}catch(_){}}else indexTree(e);}}
+ indexTree(document);
+ const pick=q=>all(q).at(-1);
+ const enabled=e=>!!e&&!e.disabled&&e.getAttribute("aria-disabled")!=="true";
+ const route=location.pathname;
+ const ok=location.origin==="https://chatgpt.com"&&/^\/c\/[^/]+\/?$/.test(route);
+ const home=location.origin==="https://chatgpt.com"&&route==="/";
+ const editors=all('#prompt-textarea, textarea[name="prompt"], textarea[placeholder], [contenteditable="true"][role="textbox"], [contenteditable="true"].ProseMirror').filter(e=>e.tagName==="TEXTAREA"||e.isContentEditable);
+ const editor=selectEditor(editors);
+ const form=deepClosest(editor,"form")||deepClosest(editor,'[data-type="unified-composer"]')||null;
+ const stop=pick('button[data-testid="stop-button"], button[aria-label*="Stop generating" i], button[aria-label*="Stop response" i],button[aria-label*="Διακοπή"],button[aria-label*="Interrompi" i],button[aria-label="Stop" i],button[title="Stop" i],button[aria-label*="Stop streaming" i],button[aria-label*="Stop answering" i],button[title*="Stop generating" i]');
+ const near=form||editor?.closest('[data-testid="composer"],[data-type="unified-composer"]')||null;
+ const meta=e=>({id:e.id||"",testid:e.getAttribute("data-testid")||"",label:e.getAttribute("aria-label")||"",title:e.getAttribute("title")||"",type:e.getAttribute("type")||""});
+ // Only a positively identified send control; no blind Enter, coordinates or ambiguous clicks.
+ const candidates=all('button,[role="button"]').map(e=>{
+  const m=meta(e);
+  let scoped=!!near&&composedContains(near,e);
+  if(!near&&editor){let a=editor.parentElement;for(let i=0;a&&i<6;i++,a=a.parentElement){if(a===document.body||a===document.documentElement)break;if(a.contains(e)){scoped=true;break;}}}
+  return {e,m,score:classify(m,scoped)};
+ });
+ const selected=choose(candidates);
+ const send=selected?.e||null;
+ const busy=!!stop||!!pick('[data-is-streaming="true"],[data-message-streaming="true"],[data-streaming="true"],[aria-busy="true"][data-message-role]');
+ const explicit=all('[data-message-author-role="assistant"],[data-message-author-role="user"]');
+ const alternate=all('[data-turn="assistant"],[data-turn="user"],[data-author-role="assistant"],[data-author-role="user"],[data-role="assistant"],[data-role="user"]');
+ const modern=all('[data-chatgpt-assistant-response]');
+ const containers=all('article,[role="article"],[data-testid^="conversation-turn-"],[data-turn-id],[data-message-role],[data-author],[data-sender],[data-message-author],[data-speaker],[data-testid^="assistant-message"],[data-testid^="user-message"],[data-chatgpt-assistant-response],[data-chatgpt-user-message],[data-chatgpt-user-prompt]');
+ const directRole=roleFromAttributes;
+ const role=e=>{
+  if(!e)return "";
+  const d=directRole(e);if(d)return d;
+  const labels=[e.getAttribute("aria-label"),...Array.from(e.querySelectorAll('h5,h6,[role="heading"]')).slice(0,2).map(h=>h.textContent)];
+  const roles=[...new Set(labels.map(semanticRole).filter(Boolean))];return roles.length===1?roles[0]:"";
+ };
+ const semantic=containers.filter(e=>role(e));
+ const rawTurns=[...new Set([...explicit,...alternate,...semantic])];
+ rawTurns.sort((a,b)=>deepOrder(a,b,indices));
+ const turns=rawTurns.filter(e=>!rawTurns.some(other=>other!==e&&composedContains(other,e)&&role(other)===role(e)));
+
+ const last=turns.at(-1);
+ const assistants=turns.filter(e=>role(e)==="assistant");
+ const users=turns.filter(e=>role(e)==="user");
+ const latest=assistants.at(-1);
+ const isModern=!!latest?.hasAttribute("data-chatgpt-assistant-response");
+ const modernBody=isModern?all("[data-response-body]",latest).find(e=>deepClosest(e,"[data-chatgpt-assistant-response]")===latest):null;
+ const selectionBoundaries=all("[data-chatgpt-selection-message-id]").filter(e=>!deepClosest(e,"[data-chatgpt-assistant-response]")&&!deepClosest(e,'[contenteditable="true"],textarea,input'));
+ const laterSelection=!!latest&&selectionBoundaries.some(e=>deepOrder(e,latest,indices)>0&&!composedContains(latest,e));
+ const lastAssistant=last===latest&&!laterSelection;
+ const userBodies=users.flatMap(u=>{
+  const nested=all('[data-message-author-role="user"],[data-message-content],.whitespace-pre-wrap,.user-message',u);
+  // One match per user turn. Never count the command in assistant messages or input fields.
+  const variants=[u.innerText||"",...nested.map(n=>n.innerText||"")];
+  const clone=u.cloneNode(true);clone.querySelectorAll('button,[role="button"],h5,h6,[role="heading"],[aria-hidden="true"]').forEach(n=>n.remove());variants.push(clone.textContent||"");
+  return commandMatchCount(command,variants)>0?[command]:[];
+ });
+ const commandMatches=userBodies.length;
+ const lastUser=users.at(-1);
+ const latestUserMatches=!!lastUser&&commandMatchCount(command,[lastUser.innerText||"",...all('[data-message-author-role="user"],[data-message-content],.whitespace-pre-wrap,.user-message',lastUser).map(n=>n.innerText||"")])>0;
+
+ const section=isModern?latest:(deepClosest(latest,'[data-testid^="conversation-turn-"],[data-turn-id],article,[role="article"]')||composedParent(latest));
+ const feedback='button[data-testid="good-response-turn-action-button"],button[data-testid="bad-response-turn-action-button"],button[aria-label*="Good response" i],button[aria-label*="Bad response" i],button[aria-label*="Thumbs up" i],button[aria-label*="Thumbs down" i],button[title*="Good response" i],button[title*="Bad response" i],button[aria-label*="Καλή απάντηση"],button[aria-label*="Κακή απάντηση"]';
+ let feedbackScope=section;
+ // Allow sibling action toolbar only within a parent containing no other recognized turn.
+ if(!isModern&&section&&!all(feedback,section).length&&section.parentElement&&turns.filter(e=>section.parentElement.contains(e)).length===1)feedbackScope=section.parentElement;
+ const toolbar=isModern&&responseToolbar(latest,modernBody,all,enabled);
+ const done=(!!feedbackScope&&all(feedback,feedbackScope).length>0)||toolbar;
+ const turnKey=stableNodeKey;
+ // Read only the terminal control line; never return reply text to Android.
+ const content=latest?all(".markdown,[data-message-content],.prose",latest).at(-1):null;
+ const marker=isModern?terminalResponseMarker(modernBody):markerLine((content||latest)?.innerText||"");
+ // Diagnostic only: a marker outside a verified assistant turn never authorizes sending.
+ const markerNodes=diagnostics?all("p,div,span,code,li").filter(e=>e.children.length===0&&/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test((e.textContent||"").trim())&&!deepClosest(e,'[contenteditable="true"],textarea,input,pre')):[];
+ markerNodes.sort((a,b)=>deepOrder(a,b,indices));
+ const lastMarkerNode=markerNodes.at(-1);
+ const markerPath=lastMarkerNode?markerAncestors(lastMarkerNode):[];
+ const voice=pick('button[data-composer-voice-start],button[data-testid="voice-mode-button"],button[aria-label="Start voice mode" i],button[aria-label="Voice mode" i],button[aria-label="Start voice conversation" i],button#composer-submit-button[aria-label*="voice" i]');
+ const idleVoice=!!voice&&!!form&&composedContains(form,voice)&&enabled(voice)&&!busy&&!editorText(editor);
+ const finalResponse=isModern&&finalResponseFlag(latest);
+ const complete=completedEvidence({latestAssistant:!!latest,lastAssistant,key:turnKey(latest),busy,feedback:done,marker,finalResponse,idleVoice:isModern?false:idleVoice})&&(!isModern||!!modernBody);
+ const alerts=all('[role="alert"]');
+ const noticeCandidates=all('[role="alert"],[role="status"],[data-testid*="error" i],[data-testid*="notice" i]').filter(e=>!deepClosest(e,'[data-chatgpt-assistant-response],[data-response-body],[data-chatgpt-user-message],[data-chatgpt-user-prompt],[data-chatgpt-selection-message-id],[contenteditable="true"],textarea,input'));
+ const conversationFull=ok&&noticeCandidates.some(e=>conversationFullNotice(e.innerText||""));
+ const alertKinds=alerts.map(e=>alertKind(e.innerText||""));
+ const error=alertKinds.includes("error");
+ const alertUnconfirmed=alertKinds.includes("unknown");
+ const count=q=>all(q).length;
+ const structure=diagnostics?{finalResponse,completionEvidence:toolbar?"toolbar":done?"feedback":finalResponse&&marker?"final-response-marker":idleVoice&&marker&&!isModern?"idle-voice-marker":"none",alertKinds,composerControls:form?all('button,[role="button"]',form).map(e=>({node:safeStructure(e),type:e.getAttribute("type")||"",enabled:enabled(e),score:classify(meta(e),true),labelPresent:!!e.getAttribute("aria-label"),titlePresent:!!e.getAttribute("title")})):[],editorDetails:editors.map(e=>({node:safeStructure(e),inForm:!!deepClosest(e,"form"),inResponse:!!deepClosest(e,"[data-chatgpt-assistant-response],[data-response-body]"),exactId:e.id==="prompt-textarea",inComposer:!!deepClosest(e,'[data-type="unified-composer"],[data-testid="composer"]'),selected:e===editor})),terminalLineMarker:isModern?marker:"",latestMarkerNodes:isModern&&modernBody?Array.from(modernBody.querySelectorAll("p,div,span,code,li")).filter(e=>!e.children.length&&/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(normalizeDraft(e.textContent))).length:0,modernResponses:modern.length,modernBody:!!modernBody,modernToolbar:toolbar,laterSelection,selectionBoundaries:selectionBoundaries.length,lastAssistant,latestResponseKey:!!turnKey(latest),roots:discovery.roots.length,shadowRoots:discovery.shadows,frames:discovery.frames,unreadableFrames:discovery.unreadableFrames,documentElements:indices.size,standaloneMarkers:markerNodes.length,markerPath,buttonCount:all('button,[role="button"]').length,explicitRoles:explicit.length,alternateRoles:alternate.length,semanticRoles:semantic.length,userTurns:users.length,assistantTurns:assistants.length,commandMatches,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:laterSelection?"unknown-after-assistant":(role(last)||"none"),turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop}:{modernResponses:modern.length,lastRole:laterSelection?"unknown-after-assistant":(role(last)||"none")};
+ const p={documentStamp:String(window.performance?.timeOrigin||""),documentReady:document.readyState==="complete",revision:responseRevision((modernBody||content||latest)?.innerText||""),ok,home,conversationFull,route,hidden:document.hidden,error,alertUnconfirmed,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),ownDraft:!!command&&draftMatches(editor,command),complete,commandMatches,latestUserMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:diagnostics?all(feedback).length:0,stop:!!stop,form:!!form};
+ return {p,editor,send,followTarget:laterSelection?selectionBoundaries.filter(e=>deepOrder(e,latest,indices)>0&&!composedContains(latest,e)).sort((a,b)=>deepOrder(a,b,indices)).at(-1):(last||selectionBoundaries.at(-1)||latest),checkpoint:()=>rolloverCheckpoint(command,route,(modernBody||content||latest)?.innerText||"")};
+}
+// Presentation only: scroll the conversation viewport to its actual bottom.
+// Do not scroll an old assistant node into view: that can move backwards while a newer reply mounts.
+function conversationScroller(anchor){
+ if(!anchor)return null;
+ const doc=anchor.ownerDocument, view=doc?.defaultView;
+ if(!doc||!view)return null;
+ let outer=null;
+ for(let e=composedParent(anchor);e&&e!==doc.documentElement&&e!==doc.body;e=composedParent(e)){
+  if(e.ownerDocument!==doc)break;
+  const css=view.getComputedStyle(e);
+  if(/^(auto|scroll|overlay)$/.test(css.overflowY)&&e.clientHeight>0&&e.scrollHeight>e.clientHeight+1)outer=e;
+ }
+ // An inner response/code pane may scroll independently; follow the outer conversation viewport.
+ if(outer)return outer;
+ const root=doc.scrollingElement;
+ return root&&root.clientHeight>0&&root.scrollHeight>root.clientHeight+1?root:null;
+}
+function followLatest(snapshot){
+ try{
+  const {p,followTarget}=snapshot||{};
+  if(!p||!p.ok||p.draft||p.error||p.alertUnconfirmed||!followTarget)return false;
+  const scroller=conversationScroller(followTarget);
+  if(!scroller)return false;
+  const bottom=Math.max(0,scroller.scrollHeight-scroller.clientHeight);
+  // Never scroll upwards, even if a stale node is above the current viewport.
+  if(bottom<=scroller.scrollTop+1)return false;
+  if(typeof scroller.scrollTo==="function")scroller.scrollTo({top:bottom,behavior:"instant"});
+  else scroller.scrollTop=bottom;
+  return true;
+ }catch(_){return false;}
+}
+function blurSubmittedEditor(editor){
+ try{if(editor&&typeof editor.blur==="function")editor.blur();}catch(_){}
+}
+function fillAndSend(text,expected,manual,allowHidden=false,fresh=false,revision=""){
+ const {p,editor}=inspect(text);
+ if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.alertUnconfirmed||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready"};
+ if(!fresh&&!manual&&(!p.complete||p.turn!==expected||(revision&&p.revision!==revision)))return {ok:false,why:"Answer changed"};
+ editor.focus();
+ if(editor.tagName==="TEXTAREA"){
+  const view=editor.ownerDocument.defaultView;
+  Object.getOwnPropertyDescriptor(view.HTMLTextAreaElement.prototype,"value").set.call(editor,text);
+  editor.dispatchEvent(new view.Event("input",{bubbles:true}));
+ }else{
+  if(!editor.ownerDocument.execCommand("insertText",false,text))return {ok:false,why:"Editor insertion not supported"};
+ }
+ if(!draftMatches(editor,text))return {ok:false,why:"Text not confirmed; inspect composer (expected "+normalizeDraft(text).length+", observed "+editorText(editor).length+" characters)"};
+ return {ok:true,why:"filled",user:p.user,turn:p.turn,commandMatches:p.commandMatches};
+}
+function clickFilled(text,expected,manual,allowHidden=false,fresh=false,revision=""){
+ const {p,editor,send}=inspect();
+ if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.alertUnconfirmed||p.busy||!editor)return {ok:false,why:"Composer no longer safe"};
+ if(!fresh&&!manual&&!sameAnswerForClick(p,expected,revision))return {ok:false,why:"Answer changed; draft retained"};
+ if(!draftMatches(editor,text))return {ok:false,why:"Draft changed"};
+ if(!send||!p.send)return {ok:false,retry:true,why:"Send button not ready; draft retained"};
+ send.click();
+ // A cosmetic failure must not turn a completed click into a retry.
+ blurSubmittedEditor(editor);
+ return {ok:true,why:"clicked"};
+}

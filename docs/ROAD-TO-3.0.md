@@ -10,3 +10,5 @@ Review hardening: merge max counters from native state into asynchronous engine 
 
 ## Performance phase
 Full probe memoizes queries and per-scan visibility/roles, eliminates quadratic nested-turn deduplication. During confirmed busy view, observer-based read-only sampling may replace full scans for at most 20 seconds; no receipt or send authority. Mutation and height growth reset busy age; external scroll tracked independently; own scroll excluded. Full probe remains mandatory on busy loss, alert, draft, route/document change, recovery, visibility gap. WebView latency and device gains not yet measured.
+
+Performance QA: baseline probe pinned in androidTest assets only (6e5a4a3). Real WebView benchmark uses 100/500/1000 assistant responses and equal user turns, reports median of three full reads per version and median of 20 lightweight reads, compares turn/command counts, checks no sends. New expected Android total 169. Actual timings pending emulator execution. Observer is disposed on stop; scrolling is reported independently from content growth.

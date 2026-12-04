@@ -226,6 +226,17 @@ public class RuntimeStateTest {
   assertTrue(n.hungReload(2,2,180000,45000,t+300000));
  }
 
+ @Test public void lightLaneBoundedAndNeverUsedInRecovery(){
+  assertTrue(ViewHealth.useLightLane(true,false,true,100,20099));
+  assertFalse(ViewHealth.useLightLane(true,false,true,100,20100));
+  assertFalse(ViewHealth.useLightLane(false,false,true,100,200));
+  assertFalse(ViewHealth.useLightLane(true,true,true,100,200));
+  assertFalse(ViewHealth.useLightLane(true,false,false,100,200));
+  assertFalse(ViewHealth.useLightLane(true,false,true,-1,200));
+  assertFalse(ViewHealth.useLightLane(true,false,true,200,100));
+  assertTrue(ViewHealth.recentActivitySample(100,10100));
+  assertFalse(ViewHealth.recentActivitySample(100,10101));
+ }
  @Test public void initialRecoveryRequiresNoAttemptAndStableIdentity(){
   assertTrue(NightRecovery.initial(true,true,true,0,0,0,false,"","user:stable","","",false));
   assertTrue(NightRecovery.initial(true,true,true,0,0,0,false,"","","message:stable","partial",true));

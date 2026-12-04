@@ -177,6 +177,50 @@ public class ScreenOffTest {
    }finally{ui(()->activity.stop("QA ended"));}
   }
  }
+ @Test public void testObserverActivityAndOwnScrollIsolation()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   try{
+    loadEnduranceFixture("qa-observer",true);
+    eval("(()=>{const a=document.querySelector('article'),v=document.createElement('div');v.id='qa-scroll';v.style.cssText='height:160px;overflow-y:auto';a.before(v);v.appendChild(a);const pending=document.createElement('div');pending.id='qa-pending';pending.style.height='1400px';pending.textContent='Pending';v.appendChild(pending);return true;})()");
+    assertEquals("true",eval("(function(){"+activity.probe+"\nwindow.qaInitial=sampleActivity(inspect('',false),true);return qaInitial.valid;})()"));
+    assertEquals("Own scroll is not new activity","true",eval("(()=>{const p=window.__loopchatActivity.sample(false);return p.valid&&p.scroll===qaInitial.scroll&&p.content===qaInitial.content;})()"));
+    assertEquals("true",eval("(()=>{document.getElementById('qa-pending').style.height='2000px';const p=window.__loopchatActivity.sample(false);return p.height>qaInitial.height;})()"));
+    assertEquals("true",eval("(()=>{document.getElementById('qa-scroll').scrollTop=10;const p=window.__loopchatActivity.sample(false);return p.scroll>qaInitial.scroll;})()"));
+    assertEquals("true",eval("(()=>{document.getElementById('qa-pending').textContent='New tool result';const p=window.__loopchatActivity.sample(false);return p.content>qaInitial.content;})()"));
+    assertEquals("false",eval("document.getElementById('qa-busy').remove();window.__loopchatActivity.sample(false).valid"));
+    assertEquals("0",eval("window.qaSends"));
+    android.util.Log.i("LoopChatQA","ACTIVITY_NO_SEND_PASS");
+   }finally{ui(()->activity.stop("QA ended"));}
+  }
+ }
+ @Test public void testLargeConversationPerformance()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   try{
+    loadEnduranceFixture("qa-performance",true);
+    String baseline;
+    try(java.io.InputStream in=InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("performance-baseline.js");java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);baseline=out.toString("UTF-8");}
+    for(int count:new int[]{100,500,1000}){
+     eval("(()=>{document.querySelectorAll('#qa-large,article').forEach(e=>e.remove());const v=document.createElement('div');v.id='qa-large';v.style.cssText='height:320px;overflow-y:auto';const f=document.createDocumentFragment();for(let i=0;i<"+count+";i++){const u=document.createElement('article');u.setAttribute('data-message-author-role','user');u.setAttribute('data-message-id','u'+i);u.textContent='continue';const a=document.createElement('article');a.setAttribute('data-message-author-role','assistant');a.setAttribute('data-message-id','a'+i);a.innerHTML='<div class=markdown><p>Example response '+i+'</p><p>TB_CONTINUE</p></div>';f.append(u,a);}v.append(f);document.body.prepend(v);return true;})()");
+     String measure="\nconst times=[];let p;for(let i=0;i<3;i++){let t=performance.now();p=inspect('continue',false).p;times.push(performance.now()-t);}times.sort((a,b)=>a-b);return {median:times[1],turnCount:p.turnCount,matches:p.commandMatches,busy:p.busy};";
+     org.json.JSONObject old=benchmarkEval("(function(){"+baseline+measure+"})()");
+     org.json.JSONObject fresh=benchmarkEval("(function(){"+activity.probe+measure+"})()");
+     assertEquals(count*2,old.optInt("turnCount"));assertEquals(old.optInt("turnCount"),fresh.optInt("turnCount"));assertEquals(old.optInt("matches"),fresh.optInt("matches"));assertTrue(fresh.optBoolean("busy"));
+     org.json.JSONObject light=benchmarkEval("(function(){"+activity.probe+"\nconst a=sampleActivity(inspect('continue',false),false);const times=[];for(let i=0;i<20;i++){const t=performance.now();if(!lightActivity(false).valid)return {valid:false};times.push(performance.now()-t);}times.sort((a,b)=>a-b);return {valid:a.valid,median:times[10]};})()");
+     assertTrue(light.optBoolean("valid"));assertEquals("0",eval("window.qaSends"));
+     android.util.Log.i("LoopChatQA","PERF_BENCHMARK turns="+count+" oldMs="+old.optDouble("median")+" fullMs="+fresh.optDouble("median")+" lightMs="+light.optDouble("median"));
+    }
+    android.util.Log.i("LoopChatQA","PERF_BENCHMARK_PASS");
+   }finally{ui(()->activity.stop("QA ended"));}
+  }
+ }
+ private org.json.JSONObject benchmarkEval(String code)throws Exception{
+  AtomicReference<String> result=new AtomicReference<>("");CountDownLatch done=new CountDownLatch(1);
+  ui(()->activity.web.evaluateJavascript(code,v->{result.set(v);done.countDown();}));
+  assertTrue("Benchmark WebView timeout",done.await(120,TimeUnit.SECONDS));
+  return new org.json.JSONObject(result.get());
+ }
  @Test public void testForcedDozeThenResumeWithoutReplay()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);PowerManager pm=activity.getSystemService(PowerManager.class);

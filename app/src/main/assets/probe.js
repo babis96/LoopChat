@@ -198,7 +198,7 @@ function inspect(command="",diagnostics=true){
  };
  const visible=e=>{if(!visibilityCache.has(e))visibilityCache.set(e,visibleUncached(e));return visibilityCache.get(e);};
  const queryCache=new Map();
- const all=(q,root=document)=>{if(!queryCache.has(q))queryCache.set(q,[...new Set(discovery.roots.flatMap(r=>Array.from(r.querySelectorAll(q))))].filter(visible));const matches=queryCache.get(q);return root===document?matches:matches.filter(e=>composedContains(root,e));};
+ const all=(q,root=document)=>{if(!root)return [];if(root!==document&&discovery.roots.length===1){return [...(root.matches?.(q)?[root]:[]),...Array.from(root.querySelectorAll(q))].filter(visible);}if(!queryCache.has(q))queryCache.set(q,[...new Set(discovery.roots.flatMap(r=>Array.from(r.querySelectorAll(q))))].filter(visible));const matches=queryCache.get(q);return root===document?matches:matches.filter(e=>composedContains(root,e));};
  // Walk the composed tree to preserve the order of turns across open shadow roots and accessible frames.
  const indices=new Map();let order=0;
  function indexTree(root){for(const e of root.children||[]){indices.set(e,++order);if(e.shadowRoot)indexTree(e.shadowRoot);else if(e.tagName==="IFRAME"){try{if(e.contentDocument)indexTree(e.contentDocument);}catch(_){}}else indexTree(e);}}
@@ -365,13 +365,14 @@ function installActivityWatch(snapshot){
  const p=snapshot.p, anchor=snapshot.followTarget, stop=snapshot.stop, editor=snapshot.editor;
  const root=conversationScroller(anchor);
  const old=window.__loopchatActivity;
+ if(!p.ok||!p.busy||p.draft||p.error||p.alertUnconfirmed){old?.dispose?.();window.__loopchatActivity=null;return null;}
  if(old&&old.root===root&&old.anchor===anchor&&old.stop===stop&&old.editor===editor&&old.route===p.route&&old.stamp===p.documentStamp&&root?.isConnected)return old;
  old?.dispose?.();
  window.__loopchatActivity=null;
  if(!p.ok||!p.busy||!root||!anchor||!stop||!editor||!root.isConnected||!anchor.isConnected||!root.contains(anchor)||typeof MutationObserver==="undefined")return null;
  let content=0,scroll=0,lastTop=root.scrollTop,dirty=false,resize=0;
  const route=p.route,stamp=p.documentStamp,key=stamp+":"+((window.__loopchatActivitySerial=(window.__loopchatActivitySerial||0)+1));
- const tail=e=>{if(!e)return false;const n=e.nodeType===3?e.parentElement:e;if(!n||!root.contains(n)||n===editor||editor.contains(n))return false;
+ const tail=e=>{if(!e)return false;const n=e.nodeType===3?e.parentElement:e;if(!n||!root.contains(n)||n===editor||editor.contains(n)||deepClosest(n,'form,[data-testid="composer"],[data-type="unified-composer"]'))return false;
   return n===anchor||anchor.contains(n)||!!(anchor.compareDocumentPosition(n)&4);
  };
  const records=items=>{for(const r of items){if(r.type==="characterData"&&tail(r.target)){dirty=true;break;}
