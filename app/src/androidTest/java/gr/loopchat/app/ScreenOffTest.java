@@ -94,6 +94,36 @@ public class ScreenOffTest {
   }
  }
 
+ @Test public void testBackgroundWhileScreenOn()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   final String url="https://chatgpt.com/c/loopchat-background-qa";
+   PowerManager pm=activity.getSystemService(PowerManager.class);
+   try{
+    ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.stopLoading();
+     activity.web.setWebViewClient(new android.webkit.WebViewClient(){
+      @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView v,android.webkit.WebResourceRequest r){
+       byte[] bytes=(r.isForMainFrame()&&url.equals(r.getUrl().toString())?FIXTURE:"").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+       return new android.webkit.WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream(bytes));
+      }
+     });activity.web.loadUrl(url);
+    });
+    long until=SystemClock.elapsedRealtime()+30000;boolean ready=false;
+    while(SystemClock.elapsedRealtime()<until){if("true".equals(eval("document.readyState==='complete' && typeof window.qaSends==='number' && location.pathname==='/c/loopchat-background-qa'"))&&onUi(()->url.equals(activity.web.getUrl()))){ready=true;break;}SystemClock.sleep(300);}
+    assertTrue("Offline background fixture ready",ready);
+    ui(()->{activity.background.setChecked(true);activity.strict.setChecked(true);activity.begin();activity.moveTaskToBack(true);});
+    until=SystemClock.elapsedRealtime()+15000;
+    while(SystemClock.elapsedRealtime()<until&&!onUi(()->!activity.foreground&&activity.backgroundAllowed()))SystemClock.sleep(100);
+    assertTrue("Service runs after immediate app switch",onUi(()->!activity.foreground&&activity.backgroundAllowed()));
+    until=SystemClock.elapsedRealtime()+60000;
+    while(SystemClock.elapsedRealtime()<until&&onUi(()->activity.active()))SystemClock.sleep(250);
+    assertTrue("Screen remains on",pm.isInteractive());
+    assertFalse("Terminal response stops background loop",onUi(()->activity.active()));
+    assertTrue("Exactly one confirmed send",onUi(()->activity.state.optInt("count")==1&&activity.state.optInt("confirmed")==1));
+    assertEquals("1",eval("window.qaSends"));
+   }finally{shell("am start -n gr.loopchat.app/.MainActivity");ui(()->activity.stop("QA ended"));}
+  }
+ }
  @Test public void testLockedSameRouteRecoveryDoesNotReplayOldReply()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);
