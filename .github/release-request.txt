@@ -1,3 +1,3 @@
-LoopChat 2.2.1-classic (versionCode 45)
-Candidate e7c3fbaace6f383fc07d96a12468a5c3c503694c: wake lease watchdog, adaptive scrolling, RAM signals, network downtime recovery budget, bounded read-only retry and 155 Android tests.
-Local ViewHealth Java test: 57621 assertions PASS over simulated 12 hours. Android build and emulator QA pending. Same package and permanent certificate; public standard runners only. No live-device endurance certification.
+LoopChat 2.2.2-classic (versionCode 46)
+Single consolidated endurance candidate: transient same-route read recovery, offline inspection invalidation, stale callback watchdog, background notification counters, 156 Android tests.
+New build and QA required; same application ID and permanent signing certificate. No live-device endurance certification.

@@ -106,6 +106,13 @@ public class RuntimeStateTest {
   assertFalse(ViewHealth.retryInvalidRead(0));assertTrue(ViewHealth.retryInvalidRead(1));
   assertTrue(ViewHealth.retryInvalidRead(3));assertFalse(ViewHealth.retryInvalidRead(4));
  }
+ @Test public void enduranceReadFailuresAndTransientErrors(){
+  assertFalse(ViewHealth.delayedReadLimit(3,180000));assertFalse(ViewHealth.delayedReadLimit(4,179999));assertTrue(ViewHealth.delayedReadLimit(4,180000));assertFalse(ViewHealth.delayedReadLimit(4,-1));
+  assertTrue(ViewHealth.transientLoadError(-2));assertTrue(ViewHealth.transientLoadError(-6));assertTrue(ViewHealth.transientLoadError(-7));assertTrue(ViewHealth.transientLoadError(-8));
+  assertFalse(ViewHealth.transientLoadError(-11));assertFalse(ViewHealth.transientLoadError(-9));
+  assertTrue(ViewHealth.transientHttpError(502));assertTrue(ViewHealth.transientHttpError(503));assertTrue(ViewHealth.transientHttpError(504));
+  assertFalse(ViewHealth.transientHttpError(401));assertFalse(ViewHealth.transientHttpError(403));assertFalse(ViewHealth.transientHttpError(429));
+ }
  @Test public void freshnessIsNotCompletion(){
   ViewHealth h=new ViewHealth();assertEquals(-1L,h.inspectionAge(1000));
   h.observed(1000);assertEquals(2000L,h.inspectionAge(3000));
