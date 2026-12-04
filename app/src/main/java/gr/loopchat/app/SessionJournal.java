@@ -57,6 +57,48 @@ final class SessionJournal {
   put(st,"running",false);put(st,"route",route);put(st,"phase","PAUSED");put(st,"pending",true);put(st,"sentTurn","");put(st,"sentUser","");put(st,"sentMatches",0);put(st,"sentAt",0);put(st,"operationStage","HANDOFF_REVIEWED");
   return st;
  }
+ /** Explicit, read-only reconciliation of a dynamic click after a restart. No replay. */
+ static boolean dynamicReviewable(JSONObject snapshot,String route){
+  if(snapshot==null||route==null||!route.matches("/c/[A-Za-z0-9_-]+/?")||!recoverable(snapshot,route))return false;
+  JSONObject s=snapshot.optJSONObject("state");
+  int count=s.optInt("count"),confirmed=s.optInt("confirmed");
+  String phase=s.optString("phase"),stage=s.optString("operationStage");
+  return !snapshot.optBoolean("active")&&!"COMPLETED".equals(phase)&&!"STOPPED".equals(phase)&&
+   s.optBoolean("configDynamic")&&s.optBoolean("sentDynamic")&&count>0&&confirmed==count-1&&
+   s.optInt("lastConfirmedAttempt")==confirmed&&(s.optBoolean("pending")||s.optBoolean("waitingNew"))&&
+   ("CLICK_OBSERVED".equals(stage)||"CLICK_REQUESTED".equals(stage))&&
+   !s.optString("sentTurn").isEmpty()&&!s.optString("sentRevision").isEmpty()&&
+   s.optString("sentPromptDigest").matches("[a-f0-9]{64}");
+ }
+ static boolean dynamicReviewObservation(JSONObject snapshot,String route,JSONObject p){
+  if(!dynamicReviewable(snapshot,route)||p==null)return false;
+  JSONObject s=snapshot.optJSONObject("state");
+  String turn=p.optString("turn"),rev=p.optString("revision"),marker=p.optString("marker");
+  return route.equals(p.optString("route"))&&p.optBoolean("ok")&&p.optBoolean("documentReady")&&
+   !p.optString("documentStamp").isEmpty()&&p.optBoolean("complete")&&p.optBoolean("editor")&&
+   !p.optBoolean("hidden")&&!p.optBoolean("busy")&&!p.optBoolean("draft")&&!p.optBoolean("error")&&
+   !p.optBoolean("alertUnconfirmed")&&!p.optBoolean("conversationFull")&&
+   !turn.isEmpty()&&!turn.startsWith("mounted:")&&!turn.equals(s.optString("sentTurn"))&&
+   !rev.isEmpty()&&!rev.equals(s.optString("sentRevision"))&&
+   ("TB_COMPLETE".equals(marker)||"TB_BLOCKED".equals(marker)||("TB_CONTINUE".equals(marker)&&p.optBoolean("validNextPrompt")));
+ }
+ static boolean sameDynamicReview(JSONObject a,JSONObject b){
+  if(a==null||b==null)return false;
+  for(String k:new String[]{"route","documentStamp","turn","revision","marker"})if(a.optString(k).isEmpty()||!a.optString(k).equals(b.optString(k)))return false;
+  return true;
+ }
+ static JSONObject reconciledDynamicState(JSONObject snapshot,String route,JSONObject first,JSONObject second){
+  if(!dynamicReviewObservation(snapshot,route,first)||!dynamicReviewObservation(snapshot,route,second)||!sameDynamicReview(first,second))throw new IllegalArgumentException("Unverified dynamic response");
+  try{
+   JSONObject s=new JSONObject(snapshot.getJSONObject("state").toString());
+   put(s,"confirmed",s.optInt("count"));put(s,"lastConfirmedAttempt",s.optInt("count"));
+   put(s,"pending",false);put(s,"waitingNew",false);put(s,"running",false);put(s,"phase","PAUSED");
+   put(s,"operationStage","ACK_OBSERVED");put(s,"receiptEvidence","user_reviewed_response");
+   put(s,"recoveryGuard",false);put(s,"initialRecovery",false);put(s,"receiptCandidateTurn","");put(s,"receiptCandidateRevision","");put(s,"receiptCandidateAt",0);
+   for(String k:new String[]{"stableSince","unknownSince","staleSince","alertSince","busySince"})put(s,k,0);
+   return s;
+  }catch(JSONException e){throw new IllegalStateException(e);}
+ }
  static boolean ambiguous(JSONObject snapshot){
   JSONObject s=snapshot.optJSONObject("state");
   return snapshot.optInt("phase")!=0||(s!=null&&(s.optBoolean("pending")||(s.optBoolean("waitingNew")&&s.optInt("lastConfirmedAttempt")<s.optInt("count"))));

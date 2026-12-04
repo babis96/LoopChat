@@ -33,6 +33,40 @@ public class SessionJournalTest {
   for(int i=0;i<155;i++)assertTrue(journal.save(b,"/c/qa-b",state(i,false),0,0,"EVENT_"+i,true));
   assertEquals(150,journal.load().getJSONArray("events").length());assertEquals(2,journal.archive().length());
  }
+ private JSONObject dynamicSnapshot()throws Exception{
+  String route="/c/dynamic-review";
+  JSONObject s=state(3,true).put("phase","PAUSED").put("configDynamic",true).put("sentDynamic",true)
+   .put("lastConfirmedAttempt",2).put("operationStage","CLICK_OBSERVED").put("sentTurn","message:old")
+   .put("sentRevision","old-revision").put("sentPromptDigest",SessionJournal.digest("private prompt"));
+  assertTrue(journal.save("dynamic-review",route,s,0,0,"STOP",false));return journal.load();
+ }
+ private JSONObject completedReview()throws Exception{
+  return new JSONObject().put("route","/c/dynamic-review").put("ok",true).put("documentReady",true)
+   .put("documentStamp","doc-new").put("complete",true).put("editor",true).put("turn","message:new")
+   .put("revision","new-revision").put("marker","TB_CONTINUE").put("validNextPrompt",true);
+ }
+ @Test public void dynamicReviewPreservesCountersWithoutSending()throws Exception{
+  JSONObject saved=dynamicSnapshot(),p=completedReview();
+  assertTrue(SessionJournal.dynamicReviewable(saved,"/c/dynamic-review"));
+  JSONObject reviewed=SessionJournal.reconciledDynamicState(saved,"/c/dynamic-review",p,p);
+  assertEquals(3,reviewed.optInt("count"));assertEquals(3,reviewed.optInt("confirmed"));
+  assertFalse(reviewed.optBoolean("running"));assertFalse(reviewed.optBoolean("pending"));
+  assertEquals("user_reviewed_response",reviewed.optString("receiptEvidence"));
+  assertFalse(reviewed.toString().contains("private prompt"));assertEquals(2,saved.getJSONObject("state").optInt("confirmed"));
+  assertTrue(journal.save("dynamic-review","/c/dynamic-review",reviewed,0,0,"DYNAMIC_RECEIPT_REVIEWED",false));
+  assertFalse(SessionJournal.ambiguous(journal.load()));assertFalse(SessionJournal.dynamicReviewable(journal.load(),"/c/dynamic-review"));
+ }
+ @Test public void dynamicReviewRejectsStaleOrUnsafeObservations()throws Exception{
+  JSONObject saved=dynamicSnapshot(),p=completedReview();String route="/c/dynamic-review";
+  assertFalse(SessionJournal.dynamicReviewable(saved,"/c/other"));
+  for(String k:new String[]{"busy","draft","error","hidden","alertUnconfirmed","conversationFull"})assertFalse(SessionJournal.dynamicReviewObservation(saved,route,new JSONObject(p.toString()).put(k,true)));
+  assertFalse(SessionJournal.dynamicReviewObservation(saved,route,new JSONObject(p.toString()).put("validNextPrompt",false)));
+  assertFalse(SessionJournal.dynamicReviewObservation(saved,route,new JSONObject(p.toString()).put("turn","message:old")));
+  assertFalse(SessionJournal.dynamicReviewObservation(saved,route,new JSONObject(p.toString()).put("revision","old-revision")));
+  assertFalse(SessionJournal.sameDynamicReview(p,new JSONObject(p.toString()).put("documentStamp","other")));
+  try{SessionJournal.reconciledDynamicState(saved,route,p,new JSONObject(p.toString()).put("turn","message:changed"));fail("Changed answer");}catch(IllegalArgumentException expected){}
+  saved.getJSONObject("state").put("operationStage","PREPARED");assertFalse(SessionJournal.dynamicReviewable(saved,route));
+ }
  @Test public void testCommandFingerprint(){assertEquals(SessionJournal.digest("test"),SessionJournal.digest("test"));assertFalse(SessionJournal.digest("test").equals(SessionJournal.digest("other")));}
 
  @Test public void testQueueDueAndDone()throws Exception{

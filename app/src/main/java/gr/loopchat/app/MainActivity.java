@@ -448,11 +448,48 @@ public class MainActivity extends Activity {
   if(background.isChecked()&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);status.setText("Επίτρεψε ειδοποιήσεις και πάτησε ξανά Έναρξη");return;}
   String route=Uri.parse(web.getUrl()).getPath();JSONObject saved=journal.loadForRoute(route);JSONObject last=journal.load();
   if(SessionJournal.handoffReviewable(last,route)&&compatibleSession(last)){reviewHandoff(last,route);return;}
+  if(SessionJournal.dynamicReviewable(saved,route)&&compatibleSession(saved)){reviewDynamicReceipt(saved,route);return;}
   if(SessionJournal.recoverable(saved,route)&&compatibleSession(saved)&&!terminalSession(saved)){
    new AlertDialog.Builder(this).setTitle("Αποθηκευμένη συνεδρία").setMessage(SessionJournal.ambiguous(saved)?"Υπάρχει αμφίβολη αποστολή. Η ανάκτηση θα περιμένει απόδειξη παραλαβής, χωρίς επανάληψη.":"Συνέχιση με τον προηγούμενο μετρητή και την κατάσταση του έργου;").setPositiveButton("Συνέχεια",(d,w)->startSession(saved)).setNeutralButton("Νέα συνεδρία",(d,w)->confirmNew()).setNegativeButton("Άκυρο",null).show();return;
   }
   if(SessionJournal.ambiguous(saved)||SessionJournal.ambiguous(last)||(saved.optJSONObject("state")!=null&&!compatibleSession(saved))){confirmNew();return;}
   startSession(null);
+ }
+ boolean dynamicReviewStillCurrent(JSONObject saved,String route){
+  if(destroying||active()||evaluating()||!foreground||evidenceBusy||!conversation()||!pendingProject.isEmpty()||web==null||!route.equals(Uri.parse(web.getUrl()).getPath()))return false;
+  try{
+   JSONObject latest=journal.loadForRoute(route);
+   return saved.optString("id").equals(latest.optString("id"))&&saved.optLong("updated")==latest.optLong("updated")&&
+    saved.optJSONObject("state").toString().equals(latest.optJSONObject("state").toString())&&
+    SessionJournal.dynamicReviewable(latest,route)&&compatibleSession(latest);
+  }catch(Exception e){return false;}
+ }
+ void inspectDynamicReview(ValueCallback<JSONObject> callback){
+  eval("var snap=inspect();var p=snap.p;p.validNextPrompt=!!snap.nextPrompt();return JSON.stringify(p);",raw->{try{callback.onReceiveValue(parse(raw));}catch(Exception e){status.setText("Η προβολή δεν επιβεβαιώθηκε — καμία αποστολή");}});
+ }
+ void reviewDynamicReceipt(JSONObject saved,String route){
+  if(!dynamicReviewStillCurrent(saved,route))return;
+  status.setText("Έλεγχος προηγούμενης δυναμικής αποστολής…");
+  inspectDynamicReview(first->{
+   if(!dynamicReviewStillCurrent(saved,route))return;
+   if(!SessionJournal.dynamicReviewObservation(saved,route,first)){
+    status.setText("Η νέα απάντηση δεν έχει επιβεβαιωθεί — δεν γίνεται επανάληψη");
+    return;
+   }
+   new AlertDialog.Builder(this).setTitle("Ανάκτηση δυναμικού ΤΒ")
+    .setMessage("Επιβεβαίωσε ΜΟΝΟ αν βλέπεις το προηγούμενο prompt που στάλθηκε και τη νέα ολοκληρωμένη απάντησή του στην ίδια συνομιλία. Θα διατηρηθούν οι μετρητές. Η επιβεβαίωση δεν στέλνει τίποτα.")
+    .setPositiveButton("Επιβεβαίωση παραλαβής",(d,w)->{
+     if(!dynamicReviewStillCurrent(saved,route))return;
+     inspectDynamicReview(second->{
+      if(!dynamicReviewStillCurrent(saved,route))return;
+      try{
+       JSONObject reviewed=SessionJournal.reconciledDynamicState(saved,route,first,second);
+       if(!journal.save(saved.optString("id"),route,reviewed,saved.optInt("rollovers"),0,"DYNAMIC_RECEIPT_REVIEWED",false)){status.setText("Αδυναμία αποθήκευσης ανάκτησης");return;}
+       status.setText("Η παραλαβή καταγράφηκε. Πάτησε Έναρξη → Συνέχεια.");
+      }catch(RuntimeException e){status.setText("Η απάντηση άλλαξε — καμία αποστολή");}
+     });
+    }).setNegativeButton("Άκυρο",null).show();
+  });
  }
  void reviewHandoff(JSONObject saved,String route){new AlertDialog.Builder(this).setTitle("Ανάκτηση αμφίβολης μετάβασης").setMessage("Η προηγούμενη συνεδρία είχε καταγράψει αυτή τη νέα συνομιλία ως προορισμό. Επιβεβαίωσε ΜΟΝΟ αν βλέπεις εκεί την εντολή συνέχειας που στάλθηκε. Δεν θα αποσταλεί τίποτα με την επιβεβαίωση.").setPositiveButton("Επιβεβαίωση παραλαβής",(d,w)->{if(active()||evaluating()||!conversation()||!route.equals(Uri.parse(web.getUrl()).getPath())||!compatibleSession(saved))return;try{JSONObject recovered=SessionJournal.reconciledHandoffState(saved,route);if(!journal.save(saved.optString("id"),route,recovered,saved.optInt("rollovers")+1,0,"HANDOFF_REVIEWED",false)){status.setText("Αδυναμία αποθήκευσης ανάκτησης");return;}status.setText("Η μετάβαση συνδέθηκε. Πάτησε Έναρξη για έλεγχο υπάρχουσας απάντησης.");}catch(Exception e){status.setText("Αδυναμία ανάκτησης μετάβασης");}}).setNegativeButton("Άκυρο",null).show();}
  boolean terminalSession(JSONObject saved){JSONObject old=saved.optJSONObject("state");String p=old==null?"":old.optString("phase");return "COMPLETED".equals(p)||"STOPPED".equals(p);}
