@@ -3,15 +3,53 @@ on:
   workflow_dispatch:
   push:
     branches: [main, native-share-v1, v2-storage-hardening, v2-tb-actions, road-to-3.0]
-    paths: ['.github/release-request.txt', '.github/workflows/screen-off-qa.yml', 'app/src/**', 'app/build.gradle']
+    paths: ['.github/workflows/screen-off-qa.yml', 'app/src/**', 'app/build.gradle', 'tests/**', 'research/v2/**', 'build.gradle', 'settings.gradle', 'gradle.properties', 'gradle/**']
 concurrency:
   group: loopchat-night-qa-${{ github.ref }}
   cancel-in-progress: false
 permissions:
   contents: read
 jobs:
+  classify:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Determine whether runtime code changed
+        id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+          full = True
+          def git(*args):
+              return subprocess.check_output(['git', *args], text=True)
+          def without_version(text):
+              return re.sub(r"\bversionCode\s+\d+\s*;\s*versionName\s+'[^'\n]*'", 'VERSION_METADATA', text)
+          try:
+              if os.environ['EVENT'] == 'push' and os.environ['GITHUB_REF'] == 'refs/heads/road-to-3.0':
+                  before = os.environ['BEFORE']
+                  paths = set(git('diff', '--name-only', before, 'HEAD').splitlines())
+                  allowed = {'app/build.gradle', '.github/release-request.txt'}
+                  if paths and paths <= allowed:
+                      full = False
+                      if 'app/build.gradle' in paths:
+                          full = without_version(git('show', before + ':app/build.gradle')) != without_version(git('show', 'HEAD:app/build.gradle'))
+          except Exception as e:
+              print('Cannot classify safely; run full QA:', e)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('full=' + str(full).lower(), file=out)
+          print('Full emulator QA required:', full)
+          PY
   emulator:
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/native-share-v1' || github.ref == 'refs/heads/v2-storage-hardening' || github.ref == 'refs/heads/v2-tb-actions' || github.ref == 'refs/heads/road-to-3.0') && github.repository == 'babis96/LoopChat'
+    needs: classify
+    if: needs.classify.outputs.full == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/native-share-v1' || github.ref == 'refs/heads/v2-storage-hardening' || github.ref == 'refs/heads/v2-tb-actions' || github.ref == 'refs/heads/road-to-3.0') && github.repository == 'babis96/LoopChat'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -1,1 +1,1 @@
-2.3.1 Dynamic TB | versionCode 50 | certified source dbc357f6da5f84b33f0d8235eb738f5afc6595bd | Android QA 47256692116: 171/171
+2.3.2 Dynamic TB receipt fix | versionCode 51 | certified source 32a42ccdfe657233217d189511fdb7d400e3d18f | Android QA 47259353052: 172/172
