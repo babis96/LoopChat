@@ -53,4 +53,20 @@ let initialClicks=0;ctx.inspect=()=>({p:{...pi,send:true},editor,send:{click:()=
 eq(ctx.clickFilled('Next task','a1',false,false,false,'r1','',ig).ok,true);eq(initialClicks,1);
 ctx.inspect=()=>({p:{...pi,send:true,commandMatches:1},editor,send:{click:()=>initialClicks++}});
 eq(ctx.clickFilled('Next task','a1',false,false,false,'r1','',ig).ok,false);eq(initialClicks,1);
+// A stale terminal marker in a full chat cannot certify an outstanding receipt.
+const fullOld={...pi,conversationFull:true};
+let full=decide({...ii.state,operationStage:'CLICK_OBSERVED'},fullOld,9000,ci);
+eq(full.state.running,true);eq(full.state.confirmed,0);eq(full.action,'none');
+const freshFull={...fullOld,turn:'a2',revision:'r2',user:'u2',commandMatches:1,latestUserMatches:true};
+full=decide({...ii.state,operationStage:'CLICK_OBSERVED'},freshFull,10000,ci);
+eq(full.state.confirmed,1);eq(full.state.phase,'COMPLETED');
+full=decide({...ii.state,operationStage:'CLICK_OBSERVED'},{...freshFull,marker:'TB_CONTINUE',nextPrompt:'Next'},10000,ci);
+eq(full.state.running,false);eq(full.state.confirmed,1);eq(full.action,'none');eq(full.state.phase,'PAUSED');
+let path=decide({...ii.state,operationStage:'CLICK_OBSERVED'},{...freshFull,conversationFull:false,marker:'TB_CONTINUE',nextPrompt:'Verify'},10000,ci);
+eq(path.state.confirmed,1);path=decide(path.state,{...freshFull,conversationFull:false,marker:'TB_CONTINUE',nextPrompt:'Verify'},18100,ci);
+eq(path.action,'send');eq(path.state.queueInitialSubmission,false);
+path=decide({...path.state,operationStage:'CLICK_OBSERVED'},{...freshFull,conversationFull:false,turn:'a3',revision:'r3',user:'u3'},20000,ci);
+eq(path.state.phase,'COMPLETED');eq(path.state.confirmed,2);
+ctx.inspect=()=>({p:{...pi,complete:false,send:true},editor,send:{click:()=>initialClicks++}});
+eq(ctx.clickFilled('Next task','a1',false,false,false,'r1','',ig).ok,false);eq(initialClicks,1);
 console.log(n+' dynamic prompt assertions PASS');

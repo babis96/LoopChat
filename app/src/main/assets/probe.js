@@ -266,14 +266,15 @@ function inspect(command="",diagnostics=true){
  const selectionBoundaries=all("[data-chatgpt-selection-message-id]").filter(e=>!deepClosest(e,"[data-chatgpt-assistant-response]")&&!deepClosest(e,'[contenteditable="true"],textarea,input'));
  const laterSelection=!!latest&&selectionBoundaries.some(e=>deepOrder(e,latest,indices)>0&&!composedContains(latest,e));
  const lastAssistant=last===latest&&!laterSelection;
- const matchingUsers=users.filter(u=>{
+ // Without a receipt command no user can match: avoid cloning every user turn.
+ const matchingUsers=comparableText(command)?users.filter(u=>{
   const nested=all('[data-message-author-role="user"],[data-chatgpt-user-message],[data-chatgpt-user-prompt],[data-message-content],.whitespace-pre-wrap,.user-message',u);
   // One match per user turn. Never count the command in assistant messages or input fields.
   const variants=[u.innerText||"",...nested.map(n=>n.innerText||"")];
   if(commandMatchCount(command,variants)>0)return true;
   const clone=u.cloneNode(true);clone.querySelectorAll('button,[role="button"],h5,h6,[role="heading"],[aria-hidden="true"]').forEach(n=>n.remove());variants.push(clone.textContent||"",editablePlainText(clone));
   return commandMatchCount(command,variants)>0;
- });
+ }):[];
  const commandMatches=matchingUsers.length;
  const lastUser=users.at(-1);
  const latestUserMatches=!!lastUser&&matchingUsers.includes(lastUser);
@@ -343,7 +344,7 @@ function followLatest(snapshot){
 function blurSubmittedEditor(editor){
  try{if(editor&&typeof editor.blur==="function")editor.blur();}catch(_){}
 }
-function initialTaskGuard(p,g){return !!(g&&p.ok&&p.documentReady===true&&p.route===g.route&&p.documentStamp===g.documentStamp&&p.user===g.user&&p.marker==="TB_COMPLETE"&&p.commandMatches===0&&p.latestUserMatches!==true&&!p.conversationFull);}
+function initialTaskGuard(p,g){return !!(g&&p.ok&&p.documentReady===true&&p.complete===true&&p.route===g.route&&p.documentStamp===g.documentStamp&&p.user===g.user&&p.marker==="TB_COMPLETE"&&p.commandMatches===0&&p.latestUserMatches!==true&&!p.conversationFull);}
 function fillAndSend(text,expected,manual,allowHidden=false,fresh=false,revision="",dynamic="",initial=null){
  const {p,editor,nextPrompt}=inspect(text);
  if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.alertUnconfirmed||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready"};

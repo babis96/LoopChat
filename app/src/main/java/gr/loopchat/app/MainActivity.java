@@ -339,7 +339,7 @@ public class MainActivity extends Activity {
   return batchActive()&&batchInitial&&p.optBoolean("ok")&&p.optBoolean("documentReady")&&route.equals(p.optString("route"))&&p.optBoolean("complete")&&p.optBoolean("editor")&&!p.optBoolean("busy")&&!p.optBoolean("draft")&&!p.optBoolean("error")&&!p.optBoolean("alertUnconfirmed")&&!p.optBoolean("conversationFull")&&(!p.optBoolean("hidden")||backgroundAllowed())&&"TB_COMPLETE".equals(p.optString("marker"))&&p.optInt("commandMatches",-1)==0&&!p.optBoolean("latestUserMatches")&&!p.optString("user").isEmpty()&&!p.optString("user").startsWith("mounted:")&&!p.optString("turn").isEmpty()&&!p.optString("turn").startsWith("mounted:")&&!p.optString("revision").isEmpty()&&!p.optString("documentStamp").isEmpty();
  }
  void inspectQueue(JSONObject item,ValueCallback<JSONObject> cb){
-  eval("var snap=inspect("+JSONObject.quote(item.optString("task"))+");var p=snap.p;p.validNextPrompt=!!snap.nextPrompt();return JSON.stringify(p);",raw->{try{cb.onReceiveValue(parse(raw));}catch(Exception e){status.setText("Αδυναμία ελέγχου εργασίας");}});
+  eval("var snap=inspect("+JSONObject.quote(item.optString("task"))+",false);var p=snap.p;p.validNextPrompt=!!snap.nextPrompt();return JSON.stringify(p);",raw->{try{cb.onReceiveValue(parse(raw));}catch(Exception e){status.setText("Αδυναμία ελέγχου εργασίας");}});
  }
  void startQueuedReview(String id){if(batchActive())return;
   try{
@@ -373,9 +373,11 @@ public class MainActivity extends Activity {
    final boolean bg=background.isChecked();
    if(bg&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);status.setText("Επίτρεψε ειδοποιήσεις και ξεκίνα ξανά τη σειρά");return;}
    StringBuilder names=new StringBuilder();for(int i=0;i<plan.length();i++){JSONObject e=plan.optJSONObject(i);JSONObject item=ProjectQueue.find(queue,e.optString("id"));names.append(i+1).append(". ").append(e.optString("project")).append("\n").append(item.optString("task")).append("\n\n");if(!ProjectPolicy.read(ProjectNotes.load(this,e.optString("project"))).startBlock(bg).isEmpty()){status.setText("Η πολιτική έργου δεν επιτρέπει τη σειρά: "+e.optString("project"));return;}}
-   final CheckBox initial=new CheckBox(this);initial.setText("Εγκρίνω την αυτόματη αρχική υποβολή των παραπάνω ακριβών εργασιών σε ολοκληρωμένα chat (TB_COMPLETE).");initial.setChecked(false);
-   new AlertDialog.Builder(this).setTitle("Διαδοχικός ΤΒ · "+plan.length()+" έργα").setView(initial)
-    .setMessage(names+"\nΈνα WebView, μία συνεδρία κάθε φορά. Αν δεν εγκρίνεις αρχική υποβολή, στείλε πρώτα την ακριβή εργασία σε κάθε chat. Με έγκριση, επιτρέπεται μία νέα αρχική υποβολή μόνο σε ήδη ολοκληρωμένη συνομιλία χωρίς αναγνωρισμένη προηγούμενη ίδια εργασία. Οι εργασίες πρέπει να ζητούν το πρωτόκολλο δυναμικού ΤΒ. Η εκτέλεση προχωρά μόνο μετά από TB_COMPLETE και επιβεβαιωμένες παραλαβές. Σταματά σε αμφιβολία ή αλλαγή έργου. Με ενεργό παρασκήνιο διατηρεί μία υπηρεσία και μπορεί να συνεχίσει με σβηστή οθόνη. Χωρίς παρασκήνιο παύει όταν κρύβεται. Δεν πιστοποιεί την πραγματική ολοκλήρωση εργασίας.")
+   final LinearLayout approval=new LinearLayout(this);approval.setOrientation(LinearLayout.VERTICAL);approval.setPadding(dp(16),dp(8),dp(16),dp(8));
+   ScrollView tasksScroll=new ScrollView(this);TextView tasksText=new TextView(this);tasksText.setText(names.toString());tasksScroll.addView(tasksText);approval.addView(tasksScroll,new LinearLayout.LayoutParams(-1,dp(180)));
+   final CheckBox initial=new CheckBox(this);initial.setText("Εγκρίνω την αυτόματη αρχική υποβολή των παραπάνω ακριβών εργασιών σε ολοκληρωμένα chat (TB_COMPLETE).");initial.setChecked(false);approval.addView(initial);
+   new AlertDialog.Builder(this).setTitle("Διαδοχικός ΤΒ · "+plan.length()+" έργα").setView(approval)
+    .setMessage("Ένα WebView, μία συνεδρία κάθε φορά. Αν δεν εγκρίνεις αρχική υποβολή, στείλε πρώτα την ακριβή εργασία σε κάθε chat. Με έγκριση, επιτρέπεται μία νέα αρχική υποβολή μόνο σε ήδη ολοκληρωμένη συνομιλία χωρίς αναγνωρισμένη προηγούμενη ίδια εργασία. Οι εργασίες πρέπει να ζητούν το πρωτόκολλο δυναμικού ΤΒ. Η εκτέλεση προχωρά μόνο μετά από TB_COMPLETE και επιβεβαιωμένες παραλαβές. Σταματά σε αμφιβολία ή αλλαγή έργου. Με ενεργό παρασκήνιο διατηρεί μία υπηρεσία και μπορεί να συνεχίσει με σβηστή οθόνη. Χωρίς παρασκήνιο παύει όταν κρύβεται. Δεν πιστοποιεί την πραγματική ολοκλήρωση εργασίας.")
     .setPositiveButton("Έναρξη σειράς",(d,w)->{
      if(!projectsIdle()||!dynamicPrompt.isChecked()||background.isChecked()!=bg||!pendingProject.isEmpty()||evidenceBusy)return;
      // Do not navigate away from an unverified draft or a generating response.
@@ -884,14 +886,14 @@ public class MainActivity extends Activity {
  @Override public void onTrimMemory(int level){
   super.onTrimMemory(level);
   // UI_HIDDEN alone is not memory pressure. Avoid clearing cache, cookies or the active document.
-  if((active()||evaluating())&&(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW&&level<android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN||level>=android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)){
+  if((active()||evaluating()||batchActive())&&(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW&&level<android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN||level>=android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)){
    if(active()&&!memoryGate.waiting())RuntimeHealth.record(state,RuntimeHealth.Event.MEMORY_PRESSURE);memoryGate.signal(SystemClock.elapsedRealtime());
    if(active()&&backgroundAllowed())LoopService.health(epoch,"Πίεση RAM — μειωμένη συχνότητα ελέγχων");
   }
  }
  @Override public void onLowMemory(){
   super.onLowMemory();
-  if(!active()&&!evaluating())return;
+  if(!active()&&!evaluating()&&!batchActive())return;
   if(active()&&!memoryGate.waiting())RuntimeHealth.record(state,RuntimeHealth.Event.MEMORY_PRESSURE);memoryGate.signal(SystemClock.elapsedRealtime());
   // Do not cancel a working renderer, discard a draft, or invalidate an in-flight receipt.
   if(active()&&backgroundAllowed())LoopService.health(epoch,"Πίεση RAM — μειωμένη συχνότητα ελέγχων");

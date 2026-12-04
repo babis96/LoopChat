@@ -62,7 +62,8 @@ function decide(s,p,now,cfg){
     if(p.conversationFull)return out({...s,running:false},"none","Ανάκτηση: όριο συνομιλίας — ασφαλής παύση");
     }
   }
-  if(p.conversationFull&&!p.busy){
+  // Resolve outstanding dynamic receipts before trusting any terminal marker in a full chat.
+  if(p.conversationFull&&!p.busy&&!(s.sentDynamic===true&&(s.pending||s.waitingNew))){
     if(cfg.dynamic===true&&p.marker!=="TB_COMPLETE"&&p.marker!=="TB_BLOCKED")return out({...s,running:false},"none","Δυναμικός ΤΒ: όριο συνομιλίας — χειροκίνητη συνέχεια");
     if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
     if(cfg.rollover!==true)return out({...s,running:false},"none","Η συνομιλία έφτασε στο μέγιστο μήκος");
@@ -125,6 +126,7 @@ function decide(s,p,now,cfg){
     s={...s,progressTurn:p.turn,progressRevision:p.revision,identicalReplies:same?(s.identicalReplies||1)+1:1,observedCompleted:(s.observedCompleted||0)+1};
   }
   if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
+  if(cfg.dynamic===true&&p.conversationFull)return out({...s,running:false},"none","Δυναμικός ΤΒ: όριο συνομιλίας — χειροκίνητη συνέχεια");
   if((cfg.strict||cfg.dynamic===true)&&p.marker!=="TB_CONTINUE")return out({...s,running:false},"none","Δεν υπάρχει τελικό σήμα TB_CONTINUE");
   if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
   if(cfg.dynamic===true&&(typeof p.nextPrompt!=="string"||!p.nextPrompt.trim()||p.nextPrompt.length>8000))return out({...s,running:false},"none","Δυναμικός ΤΒ: λείπει έγκυρο επόμενο prompt");
