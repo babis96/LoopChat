@@ -5,3 +5,5 @@ Baseline: certified 2.2.4, commit 9640f3b2902af0b37a548e9bf160b3609b9eee44. Deve
 - Android CI on development branch: 166 expected instrumentation tests, including all 162 baseline checks and 4 additions. No signed release trigger on branch.
 - Next gate: real emulator PASS, device endurance evidence, durable queue-to-session authorization and reconciliation before automatic switching. No process-death restart or concurrent WebViews promised.
 - Preserve application ID, permanent certificate, preferences keys, and existing session semantics. No extra service or subscription.
+
+Review hardening: merge max counters from native state into asynchronous engine result, include health signature in journal deduplication, reject structurally invalid and duplicate-ID queue data without overwrite. Existing valid queue schema unchanged.

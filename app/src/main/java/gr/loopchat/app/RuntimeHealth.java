@@ -16,12 +16,13 @@ final class RuntimeHealth {
  }
  static void carry(JSONObject from,JSONObject to){
   for(Event e:Event.values()){
-   int n=count(from,e);if(n==0)continue;
+   int n=Math.max(count(from,e),count(to,e));if(n==0)continue;
    JSONObject h=to.optJSONObject(KEY);
    if(h==null){h=new JSONObject();SessionJournal.put(to,KEY,h);}
    SessionJournal.put(h,e.name(),n);
   }
  }
+ static String signature(JSONObject s){StringBuilder b=new StringBuilder();for(Event e:Event.values())b.append(count(s,e)).append(':');return b.toString();}
  static String summary(JSONObject s){
   return "Κενά παρακολούθησης: "+count(s,Event.DRIVER_GAP)
    +"\nΑναμονές δικτύου: "+count(s,Event.NETWORK_WAIT)

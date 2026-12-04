@@ -20,6 +20,8 @@ public class RoadTo3Test {
   RuntimeHealth.record(t,RuntimeHealth.Event.DRIVER_GAP);
   assertEquals(2,RuntimeHealth.count(s,RuntimeHealth.Event.DRIVER_GAP));
   assertEquals(3,RuntimeHealth.count(t,RuntimeHealth.Event.DRIVER_GAP));
+  RuntimeHealth.carry(s,t);assertEquals(3,RuntimeHealth.count(t,RuntimeHealth.Event.DRIVER_GAP));
+  assertNotEquals(RuntimeHealth.signature(s),RuntimeHealth.signature(t));
  }
  @Test public void metricSaturation(){
   JSONObject s=new JSONObject(),h=new JSONObject();
@@ -46,7 +48,11 @@ public class RoadTo3Test {
    assertTrue(p.edit().putString("items","{broken").commit());
    try{ProjectQueue.load(c);fail("Corrupt queue must not be interpreted as empty");}catch(IllegalStateException expected){}
    assertEquals("μη αναγνώσιμη",ProjectQueue.dueLabel(c,100));
-   assertEquals("{broken",p.getString("items",""));
+   assertFalse(ProjectQueue.save(c,new JSONArray()));assertEquals("{broken",p.getString("items",""));
+   String malformed=new JSONArray().put(ProjectQueue.item("A","Task",1)).put("bad").toString();
+   assertTrue(p.edit().putString("items",malformed).commit());assertFalse(ProjectQueue.save(c,new JSONArray()));assertEquals(malformed,p.getString("items",""));
+   JSONObject one=ProjectQueue.item("A","Task",1);String duplicate=new JSONArray().put(one).put(one).toString();
+   assertTrue(p.edit().putString("items",duplicate).commit());assertFalse(ProjectQueue.save(c,new JSONArray()));assertEquals(duplicate,p.getString("items",""));
   }finally{if(prior==null)p.edit().remove("items").commit();else p.edit().putString("items",prior).commit();}
  }
 }
