@@ -55,6 +55,11 @@ final class SessionJournal {
   for(String k:new String[]{"project","commandDigest","policyFingerprint","configMax","configStrict","configRollover","observedCompleted"})if(old.has(k))put(st,k,old.opt(k));
   RuntimeHealth.carry(old,st);put(st,"count",old.optInt("count")+1);put(st,"confirmed",old.optInt("confirmed"));put(st,"lastConfirmedAttempt",old.optInt("lastConfirmedAttempt"));
   put(st,"running",false);put(st,"route",route);put(st,"phase","PAUSED");put(st,"pending",true);put(st,"sentTurn","");put(st,"sentUser","");put(st,"sentMatches",0);put(st,"sentAt",0);put(st,"operationStage","HANDOFF_REVIEWED");
+  if(old.optBoolean("configDynamic")){
+   String digest=old.optString("handoffPromptDigest");
+   if(!digest.matches("[0-9a-f]{64}")||old.optInt("confirmed")!=old.optInt("count"))throw new IllegalArgumentException("Unverified dynamic handoff");
+   put(st,"configDynamic",true);put(st,"confirmed",st.optInt("count"));put(st,"lastConfirmedAttempt",st.optInt("count"));put(st,"pending",false);put(st,"waitingNew",true);put(st,"sentDynamic",true);put(st,"sentPromptDigest",digest);put(st,"receiptEvidence","user_reviewed_handoff");put(st,"operationStage","ACK_REVIEWED");
+  }
   return st;
  }
  /** Explicit, read-only reconciliation of a dynamic click after a restart. No replay. */

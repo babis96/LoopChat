@@ -196,7 +196,7 @@ function dynamicHandoffReceipt(p,expectedRoute){
  return !!(rolloverReady(p,expectedRoute)&&p.documentReady===true&&p.documentStamp&&p.user&&!String(p.user).startsWith("mounted:")&&p.latestUserMatches===true&&p.commandMatches===1);
 }
 function handoffSource(p,expectedRoute,turn,revision,documentStamp){
- return !!(p.ok&&p.route===expectedRoute&&p.documentReady===true&&p.documentStamp===documentStamp&&p.complete&&p.turn===turn&&p.revision===revision&&turn&&revision&&!p.busy&&!p.error&&!p.alertUnconfirmed&&!p.draft);
+ return !!(p.ok&&p.route===expectedRoute&&p.documentReady===true&&p.documentStamp&&p.documentStamp===documentStamp&&p.complete&&p.turn===turn&&p.revision===revision&&turn&&revision&&!p.busy&&!p.error&&!p.alertUnconfirmed&&!p.draft);
 }
 function freshChatReady(p){
  return !!(p.home&&p.editor&&!p.busy&&!p.error&&!p.alertUnconfirmed&&!p.turn&&!p.user&&p.turnCount===0);

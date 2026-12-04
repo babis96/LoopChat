@@ -93,3 +93,6 @@ for(const ob of [{latestUserMatches:false},{commandMatches:2},{user:'mounted:1'}
 eq(ctx.handoffSource(hp,hp.route,hp.turn,hp.revision,hp.documentStamp),true);
 eq(ctx.handoffSource({...hp,revision:'changed'},hp.route,hp.turn,hp.revision,hp.documentStamp),false);
 console.log(n+' total dynamic and handoff assertions PASS');
+
+let broken=decide(s,hp,100,hc);broken=decide(broken.state,{...hp,busy:true},9000,hc);broken=decide(broken.state,hp,10000,hc);eq(broken.action,'none');eq(broken.state.handoffAt,10000);broken=decide(broken.state,hp,18000,hc);eq(broken.action,'rollover');
+console.log(n+' dynamic assertions including interrupted handoff PASS');
