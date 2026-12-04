@@ -10,12 +10,14 @@ public class LoopService extends Service {
  static int runningSession=-1;
  static final String STOP="gr.loopchat.app.STOP";
  static final int NOTICE=101;
- int session=-1; String lastNotice=""; static WeakReference<LoopService> instance=new WeakReference<>(null);
+ int session=-1; long leaseRenewedAt=-1; String lastNotice=""; static WeakReference<LoopService> instance=new WeakReference<>(null);
  static void kick(int session){LoopService s=instance.get();if(s!=null&&s.session==session){s.leaseHandler.removeCallbacks(s.driver);s.leaseHandler.post(s.driver);}}
  final Runnable driver=new Runnable(){public void run(){
   MainActivity a=owner.get();
   if(a==null||!a.active()||a.epoch!=session||!a.backgroundRequested||!runningFor(session)){stopSelf();return;}
-  a.driveTick();
+  if(!ensureLease(a))return;
+  try{a.driveTick();}catch(RuntimeException e){a.stop("Σφάλμα παρακολούθησης — ασφαλής παύση χωρίς επανάληψη");stopSelf();return;}
+  leaseHandler.removeCallbacks(this);
   if(a.active()&&a.epoch==session&&runningFor(session))leaseHandler.postDelayed(this,a.driverInterval());
  }};
  static void health(int session,String message){LoopService s=instance.get();if(s!=null&&s.session==session)s.updateNotice(message);}
@@ -29,7 +31,12 @@ public class LoopService extends Service {
  }
 
  PowerManager.WakeLock wake; Handler leaseHandler=new Handler(Looper.getMainLooper());
- Runnable renewLease=new Runnable(){public void run(){MainActivity a=owner.get();if(a==null||!a.active()||a.epoch!=session||!a.backgroundRequested){stopSelf();return;}try{if(wake!=null)wake.acquire(20*60*1000L);}catch(Exception e){a.stop("Αδυναμία διατήρησης υπηρεσίας");stopSelf();return;}leaseHandler.postDelayed(this,15*60*1000L);}};
+ boolean ensureLease(MainActivity a){
+  long now=SystemClock.elapsedRealtime();
+  try{if(wake==null)throw new IllegalStateException("Missing wake lock");if(!wake.isHeld()||leaseRenewedAt<0||now-leaseRenewedAt>=10*60*1000L){wake.acquire(20*60*1000L);leaseRenewedAt=now;}return true;}
+  catch(RuntimeException e){a.stop("Αδυναμία διατήρησης υπηρεσίας");stopSelf();return false;}
+ }
+ Runnable renewLease=new Runnable(){public void run(){MainActivity a=owner.get();if(a==null||!a.active()||a.epoch!=session||!a.backgroundRequested){stopSelf();return;}if(ensureLease(a)){leaseHandler.removeCallbacks(this);leaseHandler.postDelayed(this,10*60*1000L);}}};
  static void attach(MainActivity a){owner=new WeakReference<>(a);}
  static void detach(MainActivity a){if(owner.get()==a)owner.clear();}
  static boolean runningFor(int s){return runningSession==s;}
@@ -50,8 +57,8 @@ public class LoopService extends Service {
    Notification n=notice("Παρακολούθηση συνομιλίας · πάτησε Παύση για διακοπή");
    if(Build.VERSION.SDK_INT>=34)startForeground(NOTICE,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(NOTICE,n);
    if(wake==null){wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"LoopChat:ActiveLoop");wake.setReferenceCounted(false);}
-   wake.acquire(20*60*1000L);
-   runningSession=session;a.serviceOwnsTicker();leaseHandler.removeCallbacks(driver);leaseHandler.post(driver);leaseHandler.removeCallbacks(renewLease);leaseHandler.postDelayed(renewLease,15*60*1000L);
+   leaseRenewedAt=-1;if(!ensureLease(a))return START_NOT_STICKY;
+   runningSession=session;a.serviceOwnsTicker();leaseHandler.removeCallbacks(driver);leaseHandler.post(driver);leaseHandler.removeCallbacks(renewLease);leaseHandler.postDelayed(renewLease,10*60*1000L);
   }catch(Exception e){if(a.epoch==session)a.stop("Αδυναμία υπηρεσίας παρασκηνίου");stopSelf();}
   return START_NOT_STICKY;
  }
