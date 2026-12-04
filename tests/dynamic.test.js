@@ -38,4 +38,8 @@ for(const [state,observation] of [[{...prepared,operationStage:'CLICK_REQUESTED'
 let changed=decide(prepared,next,9000,cfg);changed=decide(changed.state,{...next,revision:'r3'},18000,cfg);eq(changed.state.confirmed,0);
 changed=decide(changed.state,{...next,revision:'r3'},26000,cfg);eq(changed.state.confirmed,1);
 
+const queued={...s,queueStartTurn:'a1',queueStartRevision:'r1',queueStartDocument:'d1'};
+const initial={...p,documentStamp:'d1'};
+let q=decide(queued,initial,100,cfg);eq(q.action,'none');q=decide(q.state,initial,8200,cfg);eq(q.action,'send');
+for(const change of [{turn:'a2'},{revision:'r2'},{documentStamp:'d2'},{busy:true},{draft:true},{complete:false},{marker:'TB_COMPLETE'}]){let t=decide(queued,{...initial,...change},100,cfg);eq(t.state.running,false);eq(t.action,'none');}
 console.log(n+' dynamic prompt assertions PASS');

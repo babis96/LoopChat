@@ -40,6 +40,21 @@ public class RoadTo3Test {
   assertNull(ProjectQueue.find(a,"unknown"));assertSame(first,ProjectQueue.find(a,first.optString("id")));
   assertFalse(ProjectQueue.eligible(new JSONObject(),100));
  }
+ @Test public void queueClaimIsExclusiveAndBoundToExactTask(){
+  JSONObject j=ProjectQueue.item("QA","Original",10),expected;
+  try{expected=new JSONObject(j.toString());}catch(JSONException e){throw new AssertionError(e);}
+  JSONArray a=new JSONArray().put(j);
+  assertFalse(ProjectQueue.reserve(a,expected,"/c/qa","s1",9));
+  assertTrue(ProjectQueue.reserve(a,expected,"/c/qa","s1",10));
+  assertFalse(ProjectQueue.reserve(a,expected,"/c/qa","s2",20));
+  assertEquals(0,ProjectQueue.dueCount(a,20));
+  JSONObject st=new JSONObject();SessionJournal.put(st,"queueId",j.optString("id"));SessionJournal.put(st,"queueDigest",SessionJournal.digest("Original"));
+  assertTrue(ProjectQueue.matchesBinding(a,st,"s1","/c/qa","QA"));
+  assertFalse(ProjectQueue.matchesBinding(a,st,"s2","/c/qa","QA"));
+  assertFalse(ProjectQueue.matchesBinding(a,st,"s1","/c/other","QA"));
+  assertFalse(ProjectQueue.matchesBinding(a,st,"s1","/c/qa","Other"));
+  SessionJournal.put(j,"task","Changed");assertFalse(ProjectQueue.matchesBinding(a,st,"s1","/c/qa","QA"));
+ }
  @Test public void corruptQueueFailsClosedWithoutOverwrite(){
   Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
   android.content.SharedPreferences p=c.getSharedPreferences("loopchat_queue",Context.MODE_PRIVATE);

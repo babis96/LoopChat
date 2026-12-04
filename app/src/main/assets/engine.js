@@ -14,6 +14,7 @@ function decide(s,p,now,cfg){
   };
   if(!s.running)return out(s,"none","Παύση");
   if(!p.ok||!p.route||p.route!==s.route)return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας ή μη έγκυρη διεύθυνση");
+  if(s.queueStartTurn&&s.count===0&&(p.turn!==s.queueStartTurn||p.revision!==s.queueStartRevision||p.documentStamp!==s.queueStartDocument||p.busy||!p.complete||!p.editor||p.draft||p.marker!=="TB_CONTINUE"))return out({...s,running:false},"none","Παύση: άλλαξε η αρχική απάντηση εργασίας");
   if(p.error)return out({...s,running:false},"none","Παύση: επιβεβαιωμένο σφάλμα ιστοσελίδας");
   if(p.hidden&&cfg.allowHidden!==true)return out({...s,running:false},"none","Παύση: μη επιτρεπόμενη λειτουργία στο παρασκήνιο");
   if(p.alertUnconfirmed){
