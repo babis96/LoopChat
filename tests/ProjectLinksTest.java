@@ -37,6 +37,16 @@ public final class ProjectLinksTest {
   check(ProjectLinks.transition(m,"Β","/c/aaa","/c/ccc")==null);
   check(ProjectLinks.transition(m,"Α","/c/aaa","/c/x0")==null);
   check(m.get("Α").size()==2);
+  check(ProjectLinks.allowedForProject(m,"Α","/c/aaa"));
+  check(!ProjectLinks.allowedForProject(m,"Β","/c/aaa"));
+  check(ProjectLinks.allowedForProject(m,"Β","/c/unassigned"));
+  check(!ProjectLinks.allowedForProject(m,"Α","/c/x0"));
+  check(ProjectLinks.link(m,"Α",a+"/?view=1#fragment").equals(m.get("Α")));
+  reject(()->ProjectLinks.link(m,"Β","https://chatgpt.com@evil.test/c/aaa"));
+  reject(()->ProjectLinks.link(m,"Β","http://chatgpt.com/c/aaa"));
+  reject(()->ProjectLinks.link(m,"Β","https://chatgpt.com/c/aaa/extra"));
+  check(ProjectLinks.link(m,"Νέο","https://chatgpt.com/c/brandnew").equals(Arrays.asList("/c/brandnew")));
+  check(!m.containsKey("Νέο"));
   System.out.println("PASS: "+n+" project link ownership, history and candidate checks");
  }
 }
