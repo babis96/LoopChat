@@ -226,7 +226,7 @@ public class MainActivity extends Activity {
  }
  boolean projectsIdle(){return foreground&&!destroying&&web!=null&&!active()&&!evaluating();}
  void refreshProjectButton(){
-  if(projectButton!=null){projectButton.setText(pendingProject.isEmpty()?"Έργα ▾":"Σύνδεση έργου");projectButton.setContentDescription("Έργα: "+ProjectNotes.current(this));}
+  if(projectButton!=null){projectButton.setText(pendingProject.isEmpty()?"Έργα ▾":(pendingRecovered?"Ανάκτηση έργου":"Σύνδεση έργου"));projectButton.setContentDescription(pendingProject.isEmpty()?"Έργα: "+ProjectNotes.current(this):"Εκκρεμεί σύνδεση: "+pendingProject);}
  }
  boolean savePendingProject(String name,String oldRoute,boolean fresh){
   if(!getPreferences(MODE_PRIVATE).edit().putString("classic_pending_project",name).putString("classic_pending_old",oldRoute).putBoolean("classic_pending_new",fresh).commit()){status.setText("Αποτυχία αποθήκευσης εκκρεμότητας");return false;}
@@ -310,13 +310,23 @@ public class MainActivity extends Activity {
   try{
    java.util.List<String> history=ProjectNotes.links(this).getOrDefault(name,java.util.Collections.emptyList());
    java.util.ArrayList<String> labels=new java.util.ArrayList<>();labels.add("+ Σύνδεση άλλης συνομιλίας");
-   for(int i=history.size()-1;i>=0;i--)labels.add(i==history.size()-1?"Ενεργή συνομιλία":"Προηγούμενη συνομιλία "+(i+1));
+   for(int i=history.size()-1;i>=0;i--)labels.add((i==history.size()-1?"Ενεργή":"Προηγούμενη "+(i+1))+" · "+ProjectLinks.shortRoute(history.get(i)));
    new AlertDialog.Builder(this).setTitle("Συνομιλίες · "+name).setItems(labels.toArray(new String[0]),(d,i)->{
     if(!projectsIdle())return;if(i==0){chooseProjectLink(name,false);return;}
     String url=ClassicBrowser.reopenUrl(history.get(history.size()-i));
-    if(ProjectNotes.selectClassic(this,name)){refreshProjectButton();web.loadUrl(url);status.setText("Ιστορική συνομιλία · "+name);}
-   }).setNeutralButton("Αντιγραφή ενεργού",(d,i)->{String url=ProjectNotes.linkedUrl(this,name);if(!url.isEmpty())copy(url);}).setNegativeButton("Κλείσιμο",null).show();
+    showHistoryLinkActions(name,url);
+   }).setNeutralButton("Αντιγραφή ενεργού",(d,i)->{try{String url=ProjectNotes.linkedUrl(this,name);if(!url.isEmpty())copy(url);}catch(RuntimeException e){status.setText("Δεν διαβάζεται ο σύνδεσμος");}}).setNegativeButton("Κλείσιμο",null).show();
   }catch(RuntimeException e){status.setText("Δεν διαβάζεται το ιστορικό συνδέσμων");}
+ }
+ void showHistoryLinkActions(String name,String url){
+  new AlertDialog.Builder(this).setTitle("Συνομιλία · "+name).setItems(new String[]{"Άνοιγμα χωρίς αλλαγή ενεργής","Ορισμός ως ενεργής και άνοιγμα","Αντιγραφή συνδέσμου"},(d,i)->{
+   if(!projectsIdle()||!pendingProject.isEmpty())return;
+   try{String route=ClassicBrowser.conversationRoute(url);if(!name.equals(ProjectLinks.owner(ProjectNotes.links(this),route))){status.setText("Ο σύνδεσμος άλλαξε");return;}
+    if(i==2){copy(url);return;}
+    if(!(i==1?ProjectNotes.linkClassic(this,name,url):ProjectNotes.selectClassic(this,name))){status.setText("Αποτυχία αποθήκευσης");return;}
+    refreshProjectButton();web.loadUrl(url);status.setText((i==1?"Ενεργή":"Ιστορική")+" συνομιλία · "+name);
+   }catch(RuntimeException e){status.setText("Δεν ήταν δυνατό το άνοιγμα του συνδέσμου");}
+  }).setNegativeButton("Κλείσιμο",null).show();
  }
  void rememberBrowserRoute(String url){
   if(pendingNew&&ProjectLinks.home(url))pendingHome=true;
