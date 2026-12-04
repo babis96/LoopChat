@@ -330,7 +330,7 @@ function blurSubmittedEditor(editor){
  try{if(editor&&typeof editor.blur==="function")editor.blur();}catch(_){}
 }
 function fillAndSend(text,expected,manual,allowHidden=false,fresh=false,revision=""){
- const {p,editor}=inspect(text);
+ const {p,editor}=inspect(text,false);
  if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.alertUnconfirmed||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready"};
  if(!fresh&&!manual&&(!p.complete||p.turn!==expected||(revision&&p.revision!==revision)))return {ok:false,why:"Answer changed"};
  editor.focus();
@@ -345,7 +345,7 @@ function fillAndSend(text,expected,manual,allowHidden=false,fresh=false,revision
  return {ok:true,why:"filled",user:p.user,turn:p.turn,commandMatches:p.commandMatches};
 }
 function clickFilled(text,expected,manual,allowHidden=false,fresh=false,revision=""){
- const {p,editor,send}=inspect();
+ const {p,editor,send}=inspect("",false);
  if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.alertUnconfirmed||p.busy||!editor)return {ok:false,why:"Composer no longer safe"};
  if(!fresh&&!manual&&!sameAnswerForClick(p,expected,revision))return {ok:false,why:"Answer changed; draft retained"};
  if(!draftMatches(editor,text))return {ok:false,why:"Draft changed"};

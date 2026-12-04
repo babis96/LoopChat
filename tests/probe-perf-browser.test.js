@@ -21,23 +21,33 @@ function make(n){
    u.dataset.messageAuthorRole='user';u.dataset.messageId='u'+i;
    u.innerHTML=i%5===0?'<h5>You said</h5><span>continue</span>':i%5===1?'<span class=user-message>continue</span><button>Copy</button>':i%5===2?'another prompt':'continue';
    const a=document.createElement('article');a.dataset.messageAuthorRole='assistant';a.dataset.messageId='a'+i;
-   a.innerHTML='<div class=markdown><p>Response '+i+'</p><p>TB_CONTINUE</p></div>';f.append(u,a);
+   a.innerHTML='<div class=markdown><p>Response '+i+'</p><p>TB_CONTINUE</p></div><button data-testid=good-response-turn-action-button>Like</button>';f.append(u,a);
  }
  main.replaceChildren(f);
 }
 function med(a){return a.sort((a,b)=>a-b)[Math.floor(a.length/2)]}
-function timed(fn){const t=performance.now();fn('continue',false);return performance.now()-t}
+function timed(fn,diagnostics=false){const t=performance.now();fn('continue',diagnostics);return performance.now()-t}
+function decisionEvidence(p){
+ const {structure,feedbackCount,...rest}=p;
+ return {...rest,structure:{modernResponses:structure.modernResponses,lastRole:structure.lastRole}};
+}
+function guardParity(){
+ for(const command of ['','continue']){
+  if(JSON.stringify(decisionEvidence(fresh(command,true).p))!==JSON.stringify(decisionEvidence(fresh(command,false).p)))throw new Error('Reduced probe changed decision evidence');
+ }
+}
 try{
  const results=[];
  for(const n of [100,500,1000]){
    make(n);
    const p=compare('continue');
    if(p.commandMatches!==n*0.8||p.turnCount!==n*2||!p.latestUserMatches||!p.busy)throw new Error('Unexpected counts');
-   compare('  ');compare('continue',true);
+   compare('  ');compare('continue',true);guardParity();
    for(let j=0;j<4;j++){timed(old);timed(fresh);}
    const a=[],b=[];
    for(let j=0;j<17;j++){if(j%2){b.push(timed(fresh));a.push(timed(old));}else{a.push(timed(old));b.push(timed(fresh));}}
-   results.push({turns:n,oldMs:med(a),newMs:med(b)});
+   const diagnostic=[];for(let j=0;j<7;j++)diagnostic.push(timed(fresh,true));
+   results.push({turns:n,oldMs:med(a),newMs:med(b),diagnosticMs:med(diagnostic)});
  }
  make(10);
  const selection=document.createElement('p');selection.dataset.chatgptSelectionMessageId='later';selection.textContent='later selection';main.append(selection);
@@ -49,7 +59,7 @@ try{
  const frame=document.createElement('iframe');main.append(frame);
  frame.contentDocument.body.innerHTML='<article data-message-author-role="assistant" data-message-id="a-frame">later response</article>';
  if(compare('continue').structure.lastRole!=='assistant')throw new Error('Frame order lost');
- compare('continue',true);
+ compare('continue',true);guardParity();
  out.textContent='RESULT '+JSON.stringify(results);
 }catch(e){out.textContent='FAILED '+e.message;}
 </script>`;
