@@ -40,6 +40,7 @@ jobs:
           node tests/send.test.js
           node tests/detection.test.js
           node tests/reliability.test.js
+          node tests/dynamic.test.js
       - name: Classic browser navigation checks
         run: |
           mkdir -p /tmp/classic-qa

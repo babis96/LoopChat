@@ -211,6 +211,24 @@ public class ScreenOffTest {
    }finally{ui(()->activity.stop("QA ended"));}
   }
  }
+ @Test public void testDynamicPromptsTwoDistinctExactSubmissions()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   try{
+    loadEnduranceFixture("qa-dynamic",false);
+    eval("(()=>{const body=document.querySelector('[data-response-body]'),p=body.querySelector('p');p.innerText='Result one\\nTB_NEXT_PROMPT_BEGIN\\nVerify first task.\\nTB_NEXT_PROMPT_END\\nTB_CONTINUE';window.qaPayloads=[];window.sent=function(){const ed=document.getElementById('prompt-textarea'),text=ed.value;qaPayloads.push(text);window.qaSends++;ed.value='';const u=document.createElement('article');u.setAttribute('data-message-author-role','user');u.setAttribute('data-message-id','dynamic-user-'+qaSends);u.innerText=text;document.querySelector('[data-chatgpt-assistant-response]').before(u);p.setAttribute('data-chatgpt-selection-message-id','dynamic-answer-'+qaSends);p.innerText=qaSends===1?'Result two\\nTB_NEXT_PROMPT_BEGIN\\nVerify second task.\\nTB_NEXT_PROMPT_END\\nTB_CONTINUE':'TB_COMPLETE';};return true;})()");
+    ui(()->{activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(false);activity.strict.setChecked(true);activity.maxSends=0;activity.begin();});
+    waitFor("Dynamic terminal",90000,()->!activity.active());
+    assertEquals("2",eval("window.qaSends"));
+    assertEquals("\\\"Verify first task.\\\"",eval("window.qaPayloads[0]"));
+    assertEquals("\\\"Verify second task.\\\"",eval("window.qaPayloads[1]"));
+    assertTrue("Two exact receipts",onUi(()->activity.state.optInt("count")==2&&activity.state.optInt("confirmed")==2));
+    assertTrue("Terminal marker",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
+    assertFalse("No raw payload in journal",onUi(()->activity.journal.load().toString().contains("Verify second task.")));
+    android.util.Log.i("LoopChatQA","DYNAMIC_EXACT_TWO_SENDS_PASS");
+   }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);});}
+  }
+ }
  @Test public void testLargeConversationPerformance()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);

@@ -55,6 +55,7 @@ function decide(s,p,now,cfg){
     }
   }
   if(p.conversationFull&&!p.busy){
+    if(cfg.dynamic===true&&p.marker!=="TB_COMPLETE"&&p.marker!=="TB_BLOCKED")return out({...s,running:false},"none","Δυναμικός ΤΒ: όριο συνομιλίας — χειροκίνητη συνέχεια");
     if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
     if(cfg.rollover!==true)return out({...s,running:false},"none","Η συνομιλία έφτασε στο μέγιστο μήκος");
     if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
@@ -64,7 +65,7 @@ function decide(s,p,now,cfg){
   const turnChanged=!!(p.turn&&p.turn!==s.sentTurn&&(!s.sentRevision||!p.revision||p.revision!==s.sentRevision));
   const userChanged=!!(p.user&&p.user!==s.sentUser&&!String(p.user).startsWith("mounted:"));
   const matchingCommand=Number.isInteger(p.commandMatches)&&Number.isInteger(s.sentMatches)&&p.commandMatches>s.sentMatches;
-  const newEvidence=turnChanged||userChanged||matchingCommand;
+  const newEvidence=s.sentDynamic===true?(p.latestUserMatches===true&&(userChanged||matchingCommand)):(turnChanged||userChanged||matchingCommand);
   if((s.pending||s.waitingNew)&&!p.draft&&newEvidence&&(s.lastConfirmedAttempt||0)<s.count){
     s={...s,confirmed:(s.confirmed||0)+1,lastConfirmedAttempt:s.count,operationStage:"ACK_OBSERVED"};
   }
@@ -98,10 +99,11 @@ function decide(s,p,now,cfg){
     s={...s,progressTurn:p.turn,progressRevision:p.revision,identicalReplies:same?(s.identicalReplies||1)+1:1,observedCompleted:(s.observedCompleted||0)+1};
   }
   if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
-  if(cfg.strict&&p.marker!=="TB_CONTINUE")return out({...s,running:false},"none","Δεν υπάρχει τελικό σήμα TB_CONTINUE");
+  if((cfg.strict||cfg.dynamic===true)&&p.marker!=="TB_CONTINUE")return out({...s,running:false},"none","Δεν υπάρχει τελικό σήμα TB_CONTINUE");
   if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
+  if(cfg.dynamic===true&&(typeof p.nextPrompt!=="string"||!p.nextPrompt.trim()||p.nextPrompt.length>8000))return out({...s,running:false},"none","Δυναμικός ΤΒ: λείπει έγκυρο επόμενο prompt");
   if(s.lastKey!==p.turn||s.lastRevision!==(p.revision||"")||!s.stableSince)return out({...s,lastKey:p.turn,lastRevision:p.revision||"",stableSince:now},"none","Επιβεβαίωση σταθερής κατάστασης");
   if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση σταθερής κατάστασης");
-  return out({...s,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",recoverySawBusy:false,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
+  return out({...s,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",recoverySawBusy:false,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,sentDynamic:cfg.dynamic===true,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
 }
 if(typeof module!=='undefined')module.exports=decide;
