@@ -65,9 +65,27 @@ function decide(s,p,now,cfg){
   const turnChanged=!!(p.turn&&p.turn!==s.sentTurn&&(!s.sentRevision||!p.revision||p.revision!==s.sentRevision));
   const userChanged=!!(p.user&&p.user!==s.sentUser&&!String(p.user).startsWith("mounted:"));
   const matchingCommand=Number.isInteger(p.commandMatches)&&Number.isInteger(s.sentMatches)&&p.commandMatches>s.sentMatches;
-  const newEvidence=s.sentDynamic===true?(p.latestUserMatches===true&&(userChanged||matchingCommand)):(turnChanged||userChanged||matchingCommand);
+  // A modern WebView may omit the submitted user bubble from the recognized turn tree.
+  // Never resend an uncertain attempt. Accept a different, completed assistant response
+  // only after an observed click in the same live document and two stable samples.
+  const exactDynamic=p.latestUserMatches===true&&(userChanged||matchingCommand);
+  const dynamicOutstanding=s.sentDynamic===true&&(s.pending||s.waitingNew)&&(s.lastConfirmedAttempt||0)<s.count;
+  const responseProof=dynamicOutstanding&&!s.recoveryGuard&&s.operationStage==="CLICK_OBSERVED"&&
+    !!s.sentDocument&&p.documentStamp===s.sentDocument&&p.documentReady===true&&
+    !p.draft&&!p.busy&&p.complete&&p.editor&&!!s.sentTurn&&!!s.sentRevision&&
+    !!p.turn&&!String(p.turn).startsWith("mounted:")&&p.turn!==s.sentTurn&&
+    !!p.revision&&p.revision!==s.sentRevision&&(!userChanged||p.latestUserMatches===true);
+  let stableResponseProof=false;
+  if(dynamicOutstanding){
+    if(responseProof){
+      const same=s.receiptCandidateTurn===p.turn&&s.receiptCandidateRevision===p.revision&&Number.isFinite(s.receiptCandidateAt)&&s.receiptCandidateAt>0&&now>=s.receiptCandidateAt;
+      if(same)stableResponseProof=now-s.receiptCandidateAt>=Math.max(8000,cfg.delay||0);
+      else s={...s,receiptCandidateTurn:p.turn,receiptCandidateRevision:p.revision,receiptCandidateAt:now};
+    }else s={...s,receiptCandidateTurn:"",receiptCandidateRevision:"",receiptCandidateAt:0};
+  }
+  const newEvidence=s.sentDynamic===true?(exactDynamic||stableResponseProof):(turnChanged||userChanged||matchingCommand);
   if((s.pending||s.waitingNew)&&!p.draft&&newEvidence&&(s.lastConfirmedAttempt||0)<s.count){
-    s={...s,confirmed:(s.confirmed||0)+1,lastConfirmedAttempt:s.count,operationStage:"ACK_OBSERVED"};
+    s={...s,confirmed:(s.confirmed||0)+1,lastConfirmedAttempt:s.count,operationStage:"ACK_OBSERVED",receiptEvidence:s.sentDynamic===true?(exactDynamic?"exact_user":"same_document_response"):"legacy"};
   }
   if(s.pending){
     if(!p.draft&&(p.busy||newEvidence)) s={...s,pending:false,waitingNew:true,stableSince:0};
@@ -104,6 +122,6 @@ function decide(s,p,now,cfg){
   if(cfg.dynamic===true&&(typeof p.nextPrompt!=="string"||!p.nextPrompt.trim()||p.nextPrompt.length>8000))return out({...s,running:false},"none","Δυναμικός ΤΒ: λείπει έγκυρο επόμενο prompt");
   if(s.lastKey!==p.turn||s.lastRevision!==(p.revision||"")||!s.stableSince)return out({...s,lastKey:p.turn,lastRevision:p.revision||"",stableSince:now},"none","Επιβεβαίωση σταθερής κατάστασης");
   if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση σταθερής κατάστασης");
-  return out({...s,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",recoverySawBusy:false,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,sentDynamic:cfg.dynamic===true,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
+  return out({...s,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",recoverySawBusy:false,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,sentDocument:p.documentStamp||"",receiptCandidateTurn:"",receiptCandidateRevision:"",receiptCandidateAt:0,sentDynamic:cfg.dynamic===true,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
 }
 if(typeof module!=='undefined')module.exports=decide;

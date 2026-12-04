@@ -229,6 +229,24 @@ public class ScreenOffTest {
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);});}
   }
  }
+ @Test public void testDynamicReceiptWithoutRecognizedUserBubble()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   try{
+    loadEnduranceFixture("qa-dynamic-no-user",false);
+    eval("(()=>{const p=document.querySelector('[data-response-body] p');p.innerText='Result one\\nTB_NEXT_PROMPT_BEGIN\\nVerify first task.\\nTB_NEXT_PROMPT_END\\nTB_CONTINUE';window.qaPayloads=[];window.sent=function(){const ed=document.getElementById('prompt-textarea');qaPayloads.push(ed.value);window.qaSends++;ed.value='';p.setAttribute('data-chatgpt-selection-message-id','dynamic-unrecognized-'+qaSends);p.innerText=qaSends===1?'Result two\\nTB_NEXT_PROMPT_BEGIN\\nVerify second task.\\nTB_NEXT_PROMPT_END\\nTB_CONTINUE':'TB_COMPLETE';};return true;})()");
+    ui(()->{activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(false);activity.strict.setChecked(true);activity.maxSends=0;activity.begin();});
+    waitFor("Dynamic terminal with unrecognized user bubble",90000,()->!activity.active());
+    assertEquals("2",eval("window.qaSends"));
+    assertEquals("\"Verify first task.\"",eval("window.qaPayloads[0]"));
+    assertEquals("\"Verify second task.\"",eval("window.qaPayloads[1]"));
+    assertTrue("Two independently observed responses",onUi(()->activity.state.optInt("count")==2&&activity.state.optInt("confirmed")==2));
+    assertTrue("Response evidence",onUi(()->"same_document_response".equals(activity.state.optString("receiptEvidence"))));
+    assertTrue("Terminal marker",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
+    android.util.Log.i("LoopChatQA","DYNAMIC_RESPONSE_RECEIPT_PASS");
+   }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);});}
+  }
+ }
  @Test public void testLargeConversationPerformance()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);

@@ -24,4 +24,18 @@ ctx.inspect=()=>({p:{...p,send:true},editor,send:{click:()=>clicks++},nextPrompt
 eq(ctx.clickFilled('Next task','a1',false,false,false,'r1','Next task').ok,false);eq(clicks,0);
 ctx.inspect=()=>({p:{...p,send:true},editor,send:{click:()=>clicks++},nextPrompt:()=> 'Next task'});
 eq(ctx.clickFilled('Next task','a1',false,false,false,'r1','Next task').ok,true);eq(clicks,1);
+
+// Reproduce device failure: click observed, no new recognized user, a different completed response.
+const prepared={...a.state,operationStage:'CLICK_OBSERVED',sentDocument:'doc-a',sentUser:'u1',sentTurn:'a1',sentRevision:'r1'};
+const next={...p,documentStamp:'doc-a',documentReady:true,turn:'a2',revision:'r2',user:'u1',latestUserMatches:false,nextPrompt:'Different task'};
+let c=decide(prepared,next,9000,cfg);eq(c.state.confirmed,0);eq(c.action,'none');
+c=decide(c.state,next,16999,cfg);eq(c.state.confirmed,0);
+c=decide(c.state,next,17000,cfg);eq(c.state.confirmed,1);eq(c.state.receiptEvidence,'same_document_response');eq(c.action,'none');
+c=decide(c.state,next,25000,cfg);eq(c.action,'send');eq(c.state.count,2);
+for(const [state,observation] of [[{...prepared,operationStage:'CLICK_REQUESTED'},next],[prepared,{...next,documentStamp:'doc-b'}],[prepared,{...next,user:'u2'}],[prepared,{...next,turn:'mounted:2'}],[prepared,{...next,revision:'r1'}],[prepared,{...next,complete:false}],[prepared,{...next,draft:true}]]){
+ let t=decide(state,observation,9000,cfg);t=decide(t.state,observation,18000,cfg);eq(t.state.confirmed,0);eq(t.action,'none');
+}
+let changed=decide(prepared,next,9000,cfg);changed=decide(changed.state,{...next,revision:'r3'},18000,cfg);eq(changed.state.confirmed,0);
+changed=decide(changed.state,{...next,revision:'r3'},26000,cfg);eq(changed.state.confirmed,1);
+
 console.log(n+' dynamic prompt assertions PASS');

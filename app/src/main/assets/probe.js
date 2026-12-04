@@ -267,11 +267,11 @@ function inspect(command="",diagnostics=true){
  const laterSelection=!!latest&&selectionBoundaries.some(e=>deepOrder(e,latest,indices)>0&&!composedContains(latest,e));
  const lastAssistant=last===latest&&!laterSelection;
  const matchingUsers=users.filter(u=>{
-  const nested=all('[data-message-author-role="user"],[data-message-content],.whitespace-pre-wrap,.user-message',u);
+  const nested=all('[data-message-author-role="user"],[data-chatgpt-user-message],[data-chatgpt-user-prompt],[data-message-content],.whitespace-pre-wrap,.user-message',u);
   // One match per user turn. Never count the command in assistant messages or input fields.
   const variants=[u.innerText||"",...nested.map(n=>n.innerText||"")];
   if(commandMatchCount(command,variants)>0)return true;
-  const clone=u.cloneNode(true);clone.querySelectorAll('button,[role="button"],h5,h6,[role="heading"],[aria-hidden="true"]').forEach(n=>n.remove());variants.push(clone.textContent||"");
+  const clone=u.cloneNode(true);clone.querySelectorAll('button,[role="button"],h5,h6,[role="heading"],[aria-hidden="true"]').forEach(n=>n.remove());variants.push(clone.textContent||"",editablePlainText(clone));
   return commandMatchCount(command,variants)>0;
  });
  const commandMatches=matchingUsers.length;

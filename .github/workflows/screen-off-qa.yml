@@ -60,7 +60,8 @@ jobs:
             adb logcat -c
             adb shell am instrument -w gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee screen-off-qa.txt
             adb logcat -d -s LoopChatQA:I > endurance-logcat.txt
-            grep -q 'OK (171 tests)' screen-off-qa.txt
+            grep -q 'OK (172 tests)' screen-off-qa.txt
+            grep -Fq 'DYNAMIC_RESPONSE_RECEIPT_PASS' endurance-logcat.txt
             grep -Fq 'DYNAMIC_EXACT_TWO_SENDS_PASS' endurance-logcat.txt
             grep -Fq 'LIGHT_TO_FULL_SINGLE_SEND_PASS' endurance-logcat.txt
             grep -Fq 'ACTIVITY_NO_SEND_PASS' endurance-logcat.txt
