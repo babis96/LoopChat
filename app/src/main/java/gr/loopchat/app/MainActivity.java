@@ -466,7 +466,12 @@ public class MainActivity extends Activity {
   }else{sessionId=SessionJournal.newId();rolloverCount=0;state=new JSONObject();put(state,"count",0);put(state,"confirmed",0);}
   resetActivityLane();fullReadCount=0;lightReadCount=0;lastFullReadMs=-1;lastLightReadMs=-1;state.remove("lastVisualActivity");put(state,"running",true);put(state,"route",sessionRoute);put(state,"phase","INITIALIZING");viewHealth.reset();memoryGate.reset();nightRecovery.reset();recoveryLoading=false;lastObservedNoDraft=false;observedAttempt=-1;observedDocument="";observedUser="";observedTurn="";observedRevision="";nativePulseAt=-1;rendererUnresponsiveAt=-1;recoveryCount=0;inspectionRetries=0;invalidReads=0;offlineAt=-1;staleObservations=0;inspectSerial++;connectivity.reset();epoch++;move(RuntimeState.Phase.MONITOR);sessionDeadline=durationMinutes>0?SystemClock.elapsedRealtime()+durationMinutes*60000L:0;
   if(!requireJournal(saved==null?"SESSION_START":"SESSION_RESUME"))return;backgroundRequested=background.isChecked();backgroundStartAt=backgroundRequested?SystemClock.elapsedRealtime():-1;lastFollowAt=-1;if(backgroundRequested){try{Intent i=new Intent(this,LoopService.class).putExtra("session",epoch);startForegroundService(i);}catch(Exception e){stop("Αδυναμία υπηρεσίας παρασκηνίου");return;}}else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);background.setEnabled(false);autoRecover.setEnabled(false);autoRollover.setEnabled(false);attachProject.setEnabled(false);duration.setEnabled(false);powerProfile.setEnabled(false);strict.setEnabled(false);limit.setEnabled(false);command.setEnabled(false);start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);status.setText("Αυτόματος βρόχος — παρακολούθηση…");((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}
- long driverInterval(){return memoryGate.polling(ResourcePolicy.polling(resourceProfile,active()||evaluating(),"GENERATING".equals(state.optString("phase")),connectivity.offline()));}
+ long driverInterval(){
+  boolean generating="GENERATING".equals(state.optString("phase")),offline=connectivity.offline();
+  long interval=ResourcePolicy.polling(resourceProfile,active()||evaluating(),generating,offline);
+  if(active()&&!offline&&ViewHealth.useLightLane(generating,state.optBoolean("recoveryGuard"),activitySample.optBoolean("valid"),lastFullAt,SystemClock.elapsedRealtime()))interval=ResourcePolicy.activityPolling(resourceProfile,foreground,interval);
+  return memoryGate.polling(interval);
+ }
  void driveTick(){
   if(destroying)return;
   long now=SystemClock.elapsedRealtime();boolean resumedAfterGap=ViewHealth.driverGap(nativePulseAt,now);nativePulseAt=now;
@@ -507,7 +512,11 @@ public class MainActivity extends Activity {
    if(host!=web||destroying||token!=epoch||serial!=inspectSerial||!active()||!canRun()||runtime.phase()!=RuntimeState.Phase.INSPECT)return;
    move(RuntimeState.Phase.MONITOR);long now=SystemClock.elapsedRealtime();
    if(!ViewHealth.freshObservation(requested,now)||!networkAvailable()){resetActivityLane();return;}
-   try{JSONObject sample=parse(raw);if(!sample.optBoolean("valid")||!sessionRoute.equals(sample.optString("route"))||!observedDocument.equals(sample.optString("documentStamp"))){resetActivityLane();return;}
+   try{JSONObject sample=parse(raw);if(!sample.optBoolean("valid")||!sessionRoute.equals(sample.optString("route"))||!observedDocument.equals(sample.optString("documentStamp"))){
+     resetActivityLane();put(state,"stableSince",0);
+     // A fresh light sample lost its authority. Schedule one full read through the normal guarded driver.
+     restartLocalTicker();if(backgroundAllowed())LoopService.kick(epoch);return;
+    }
     lightReadCount++;lastLightReadMs=now-requested;boolean progress=acceptActivity(sample,now);if(progress||state.optLong("lastVisualActivity",-1)==now)status.setText((progress?"Παραγωγή — νέα δραστηριότητα περιεχομένου":"Κύλιση προβολής — αναμονή νέου περιεχομένου")+" • "+state.optInt("confirmed")+"/"+state.optInt("count")+" παραλαβές/προσπάθειες");
    }catch(Exception e){resetActivityLane();}
   });

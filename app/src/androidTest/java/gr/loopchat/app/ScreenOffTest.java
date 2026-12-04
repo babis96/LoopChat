@@ -187,10 +187,27 @@ public class ScreenOffTest {
     assertEquals("Own scroll is not new activity","true",eval("(()=>{const p=window.__loopchatActivity.sample(false);return p.valid&&p.scroll===qaInitial.scroll&&p.content===qaInitial.content;})()"));
     assertEquals("true",eval("(()=>{document.getElementById('qa-pending').style.height='2000px';const p=window.__loopchatActivity.sample(false);return p.height>qaInitial.height;})()"));
     assertEquals("true",eval("(()=>{document.getElementById('qa-scroll').scrollTop=10;const p=window.__loopchatActivity.sample(false);return p.scroll>qaInitial.scroll;})()"));
+    assertEquals("true",eval("(()=>{const v=document.getElementById('qa-scroll'),p=window.__loopchatActivity.sample(false),top=v.scrollTop;v.scrollTop=top+100;v.dispatchEvent(new Event('scroll'));v.scrollTop=top;v.dispatchEvent(new Event('scroll'));return window.__loopchatActivity.sample(false).scroll>=p.scroll+2;})()"));
     assertEquals("true",eval("(()=>{document.getElementById('qa-pending').textContent='New tool result';const p=window.__loopchatActivity.sample(false);return p.content>qaInitial.content;})()"));
     assertEquals("false",eval("document.getElementById('qa-busy').remove();window.__loopchatActivity.sample(false).valid"));
     assertEquals("0",eval("window.qaSends"));
     android.util.Log.i("LoopChatQA","ACTIVITY_NO_SEND_PASS");
+   }finally{ui(()->activity.stop("QA ended"));}
+  }
+ }
+ @Test public void testActiveLightLaneReturnsToFullProbe()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   try{
+    loadEnduranceFixture("qa-light-to-full",true);
+    eval("(()=>{const a=document.querySelector('article'),v=document.createElement('div');v.style.cssText='height:160px;overflow-y:auto';a.before(v);v.appendChild(a);const pending=document.createElement('div');pending.style.height='1400px';pending.textContent='Pending';v.appendChild(pending);return true;})()");
+    startEnduranceFixture();
+    waitFor("Light lane active",30000,()->activity.lightReadCount>0);
+    assertEquals("0",eval("window.qaSends"));
+    releaseBusyFixture();
+    waitFor("Full probe detects completion",25000,()->!"GENERATING".equals(activity.state.optString("phase")));
+    assertOneTerminal();
+    android.util.Log.i("LoopChatQA","LIGHT_TO_FULL_SINGLE_SEND_PASS");
    }finally{ui(()->activity.stop("QA ended"));}
   }
  }

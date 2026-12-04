@@ -227,6 +227,11 @@ public class RuntimeStateTest {
  }
 
  @Test public void lightLaneBoundedAndNeverUsedInRecovery(){
+  assertEquals(2000L,ResourcePolicy.activityPolling(ResourcePolicy.Profile.NORMAL,true,5000));
+  assertEquals(4000L,ResourcePolicy.activityPolling(ResourcePolicy.Profile.NORMAL,false,5000));
+  assertEquals(6000L,ResourcePolicy.activityPolling(ResourcePolicy.Profile.LONG_SESSION,false,8000));
+  assertEquals(5000L,ResourcePolicy.activityPolling(ResourcePolicy.Profile.ECONOMY,true,10000));
+  assertEquals(1500L,ResourcePolicy.activityPolling(ResourcePolicy.Profile.NORMAL,true,1500));
   assertTrue(ViewHealth.useLightLane(true,false,true,100,20099));
   assertFalse(ViewHealth.useLightLane(true,false,true,100,20100));
   assertFalse(ViewHealth.useLightLane(false,false,true,100,200));

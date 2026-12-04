@@ -370,7 +370,10 @@ function installActivityWatch(snapshot){
  old?.dispose?.();
  window.__loopchatActivity=null;
  if(!p.ok||!p.busy||!root||!anchor||!stop||!editor||!root.isConnected||!anchor.isConnected||!root.contains(anchor)||typeof MutationObserver==="undefined")return null;
- let content=0,scroll=0,lastTop=root.scrollTop,dirty=false,resize=0;
+ let content=0,scroll=0,lastTop=root.scrollTop,dirty=false,resize=0,anchorHeight=null;
+ const scrollTarget=root===root.ownerDocument.scrollingElement?root.ownerDocument:root;
+ const trackScroll=()=>{const top=root.scrollTop;if(Math.abs(top-lastTop)>1)scroll++;lastTop=top;};
+ scrollTarget.addEventListener("scroll",trackScroll,{passive:true});
  const route=p.route,stamp=p.documentStamp,key=stamp+":"+((window.__loopchatActivitySerial=(window.__loopchatActivitySerial||0)+1));
  const tail=e=>{if(!e)return false;const n=e.nodeType===3?e.parentElement:e;if(!n||!root.contains(n)||n===editor||editor.contains(n)||deepClosest(n,'form,[data-testid="composer"],[data-type="unified-composer"]'))return false;
   return n===anchor||anchor.contains(n)||!!(anchor.compareDocumentPosition(n)&4);
@@ -381,7 +384,7 @@ function installActivityWatch(snapshot){
  const observer=new MutationObserver(records);
  observer.observe(root,{childList:true,subtree:true,characterData:true});
  let ro=null;
- if(typeof ResizeObserver!=="undefined"){ro=new ResizeObserver(()=>{resize++;});ro.observe(root);ro.observe(anchor);}
+ if(typeof ResizeObserver!=="undefined"){ro=new ResizeObserver(entries=>{resize++;for(const entry of entries){if(entry.target!==anchor)continue;const h=entry.contentRect.height;if(anchorHeight!==null&&h>anchorHeight+1)dirty=true;anchorHeight=h;}});ro.observe(root);ro.observe(anchor);}
  const sample=follow=>{
   if(location.origin!=="https://chatgpt.com"||location.pathname!==route||String(window.performance?.timeOrigin||"")!==stamp||!root.isConnected||!anchor.isConnected||!stop.isConnected||!editor.isConnected||!root.contains(anchor))return {valid:false};
   const label=(stop.getAttribute("aria-label")||"")+" "+(stop.getAttribute("title")||"");
@@ -390,13 +393,13 @@ function installActivityWatch(snapshot){
   if(!busy||document.querySelector('[role="alert"],[data-testid*="error" i]')||editorText(editor))return {valid:false};
   records(observer.takeRecords());if(dirty){content++;dirty=false;}
   const height=root.scrollHeight,top=root.scrollTop;
-  if(Math.abs(top-lastTop)>1)scroll++;
+  trackScroll();
   if(follow&&height-root.clientHeight>top+1){const bottom=height-root.clientHeight;if(typeof root.scrollTo==="function")root.scrollTo({top:bottom,behavior:"instant"});else root.scrollTop=bottom;}
   // Store post-follow geometry, so our own scroll cannot masquerade as new progress.
   lastTop=root.scrollTop;
   return {valid:true,key,route,documentStamp:stamp,content,scroll,height,resize,busy:true};
  };
- const watch={root,anchor,stop,editor,route,stamp,sample,dispose(){observer.disconnect();ro?.disconnect();}};
+ const watch={root,anchor,stop,editor,route,stamp,sample,dispose(){observer.disconnect();ro?.disconnect();scrollTarget.removeEventListener("scroll",trackScroll);}};
  window.__loopchatActivity=watch;return watch;
 }
 function sampleActivity(snapshot,follow){
