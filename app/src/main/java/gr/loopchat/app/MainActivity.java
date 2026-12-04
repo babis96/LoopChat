@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
  int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  String asset(String name)throws Exception{try(InputStream in=getAssets().open(name);ByteArrayOutputStream b=new ByteArrayOutputStream()){byte[] x=new byte[4096];int n;while((n=in.read(x))!=-1)b.write(x,0,n);return b.toString("UTF-8");}}
  void put(JSONObject j,String k,Object v){try{j.put(k,v);}catch(Exception e){throw new IllegalStateException(e);}}
- Button btn(String t,LinearLayout row,Runnable f){Button b=new Button(this);b.setText(t);b.setAllCaps(false);row.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->f.run());return b;}
+ Button btn(String t,LinearLayout row,Runnable f){Button b=new Button(this);b.setText(t);WorkbenchUi.button(b,false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(b,lp);b.setOnClickListener(v->f.run());return b;}
  LinearLayout row(){LinearLayout r=new LinearLayout(this);r.setOrientation(0);return r;}
  boolean serviceWork(){return active()||(batchActive()&&batchBackground);}
  boolean backgroundAllowed(){return serviceWork()&&backgroundRequested&&LoopService.runningFor(epoch);}
@@ -48,38 +48,46 @@ public class MainActivity extends Activity {
  boolean allowed(String url){try{Uri u=Uri.parse(url);String host=u.getHost();return "https".equals(u.getScheme())&&host!=null&&(host.equals("chatgpt.com")||host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com")||host.equals("openai.com"));}catch(Exception e){return false;}}
  @Override public void onCreate(Bundle b){super.onCreate(b);LoopService.attach(this);journal=new SessionJournal(this);
   try{engine=asset("engine.js");probe=asset("probe.js");}catch(Exception e){throw new RuntimeException(e);}
-  LinearLayout root=new LinearLayout(this);rootView=root;root.setOrientation(1);root.setBackgroundColor(Color.rgb(17,26,38));
+  LinearLayout root=new LinearLayout(this);rootView=root;root.setOrientation(1);root.setBackgroundColor(WorkbenchUi.SURFACE);
   root.setPadding(0,0,0,0);
   LinearLayout nav=row();
+  nav.setPadding(dp(6),dp(4),dp(6),0);
   projectButton=btn("Έργα",nav,this::showClassicProjects);
-  lastChatButton=btn("Τελευταίο chat",nav,this::reopenLastChat);
-  Button menu=btn("Browser ⋯",nav,this::showBrowserMenu);menu.setContentDescription("Μενού browser");
+  ((LinearLayout.LayoutParams)projectButton.getLayoutParams()).weight=2f;
+  projectButton.setMaxLines(1);projectButton.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  lastChatButton=btn("Τελ. chat",nav,this::reopenLastChat);lastChatButton.setContentDescription("Τελευταία συνομιλία");
+  Button menu=btn("Μενού ⋯",nav,this::showBrowserMenu);menu.setContentDescription("Μενού browser");
   root.addView(nav);
   pageProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
   pageProgress.setMax(100);pageProgress.setContentDescription("Φόρτωση ιστοσελίδας");
   pageProgress.setVisibility(View.INVISIBLE);root.addView(pageProgress,new LinearLayout.LayoutParams(-1,dp(3)));
   webIndex=root.getChildCount();createWeb();refreshLastChatButton();
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(8),dp(4),dp(8),dp(6));root.addView(panel);
-  status=new TextView(this);status.setTextColor(Color.WHITE);status.setText("Συνδέσου και άνοιξε συνομιλία");panel.addView(status);
+  status=new TextView(this);WorkbenchUi.status(status);status.setText("Συνδέσου και άνοιξε συνομιλία");panel.addView(status);
+  status.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Κατάσταση εργασίας").setMessage(status.getText()).setPositiveButton("Κλείσιμο",null).show());
   refreshProjectButton();
   LinearLayout controls=new LinearLayout(this);controls.setOrientation(1);
-  LinearLayout options=row();strict=new CheckBox(this);strict.setText("Μόνο σήματα ΤΒ");strict.setTextColor(Color.WHITE);strict.setChecked(true);options.addView(strict,new LinearLayout.LayoutParams(0,-2,1));
-  limit=new Button(this);limit.setAllCaps(false);limit.setTextColor(Color.BLACK);limit.setText("Απεριόριστα");limit.setContentDescription("Μέγιστες αποστολές");
+  LinearLayout options=row();strict=new CheckBox(this);strict.setText("Μόνο σήματα ΤΒ");WorkbenchUi.check(strict);strict.setChecked(true);options.addView(strict,new LinearLayout.LayoutParams(0,-2,1));
+  limit=new Button(this);limit.setAllCaps(false);WorkbenchUi.button(limit,false);limit.setText("Απεριόριστα");limit.setContentDescription("Μέγιστες αποστολές");
   limit.setOnClickListener(v->{if(active()||evaluating())return;final String[] choices={"Απεριόριστα","1","3","5","10","20","50","100"};new AlertDialog.Builder(this).setTitle("Μέγιστες αποστολές").setItems(choices,(d,i)->{maxSends=i==0?0:Integer.parseInt(choices[i]);limit.setText(maxSends==0?"Απεριόριστα":"Όριο: "+maxSends);}).show();});
   options.addView(limit,new LinearLayout.LayoutParams(dp(140),-2));controls.addView(options);
-  background=new CheckBox(this);background.setText("Συνέχεια με σβηστή οθόνη (δοκιμαστικό)");background.setTextColor(Color.WHITE);background.setChecked(true);controls.addView(background);
-  autoRecover=new CheckBox(this);autoRecover.setText("Αυτόματη ανάκτηση κολλημένης σελίδας (μπορεί να διακόψει την προβολή απάντησης)");autoRecover.setTextColor(Color.WHITE);autoRecover.setChecked(getPreferences(MODE_PRIVATE).getBoolean("night_recovery_optin",true));autoRecover.setOnCheckedChangeListener((button,v)->getPreferences(MODE_PRIVATE).edit().putBoolean("night_recovery_optin",v).apply());controls.addView(autoRecover);
-  autoRollover=new CheckBox(this);autoRollover.setText("Νέο chat όταν γεμίσει η συνομιλία");autoRollover.setTextColor(Color.WHITE);autoRollover.setChecked(true);controls.addView(autoRollover);
-  dynamicPrompt=new CheckBox(this);dynamicPrompt.setText("Δυναμικός ΤΒ — επόμενο prompt από την απάντηση");dynamicPrompt.setTextColor(Color.WHITE);dynamicPrompt.setChecked(getPreferences(MODE_PRIVATE).getBoolean("dynamic_prompt_v1",false));dynamicPrompt.setOnCheckedChangeListener((button,v)->getPreferences(MODE_PRIVATE).edit().putBoolean("dynamic_prompt_v1",v).apply());controls.addView(dynamicPrompt);
+  background=new CheckBox(this);background.setText("Συνέχεια με σβηστή οθόνη (δοκιμαστικό)");WorkbenchUi.check(background);background.setChecked(true);controls.addView(background);
+  autoRecover=new CheckBox(this);autoRecover.setText("Αυτόματη ανάκτηση κολλημένης σελίδας (μπορεί να διακόψει την προβολή απάντησης)");WorkbenchUi.check(autoRecover);autoRecover.setChecked(getPreferences(MODE_PRIVATE).getBoolean("night_recovery_optin",true));autoRecover.setOnCheckedChangeListener((button,v)->getPreferences(MODE_PRIVATE).edit().putBoolean("night_recovery_optin",v).apply());controls.addView(autoRecover);
+  autoRollover=new CheckBox(this);autoRollover.setText("Νέο chat όταν γεμίσει η συνομιλία");WorkbenchUi.check(autoRollover);autoRollover.setChecked(true);controls.addView(autoRollover);
+  dynamicPrompt=new CheckBox(this);dynamicPrompt.setText("Δυναμικός ΤΒ — επόμενο prompt από την απάντηση");WorkbenchUi.check(dynamicPrompt);dynamicPrompt.setChecked(getPreferences(MODE_PRIVATE).getBoolean("dynamic_prompt_v1",false));dynamicPrompt.setOnCheckedChangeListener((button,v)->getPreferences(MODE_PRIVATE).edit().putBoolean("dynamic_prompt_v1",v).apply());controls.addView(dynamicPrompt);
   LinearLayout protocol=row();btn("Αντιγραφή πρωτοκόλλου δυναμικού ΤΒ",protocol,()->copy(DYNAMIC_PROTOCOL));controls.addView(protocol);
-  attachProject=new CheckBox(this);attachProject.setText("Προσθήκη επιλεγμένου project στην εντολή");attachProject.setTextColor(Color.WHITE);attachProject.setChecked(getPreferences(MODE_PRIVATE).getBoolean("attach_project",false));attachProject.setOnCheckedChangeListener((button,v)->getPreferences(MODE_PRIVATE).edit().putBoolean("attach_project",v).apply());controls.addView(attachProject);
+  attachProject=new CheckBox(this);attachProject.setText("Προσθήκη επιλεγμένου project στην εντολή");WorkbenchUi.check(attachProject);attachProject.setChecked(getPreferences(MODE_PRIVATE).getBoolean("attach_project",false));attachProject.setOnCheckedChangeListener((button,v)->getPreferences(MODE_PRIVATE).edit().putBoolean("attach_project",v).apply());controls.addView(attachProject);
   durationMinutes=getPreferences(MODE_PRIVATE).getInt("duration_minutes",0);
   LinearLayout timing=row();duration=btn(durationLabel(),timing,()->chooseDuration());btn("Ουρά έργων",timing,()->ProjectQueue.show(this));controls.addView(timing);LinearLayout batchRow=row();btn("Διαδοχικός ΤΒ έργων",batchRow,()->reviewBatch());controls.addView(batchRow);
   resourceProfile=ResourcePolicy.parse(getPreferences(MODE_PRIVATE).getString("resource_profile","NORMAL"));
   LinearLayout power=row();powerProfile=btn(resourceLabel(),power,()->chooseResourceProfile());btn("Κατάσταση συσκευής",power,()->showDeviceStatus());controls.addView(power);
   LinearLayout androidPower=row();btn("Ρυθμίσεις μπαταρίας Android",androidPower,()->{try{startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}catch(Exception e){status.setText("Άνοιξε τις ρυθμίσεις μπαταρίας του Android");}});controls.addView(androidPower);
-  command=new EditText(this);command.setText(getPreferences(MODE_PRIVATE).getString("loop_command_v2",DEFAULT));command.setTextColor(Color.WHITE);command.setTextSize(13);command.setMaxLines(2);command.setVisibility(View.GONE);controls.addView(command);
-  LinearLayout buttons=row();start=btn("Έναρξη",buttons,()->begin());pause=btn("Παύση",buttons,()->stop("Χειροκίνητη παύση"));test=btn("Δοκιμή 1",buttons,()->manual());panel.addView(buttons);pause.setEnabled(false);
+  command=new EditText(this);command.setText(getPreferences(MODE_PRIVATE).getString("loop_command_v2",DEFAULT));command.setTextColor(WorkbenchUi.TEXT);command.setTextSize(13);command.setMaxLines(2);command.setVisibility(View.GONE);controls.addView(command);
+  LinearLayout buttons=row();start=btn("Έναρξη",buttons,()->begin());WorkbenchUi.button(start,true);
+  pause=btn("Παύση",buttons,()->stop("Χειροκίνητη παύση"));
+  Button handoff=btn("Νέο chat",buttons,()->reviewChatContinuation());handoff.setContentDescription("Συνέχεια σε νέο chat");
+  panel.addView(buttons);pause.setEnabled(false);
+  LinearLayout advancedActions=row();test=btn("Δοκιμή 1",advancedActions,()->manual());btn("Τερματισμός",advancedActions,()->finishSession());controls.addView(advancedActions);
   LinearLayout settings=row();btn("Ρύθμιση εντολής",settings,()->editCommand());btn("Αντιγραφή εντολής",settings,()->{try{copy(activeCommand());}catch(Exception e){status.setText("Το πλαίσιο έργου είναι υπερβολικά μεγάλο");}});controls.addView(settings);
   LinearLayout tools=row();btn("Ιστορικό",tools,()->showHistory());btn("Ανάκτηση",tools,()->openSaved());btn("Έργο",tools,()->editProject());controls.addView(tools);
   LinearLayout reports=row();btn("Αναφορά",reports,()->showReport());btn("Εξαγωγή έργου",reports,()->copy(ProjectNotes.export(this)));controls.addView(reports);
@@ -87,7 +95,13 @@ public class MainActivity extends Activity {
   ScrollView settingsScroll=new ScrollView(this);classicSettings=settingsScroll;settingsScroll.setFillViewport(false);settingsScroll.addView(controls,new ScrollView.LayoutParams(-1,-2));
   LinearLayout missions=row();btn("Mission / Work",missions,()->{if(active()||evaluating()){status.setText("Πάτησε Παύση πριν ανοίξεις το Mission");return;}MissionScreen.show(this);});controls.addView(missions);
   LinearLayout nativeRow=row();btn("Άνοιγμα ChatGPT",nativeRow,()->{if(active()||evaluating()){status.setText("Πάτησε Παύση πριν ανοίξεις το ChatGPT");return;}if(!NativeHandoff.open(this))status.setText("Δεν βρέθηκε διαθέσιμη εφαρμογή ChatGPT");});btn("Quick Work",nativeRow,()->{if(active()||evaluating()){status.setText("Πάτησε Παύση πριν ανοίξεις το Quick Work");return;}QuickWorkScreen.show(this);});controls.addView(nativeRow);
-  LinearLayout extra=row();btn("Ρυθμίσεις / Έργα",extra,()->settingsScroll.setVisibility(settingsScroll.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));btn("Συνέχεια σε νέο chat",extra,()->reviewChatContinuation());btn("Τερματισμός",extra,()->finishSession());panel.addView(extra);panel.addView(settingsScroll,new LinearLayout.LayoutParams(-1,dp(ClassicBrowser.optionsHeight(getResources().getConfiguration().screenHeightDp))));settingsScroll.setVisibility(View.GONE);
+  panel.addView(settingsScroll,new LinearLayout.LayoutParams(-1,dp(ClassicBrowser.optionsHeight(getResources().getConfiguration().screenHeightDp))));settingsScroll.setVisibility(View.GONE);
+  LinearLayout destinations=row();destinations.setPadding(0,dp(2),0,0);
+  btn("Εργασία",destinations,()->settingsScroll.setVisibility(View.GONE));
+  btn("Έργα",destinations,()->{settingsScroll.setVisibility(View.GONE);showClassicProjects();});
+  btn("Ιστορικό",destinations,()->{settingsScroll.setVisibility(View.GONE);showActivityCenter();}).setContentDescription("Δραστηριότητα και ιστορικό");
+  btn("Ρυθμίσεις",destinations,()->settingsScroll.setVisibility(settingsScroll.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+  panel.addView(destinations);
   setContentView(root);restorePendingProject();JSONObject savedOnLaunch=journal.load();String reopen=b==null?"":SessionJournal.reopenRoute(savedOnLaunch,b.getString("loop_session_id",""),b.getString("loop_session_route",""));
   String initial="https://chatgpt.com"+(reopen.isEmpty()?"/":reopen);
   if(reopen.isEmpty())try{String linked=ProjectNotes.linkedUrl(this,ProjectNotes.current(this));if(!linked.isEmpty())initial=linked;}catch(RuntimeException ignored){}
@@ -216,6 +230,12 @@ public class MainActivity extends Activity {
   int visibility=ClassicBrowser.loading(n)?View.VISIBLE:View.INVISIBLE;
   if(pageProgress.getVisibility()!=visibility)pageProgress.setVisibility(visibility);
  }
+ void showActivityCenter(){
+  String[] labels={"Ιστορικό συνεδρίας","Ανάκτηση συνεδρίας","Αναφορά έργου","Διαγνωστικά","Ουρά έργων","Κατάσταση συσκευής","Τερματισμός συνεδρίας"};
+  new AlertDialog.Builder(this).setTitle("Δραστηριότητα · "+ProjectNotes.current(this)).setItems(labels,(d,i)->{
+   switch(i){case 0:showHistory();break;case 1:openSaved();break;case 2:showReport();break;case 3:diagnostic();break;case 4:ProjectQueue.show(this);break;case 5:showDeviceStatus();break;case 6:finishSession();break;}
+  }).setNegativeButton("Κλείσιμο",null).show();
+ }
  void showBrowserMenu(){
   String[] labels={"Αρχική σελίδα","Προηγούμενη σελίδα","Επαναφορά προβολής (RAM)","Πόροι συσκευής","Διαγνωστικά","Ξέχασε τελευταία διεύθυνση","Ανανέωση"};
   new AlertDialog.Builder(this).setTitle("Browser").setItems(labels,(d,i)->{
@@ -251,7 +271,7 @@ public class MainActivity extends Activity {
  }
  boolean projectsIdle(){return foreground&&!destroying&&web!=null&&!active()&&!evaluating()&&!batchActive();}
  void refreshProjectButton(){
-  if(projectButton!=null){projectButton.setText(pendingProject.isEmpty()?"Έργα ▾":(pendingRecovered?"Ανάκτηση έργου":"Σύνδεση έργου"));projectButton.setContentDescription(pendingProject.isEmpty()?"Έργα: "+ProjectNotes.current(this):"Εκκρεμεί σύνδεση: "+pendingProject);}
+  if(projectButton!=null){projectButton.setText(pendingProject.isEmpty()?ProjectNotes.current(this)+" ▾":(pendingRecovered?"Ανάκτηση έργου":"Σύνδεση έργου"));projectButton.setContentDescription(pendingProject.isEmpty()?"Έργα: "+ProjectNotes.current(this):"Εκκρεμεί σύνδεση: "+pendingProject);}
  }
  boolean savePendingProject(String name,String oldRoute,boolean fresh){
   if(!getPreferences(MODE_PRIVATE).edit().putString("classic_pending_project",name).putString("classic_pending_old",oldRoute).putBoolean("classic_pending_new",fresh).commit()){status.setText("Αποτυχία αποθήκευσης εκκρεμότητας");return false;}

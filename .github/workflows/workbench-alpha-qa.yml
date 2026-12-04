@@ -1,0 +1,30 @@
+name: LoopChat 4.0 Workbench compile QA
+on:
+  push:
+    branches: [road-to-4.0]
+    paths: ['app/src/**', 'app/build.gradle', '.github/workflows/workbench-alpha-qa.yml']
+permissions:
+  contents: read
+concurrency:
+  group: loopchat-workbench-alpha
+  cancel-in-progress: true
+jobs:
+  compile:
+    if: github.repository == 'babis96/LoopChat'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
+      - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
