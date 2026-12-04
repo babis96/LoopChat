@@ -10,6 +10,9 @@ final class ProjectLinks {
   for(Map.Entry<String,List<String>> e:all.entrySet())if(e.getValue().contains(route))return e.getKey();
   return "";
  }
+ static boolean allowedForProject(Map<String,List<String>> all,String name,String route){
+  String assigned=owner(all,route);return assigned.isEmpty()||assigned.equals(name);
+ }
  static List<String> link(Map<String,List<String>> all,String name,String url){
   if(!validName(name))throw new IllegalArgumentException("Μη έγκυρο όνομα έργου");
   String route=ClassicBrowser.conversationRoute(url);if(route.isEmpty())throw new IllegalArgumentException("Άνοιξε ιδιωτική συνομιλία");
