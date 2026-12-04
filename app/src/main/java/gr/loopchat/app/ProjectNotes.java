@@ -60,7 +60,10 @@ final class ProjectNotes {
  static synchronized boolean linkClassic(Context c,String name,String url){
   if(!names(c).contains(name))return false;
   java.util.List<String> history=ProjectLinks.link(links(c),name,url);
-  return prefs(c).edit().putString("chatlinks:"+name,new JSONArray(history).toString()).putString("current",name).commit();
+  android.content.SharedPreferences store=prefs(c);String old=current(c);
+  android.content.SharedPreferences.Editor edit=store.edit().putString("chatlinks:"+name,new JSONArray(history).toString()).putString("current",name);
+  if(!old.equals(name)&&!store.contains(key(old)))edit.putString(key(old),"{}");
+  return edit.commit();
  }
  /** Mirror an already recorded transition into local history only. No navigation or message action. */
  static synchronized boolean recordClassicTransition(Context c,String name,String previous,String next){
