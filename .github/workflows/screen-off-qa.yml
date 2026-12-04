@@ -2,7 +2,7 @@ name: LoopChat Android screen-off QA
 on:
   workflow_dispatch:
   push:
-    branches: [main, native-share-v1, v2-storage-hardening, v2-tb-actions]
+    branches: [main, native-share-v1, v2-storage-hardening, v2-tb-actions, road-to-3.0]
     paths: ['.github/release-request.txt', '.github/workflows/screen-off-qa.yml', 'app/src/**', 'app/build.gradle']
 concurrency:
   group: loopchat-night-qa-${{ github.ref }}
@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   emulator:
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/native-share-v1' || github.ref == 'refs/heads/v2-storage-hardening' || github.ref == 'refs/heads/v2-tb-actions') && github.repository == 'babis96/LoopChat'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/native-share-v1' || github.ref == 'refs/heads/v2-storage-hardening' || github.ref == 'refs/heads/v2-tb-actions' || github.ref == 'refs/heads/road-to-3.0') && github.repository == 'babis96/LoopChat'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -60,7 +60,8 @@ jobs:
             adb logcat -c
             adb shell am instrument -w gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee screen-off-qa.txt
             adb logcat -d -s LoopChatQA:I > endurance-logcat.txt
-            grep -q 'OK (162 tests)' screen-off-qa.txt
+            grep -q 'OK (166 tests)' screen-off-qa.txt
+            grep -q 'gr.loopchat.app.RoadTo3Test:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.NativeHandoffTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionRecoveryTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionLibraryPageTest:' screen-off-qa.txt

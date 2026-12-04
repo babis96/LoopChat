@@ -1,0 +1,52 @@
+package gr.loopchat.app;
+import android.content.Context;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.json.*;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.*;
+
+@RunWith(AndroidJUnit4.class)
+public class RoadTo3Test {
+ @Test public void metricsCountAndCarry(){
+  JSONObject s=new JSONObject(),t=new JSONObject();
+  assertEquals(0,RuntimeHealth.count(s,RuntimeHealth.Event.DRIVER_GAP));
+  RuntimeHealth.record(s,RuntimeHealth.Event.DRIVER_GAP);RuntimeHealth.record(s,RuntimeHealth.Event.DRIVER_GAP);
+  RuntimeHealth.record(s,RuntimeHealth.Event.NETWORK_WAIT);RuntimeHealth.carry(s,t);
+  assertEquals(2,RuntimeHealth.count(t,RuntimeHealth.Event.DRIVER_GAP));
+  assertEquals(1,RuntimeHealth.count(t,RuntimeHealth.Event.NETWORK_WAIT));
+  assertEquals(0,RuntimeHealth.count(t,RuntimeHealth.Event.RECOVERY));
+  RuntimeHealth.record(t,RuntimeHealth.Event.DRIVER_GAP);
+  assertEquals(2,RuntimeHealth.count(s,RuntimeHealth.Event.DRIVER_GAP));
+  assertEquals(3,RuntimeHealth.count(t,RuntimeHealth.Event.DRIVER_GAP));
+ }
+ @Test public void metricSaturation(){
+  JSONObject s=new JSONObject(),h=new JSONObject();
+  SessionJournal.put(s,RuntimeHealth.KEY,h);SessionJournal.put(h,"RECOVERY",Integer.MAX_VALUE);
+  RuntimeHealth.record(s,RuntimeHealth.Event.RECOVERY);assertEquals(Integer.MAX_VALUE,RuntimeHealth.count(s,RuntimeHealth.Event.RECOVERY));
+  SessionJournal.put(h,"READ_RETRY",-20);RuntimeHealth.record(s,RuntimeHealth.Event.READ_RETRY);
+  assertEquals(1,RuntimeHealth.count(s,RuntimeHealth.Event.READ_RETRY));
+ }
+ @Test public void queueOrderAndEligibility(){
+  JSONObject future=ProjectQueue.item("A","Future",101),first=ProjectQueue.item("B","First",1),second=ProjectQueue.item("C","Second",1),done=ProjectQueue.item("D","Done",0);
+  SessionJournal.put(done,"done",true);
+  JSONArray a=new JSONArray().put(future).put(done).put(first).put(second);
+  assertSame(first,ProjectQueue.nextDue(a,100));assertEquals(2,ProjectQueue.dueCount(a,100));
+  assertFalse(ProjectQueue.eligible(future,100));assertFalse(ProjectQueue.eligible(done,100));
+  assertSame(second,ProjectQueue.nextDue(ProjectQueue.update(a,first.optString("id"),false),100));
+  assertNull(ProjectQueue.find(a,"unknown"));assertSame(first,ProjectQueue.find(a,first.optString("id")));
+  assertFalse(ProjectQueue.eligible(new JSONObject(),100));
+ }
+ @Test public void corruptQueueFailsClosedWithoutOverwrite(){
+  Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  android.content.SharedPreferences p=c.getSharedPreferences("loopchat_queue",Context.MODE_PRIVATE);
+  String prior=p.getString("items",null);
+  try{
+   assertTrue(p.edit().putString("items","{broken").commit());
+   try{ProjectQueue.load(c);fail("Corrupt queue must not be interpreted as empty");}catch(IllegalStateException expected){}
+   assertEquals("μη αναγνώσιμη",ProjectQueue.dueLabel(c,100));
+   assertEquals("{broken",p.getString("items",""));
+  }finally{if(prior==null)p.edit().remove("items").commit();else p.edit().putString("items",prior).commit();}
+ }
+}

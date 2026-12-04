@@ -53,7 +53,7 @@ final class SessionJournal {
   if(!handoffReviewable(snapshot,route))throw new IllegalArgumentException("Unverified handoff target");
   JSONObject old=snapshot.optJSONObject("state"),st=new JSONObject();
   for(String k:new String[]{"project","commandDigest","policyFingerprint","configMax","configStrict","configRollover","observedCompleted"})if(old.has(k))put(st,k,old.opt(k));
-  put(st,"count",old.optInt("count")+1);put(st,"confirmed",old.optInt("confirmed"));put(st,"lastConfirmedAttempt",old.optInt("lastConfirmedAttempt"));
+  RuntimeHealth.carry(old,st);put(st,"count",old.optInt("count")+1);put(st,"confirmed",old.optInt("confirmed"));put(st,"lastConfirmedAttempt",old.optInt("lastConfirmedAttempt"));
   put(st,"running",false);put(st,"route",route);put(st,"phase","PAUSED");put(st,"pending",true);put(st,"sentTurn","");put(st,"sentUser","");put(st,"sentMatches",0);put(st,"sentAt",0);put(st,"operationStage","HANDOFF_REVIEWED");
   return st;
  }
