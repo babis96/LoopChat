@@ -252,17 +252,17 @@ function inspect(command="",diagnostics=true){
  const selectionBoundaries=all("[data-chatgpt-selection-message-id]").filter(e=>!deepClosest(e,"[data-chatgpt-assistant-response]")&&!deepClosest(e,'[contenteditable="true"],textarea,input'));
  const laterSelection=!!latest&&selectionBoundaries.some(e=>deepOrder(e,latest,indices)>0&&!composedContains(latest,e));
  const lastAssistant=last===latest&&!laterSelection;
- const userBodies=users.flatMap(u=>{
-  const nested=all('[data-message-author-role="user"],[data-message-content],.whitespace-pre-wrap,.user-message',u);
-  // One match per user turn. Never count the command in assistant messages or input fields.
-  const variants=[u.innerText||"",...nested.map(n=>n.innerText||"")];
-  if(commandMatchCount(command,variants)>0)return [command];
-  const clone=u.cloneNode(true);clone.querySelectorAll('button,[role="button"],h5,h6,[role="heading"],[aria-hidden="true"]').forEach(n=>n.remove());variants.push(clone.textContent||"");
-  return commandMatchCount(command,variants)>0?[command]:[];
- });
- const commandMatches=userBodies.length;
- const lastUser=users.at(-1);
- const latestUserMatches=!!lastUser&&commandMatchCount(command,[lastUser.innerText||"",...all('[data-message-author-role="user"],[data-message-content],.whitespace-pre-wrap,.user-message',lastUser).map(n=>n.innerText||"")])>0;
+ const commandTarget=comparableText(command);
+ const lastUser=users.at(-1),matchesCommand=value=>value===commandTarget||comparableText(value)===commandTarget;
+ let commandMatches=0,latestUserMatches=false;
+ if(commandTarget)for(const u of users){
+  // One match per user turn. Preserve the clone fallback for counts only.
+  const direct=matchesCommand(u.innerText||"")||all('[data-message-author-role="user"],[data-message-content],.whitespace-pre-wrap,.user-message',u).some(n=>matchesCommand(n.innerText||""));
+  if(u===lastUser)latestUserMatches=direct;
+  if(direct){commandMatches++;continue;}
+  const clone=u.cloneNode(true);clone.querySelectorAll('button,[role="button"],h5,h6,[role="heading"],[aria-hidden="true"]').forEach(n=>n.remove());
+  if(matchesCommand(clone.textContent||""))commandMatches++;
+ }
 
  const section=isModern?latest:(deepClosest(latest,'[data-testid^="conversation-turn-"],[data-turn-id],article,[role="article"]')||composedParent(latest));
  const feedback='button[data-testid="good-response-turn-action-button"],button[data-testid="bad-response-turn-action-button"],button[aria-label*="Good response" i],button[aria-label*="Bad response" i],button[aria-label*="Thumbs up" i],button[aria-label*="Thumbs down" i],button[title*="Good response" i],button[title*="Bad response" i],button[aria-label*="Καλή απάντηση"],button[aria-label*="Κακή απάντηση"]';
