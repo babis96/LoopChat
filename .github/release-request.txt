@@ -1,4 +1,3 @@
-LoopChat 2.2.3-classic (versionCode 47)
-Consolidated Doze and deep sleep candidate: Doze-aware network gate, delayed driver revalidation, notification state and four Android emulator fault-injection tests plus policy regression. 161 expected instrumentation tests.
-Same application ID and permanent signing certificate. Build and Android QA pending; no claim of real-device endurance.
-QA logging: explicit Android logcat evidence for all four fault scenarios; local copied ViewHealth policy harness passed 108241 assertions over simulated 12h.
+LoopChat 2.2.4-classic (versionCode 48)
+Fix reported old TB_CONTINUE scroll anchoring: scroll actual conversation viewport bottom without backwards jumps, reset follow cadence after send; unit and real WebView regression. 162 expected instrumentation tests. Retain all Doze/deep sleep changes and permanent signing identity.
+Build and Android QA pending.

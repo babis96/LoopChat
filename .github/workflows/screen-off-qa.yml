@@ -60,7 +60,7 @@ jobs:
             adb logcat -c
             adb shell am instrument -w gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee screen-off-qa.txt
             adb logcat -d -s LoopChatQA:I > endurance-logcat.txt
-            grep -q 'OK (161 tests)' screen-off-qa.txt
+            grep -q 'OK (162 tests)' screen-off-qa.txt
             grep -q 'gr.loopchat.app.NativeHandoffTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionRecoveryTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionLibraryPageTest:' screen-off-qa.txt
@@ -76,6 +76,7 @@ jobs:
             grep -q 'gr.loopchat.app.MissionPlanTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionModelTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.ScreenOffTest:' screen-off-qa.txt
+            grep -Fq 'FOLLOW_BOTTOM_NO_REWIND_PASS' endurance-logcat.txt
             grep -Fq 'DOZE_EXIT_NO_REPLAY_PASS' endurance-logcat.txt
             grep -Fq 'NETWORK_RESTORE_NO_REPLAY_PASS' endurance-logcat.txt
             grep -Fq 'TRIM_MEMORY_NO_REPLAY_PASS' endurance-logcat.txt

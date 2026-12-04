@@ -545,7 +545,7 @@ public class MainActivity extends Activity {
   if(!"/".equals(Uri.parse(web.getUrl()).getPath())){stop("Αλλαγή σελίδας πριν την αποστολή");return;}
   eval("return JSON.stringify(clickFilled("+args+"));",raw->{if(!rolloverValid(token))return;try{
    JSONObject r=parse(raw);if(!r.optBoolean("ok")){if(r.optBoolean("retry")&&SystemClock.elapsedRealtime()<deadline){h.postDelayed(()->clickRollover(token,args,deadline),400);return;}stop("Νέο chat: "+r.optString("why"));return;}
-   hideSubmittedKeyboard();move(RuntimeState.Phase.HANDOFF_ACK);if(!requireJournal("HANDOFF_CLICK"))return;status.setText("Εντολή νέου chat στάλθηκε — αναμονή νέου αναγνωριστικού");
+   hideSubmittedKeyboard();lastFollowAt=-1;move(RuntimeState.Phase.HANDOFF_ACK);if(!requireJournal("HANDOFF_CLICK"))return;status.setText("Εντολή νέου chat στάλθηκε — αναμονή νέου αναγνωριστικού");
   }catch(Exception e){stop("Μη επιβεβαιωμένη αποστολή νέου chat — δεν γίνεται επανάληψη");}});
  }
  void manual(){if(!pendingProject.isEmpty()){status.setText("Ολοκλήρωσε ή ακύρωσε τη σύνδεση έργου");return;}if(evidenceBusy||active()||evaluating()||!foreground||!conversation()){status.setText("Σταμάτησε τον βρόχο και άνοιξε συνομιλία");return;}if(!projectRouteAllowed())return;new AlertDialog.Builder(this).setTitle("Μία δοκιμαστική αποστολή").setMessage((SessionJournal.ambiguous(journal.loadForRoute(Uri.parse(web.getUrl()).getPath()))?"ΠΡΟΣΟΧΗ: υπάρχει αμφίβολη προηγούμενη αποστολή. Επιβεβαίωσε ότι δεν θα δημιουργηθεί διπλό μήνυμα.\n\n":"")+"Βεβαιώσου ότι η απάντηση έχει ολοκληρωθεί. Η εφαρμογή θα προσπαθήσει μία φορά να στείλει την εντολή. Σε αποτυχία δεν επαναλαμβάνει.").setPositiveButton("Αποστολή",(d,w)->performSend(true,"")).setNegativeButton("Άκυρο",null).show();}
@@ -578,7 +578,7 @@ public class MainActivity extends Activity {
     }
     if(!manual)markNotSubmitted("CLICK_REJECTED");stop("Δεν στάλθηκε: "+r.optString("why")+" — πάτησε Διαγνωστικά");return;
    }
-   hideSubmittedKeyboard();status.setText("Το κουμπί πατήθηκε — αναμονή επιβεβαίωσης");
+   hideSubmittedKeyboard();lastFollowAt=-1;status.setText("Το κουμπί πατήθηκε — αναμονή επιβεβαίωσης");
    if(manual){move(RuntimeState.Phase.MANUAL_ACK);h.postDelayed(()->verifyManual(token,route,beforeUser,beforeTurn,JSONObject.quote(activeCommand()),beforeMatches,SystemClock.elapsedRealtime()+900000),700);}
    else {move(RuntimeState.Phase.MONITOR);put(state,"sentAt",SystemClock.elapsedRealtime());put(state,"operationStage","CLICK_OBSERVED");requireJournal("CLICK_OBSERVED");}
   }catch(Exception e){stop("Αδυναμία επιβεβαίωσης click — δεν επαναλαμβάνεται");}});

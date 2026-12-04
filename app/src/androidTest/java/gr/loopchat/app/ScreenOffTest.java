@@ -160,6 +160,23 @@ public class ScreenOffTest {
   assertTrue("Terminal marker observed",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
   assertEquals("Exactly one fixture click","1",eval("window.qaSends"));
  }
+ @Test public void testFollowScrollsBeyondOldMarkerWhileBusy()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   try{
+    loadEnduranceFixture("qa-follow-bottom",true);
+    eval("(()=>{const a=document.querySelector('article'),v=document.createElement('div');v.id='qa-scroll';v.style.cssText='height:160px;overflow-y:auto';a.before(v);v.appendChild(a);const pending=document.createElement('div');pending.style.height='1400px';pending.textContent='Pending newer response';v.appendChild(pending);v.scrollTop=600;return true;})()");
+    String follow="(function(){"+activity.probe+"\nreturn followLatest(inspect('',false));})()";
+    assertEquals("Moved to actual bottom","true",eval(follow));
+    assertEquals("Bottom reached, not old marker","true",eval("(()=>{const v=document.getElementById('qa-scroll');return Math.abs(v.scrollTop-(v.scrollHeight-v.clientHeight))<=1;})()"));
+    assertEquals("No upward jump or extra scroll","false",eval(follow));
+    eval("document.getElementById('qa-scroll').lastElementChild.style.height='2200px'");
+    assertEquals("Follows newly rendered content","true",eval(follow));
+    assertEquals("No send caused by scrolling","0",eval("window.qaSends"));
+    android.util.Log.i("LoopChatQA","FOLLOW_BOTTOM_NO_REWIND_PASS");
+   }finally{ui(()->activity.stop("QA ended"));}
+  }
+ }
  @Test public void testForcedDozeThenResumeWithoutReplay()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);PowerManager pm=activity.getSystemService(PowerManager.class);
