@@ -66,6 +66,7 @@ jobs:
             grep -Fq 'PERF_BENCHMARK turns=100 ' endurance-logcat.txt
             grep -Fq 'PERF_BENCHMARK turns=500 ' endurance-logcat.txt
             grep -Fq 'PERF_BENCHMARK turns=1000 ' endurance-logcat.txt
+            grep -F 'PERF_BENCHMARK turns=' endurance-logcat.txt
             grep -q 'gr.loopchat.app.RoadTo3Test:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.NativeHandoffTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionRecoveryTest:' screen-off-qa.txt
