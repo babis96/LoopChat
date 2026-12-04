@@ -33,7 +33,7 @@ public class LoopService extends Service {
  PowerManager.WakeLock wake; Handler leaseHandler=new Handler(Looper.getMainLooper());
  boolean ensureLease(MainActivity a){
   long now=SystemClock.elapsedRealtime();
-  try{if(wake==null)throw new IllegalStateException("Missing wake lock");if(!wake.isHeld()||leaseRenewedAt<0||now-leaseRenewedAt>=10*60*1000L){wake.acquire(20*60*1000L);leaseRenewedAt=now;}return true;}
+  try{if(wake==null)throw new IllegalStateException("Missing wake lock");if(ViewHealth.leaseDue(wake.isHeld(),leaseRenewedAt,now)){wake.acquire(20*60*1000L);leaseRenewedAt=now;}return true;}
   catch(RuntimeException e){a.stop("Αδυναμία διατήρησης υπηρεσίας");stopSelf();return false;}
  }
  Runnable renewLease=new Runnable(){public void run(){MainActivity a=owner.get();if(a==null||!a.active()||a.epoch!=session||!a.backgroundRequested){stopSelf();return;}if(ensureLease(a)){leaseHandler.removeCallbacks(this);leaseHandler.postDelayed(this,10*60*1000L);}}};
