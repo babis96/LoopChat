@@ -1,3 +1,3 @@
-LoopChat 2.1.1-classic (versionCode 42)
-Candidate d9cc7ccdeea85e50f166681fbe7de57ff5d81cb5: project registry hardening, pasted private URLs, ownership guards and 10 new policy checks.
-Baseline Android QA 47220532069: 153 tests passed on eb8454a; candidate QA pending. Permanent key and existing application ID; public standard runners only. Device acceptance pending.
+LoopChat 2.1.2-classic (versionCode 43)
+Candidate 01271c708d570f589491e2d05f711971f2899e64: pending association recovery, explicit history actions, legacy preservation, 10 added policy checks and Android fixture assertions.
+Previous signed build 47235723881 verified permanent fingerprint and 77 pure Java tests; Android QA 47235723817 pending at last observation. Candidate QA pending. Same package and permanent key, standard public runners only.
