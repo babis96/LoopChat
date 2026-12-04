@@ -12,6 +12,17 @@ final class ViewHealth {
  static boolean retryReadOnly(boolean authorized,boolean inspecting,long since,long now){
   return authorized&&inspecting&&age(since,now)>=INSPECTION_RETRY_MS;
  }
+ static boolean followDue(boolean foreground,boolean memoryPressure,long previous,long now){
+  return !memoryPressure&&(previous<0||now<previous||now-previous>=(foreground?4000L:12000L));
+ }
+ static boolean leaseDue(boolean held,long previous,long now){
+  return !held||previous<0||now<previous||now-previous>=600000L;
+ }
+ static long shiftDeadlineBase(long base,long offlineMillis,long now){
+  if(base<0||offlineMillis<=0||now<base)return base;
+  return base+Math.min(offlineMillis,now-base);
+ }
+ static boolean retryInvalidRead(int failures){return failures>0&&failures<=3;}
  static boolean possiblyStale(boolean generating,long busySince,long now){
   return generating&&age(busySince,now)>=STALE_MS;
  }
