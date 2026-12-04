@@ -62,9 +62,22 @@ function decide(s,p,now,cfg){
     if(p.conversationFull)return out({...s,running:false},"none","Ανάκτηση: όριο συνομιλίας — ασφαλής παύση");
     }
   }
+  // A full-chat notice alone never authorizes a dynamic continuation.
+  const fullDynamic=()=>{
+    if(!p.complete||!p.turn||!p.revision||!p.documentReady)return out({...s,running:false},"none","Όριο συνομιλίας — έλεγξε και πάτησε Συνέχεια σε νέο chat");
+    if(p.marker==="TB_COMPLETE")return out({...s,running:false},"none","TB_COMPLETE");
+    if(p.marker==="TB_BLOCKED")return out({...s,running:false,fullHandoffReview:true},"none","TB_BLOCKED");
+    if(!cfg.rollover||!cfg.dynamicRollover||s.queueId||s.recoveryGuard||s.pending||p.draft||s.count!==(s.confirmed||0)||(s.count>0&&s.lastConfirmedAttempt!==s.count)||!p.documentStamp||String(p.turn).startsWith("mounted:")||p.marker!=="TB_CONTINUE"||typeof p.nextPrompt!=="string"||!p.nextPrompt.trim()||p.nextPrompt.length>8000)
+      return out({...s,running:false},"none","Όριο συνομιλίας — πάτησε Συνέχεια σε νέο chat");
+    if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
+    if(s.handoffTurn!==p.turn||s.handoffRevision!==p.revision||s.handoffDocument!==p.documentStamp||!s.handoffAt||now<s.handoffAt)
+      return out({...s,handoffTurn:p.turn,handoffRevision:p.revision,handoffDocument:p.documentStamp,handoffAt:now},"none","Επιβεβαίωση ασφαλούς μετάβασης σε νέο chat");
+    if(now-s.handoffAt<Math.max(8000,cfg.delay||0))return out(s,"none","Επιβεβαίωση ασφαλούς μετάβασης σε νέο chat");
+    return out({...s,pending:false,waitingNew:false,stableSince:0,unknownSince:0,staleSince:0},"rollover","Δυναμικός ΤΒ — συνέχεια σε νέο chat");
+  };
   // Resolve outstanding dynamic receipts before trusting any terminal marker in a full chat.
   if(p.conversationFull&&!p.busy&&!(s.sentDynamic===true&&(s.pending||s.waitingNew))){
-    if(cfg.dynamic===true&&p.marker!=="TB_COMPLETE"&&p.marker!=="TB_BLOCKED")return out({...s,running:false},"none","Δυναμικός ΤΒ: όριο συνομιλίας — χειροκίνητη συνέχεια");
+    if(cfg.dynamic===true)return fullDynamic();
     if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
     if(cfg.rollover!==true)return out({...s,running:false},"none","Η συνομιλία έφτασε στο μέγιστο μήκος");
     if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
@@ -109,6 +122,8 @@ function decide(s,p,now,cfg){
     return out({...s,sawBusy:true,busySince,busyRevision:p.revision||"",stableSince:0,unknownSince:0},"none","Παραγωγή απάντησης…");
   }
   s={...s,busySince:0};
+  // A full composer may disappear. Only a fresh, acknowledged answer may authorize handoff.
+  if(cfg.dynamic===true&&p.conversationFull&&(!s.waitingNew||((s.lastConfirmedAttempt||0)===s.count&&s.confirmed===s.count&&!!p.turn&&p.turn!==s.sentTurn&&!!p.revision&&p.revision!==s.sentRevision)))return fullDynamic();
   if(!p.complete||!p.turn||!p.editor){
     const unknownSince=s.unknownSince||now;
     if(now-unknownSince>=900000)return cfg.timeoutRecovery===true?out({...s,unknownSince},"recover","Έλεγχος ανάκτησης μη αναγνωρίσιμης προβολής"):out({...s,running:false},"none","Μη αναγνωρίσιμη κατάσταση — πάτησε Διαγνωστικά");
@@ -126,7 +141,7 @@ function decide(s,p,now,cfg){
     s={...s,progressTurn:p.turn,progressRevision:p.revision,identicalReplies:same?(s.identicalReplies||1)+1:1,observedCompleted:(s.observedCompleted||0)+1};
   }
   if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
-  if(cfg.dynamic===true&&p.conversationFull)return out({...s,running:false},"none","Δυναμικός ΤΒ: όριο συνομιλίας — χειροκίνητη συνέχεια");
+  if(cfg.dynamic===true&&p.conversationFull)return fullDynamic();
   if((cfg.strict||cfg.dynamic===true)&&p.marker!=="TB_CONTINUE")return out({...s,running:false},"none","Δεν υπάρχει τελικό σήμα TB_CONTINUE");
   if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
   if(cfg.dynamic===true&&(typeof p.nextPrompt!=="string"||!p.nextPrompt.trim()||p.nextPrompt.length>8000))return out({...s,running:false},"none","Δυναμικός ΤΒ: λείπει έγκυρο επόμενο prompt");

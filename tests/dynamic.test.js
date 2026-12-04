@@ -57,7 +57,7 @@ eq(ctx.clickFilled('Next task','a1',false,false,false,'r1','',ig).ok,false);eq(i
 const fullOld={...pi,conversationFull:true};
 let full=decide({...ii.state,operationStage:'CLICK_OBSERVED'},fullOld,9000,ci);
 eq(full.state.running,true);eq(full.state.confirmed,0);eq(full.action,'none');
-const freshFull={...fullOld,turn:'a2',revision:'r2',user:'u2',commandMatches:1,latestUserMatches:true};
+const freshFull={...fullOld,documentReady:true,documentStamp:'d1',turn:'a2',revision:'r2',user:'u2',commandMatches:1,latestUserMatches:true};
 full=decide({...ii.state,operationStage:'CLICK_OBSERVED'},freshFull,10000,ci);
 eq(full.state.confirmed,1);eq(full.state.phase,'COMPLETED');
 full=decide({...ii.state,operationStage:'CLICK_OBSERVED'},{...freshFull,marker:'TB_CONTINUE',nextPrompt:'Next'},10000,ci);
@@ -70,3 +70,26 @@ eq(path.state.phase,'COMPLETED');eq(path.state.confirmed,2);
 ctx.inspect=()=>({p:{...pi,complete:false,send:true},editor,send:{click:()=>initialClicks++}});
 eq(ctx.clickFilled('Next task','a1',false,false,false,'r1','',ig).ok,false);eq(initialClicks,1);
 console.log(n+' dynamic prompt assertions PASS');
+
+// Dynamic rollover is allowed only with an independently recognized capacity notice,
+// stable completed response, exact continuation, linked project and settled receipt.
+const hp={...p,conversationFull:true,documentReady:true,documentStamp:'doc-full',nextPrompt:'Continue only authorized work'};
+const hc={...cfg,rollover:true,dynamicRollover:true};
+let h=decide(s,hp,100,hc);eq(h.state.running,true);eq(h.action,'none');
+h=decide(h.state,hp,8099,hc);eq(h.action,'none');
+h=decide(h.state,hp,8100,hc);eq(h.action,'rollover');eq(h.state.phase,'HANDOFF');
+for(const ob of [{marker:'TB_BLOCKED'},{marker:'TB_COMPLETE'},{nextPrompt:''},{draft:true},{documentReady:false},{turn:'mounted:1'},{error:true},{alertUnconfirmed:true}]){let z=decide(s,{...hp,...ob},100,hc);eq(z.action,'none');}
+eq(decide(s,{...hp,marker:'TB_BLOCKED'},100,hc).state.fullHandoffReview,true);
+eq(decide(s,{...hp,marker:'TB_COMPLETE'},100,hc).state.phase,'COMPLETED');
+for(const c of [{rollover:false},{dynamicRollover:false}])eq(decide(s,hp,100,{...hc,...c}).state.running,false);
+eq(decide({...s,queueId:'reserved'},hp,100,hc).state.running,false);
+eq(decide({...s,count:1,confirmed:0},hp,100,hc).action,'none');
+eq(decide({...s,count:1,confirmed:1,lastConfirmedAttempt:1},hp,100,{...hc,max:1}).state.running,false);
+let changedFull=decide(s,hp,100,hc);changedFull=decide(changedFull.state,{...hp,revision:'changed'},8100,hc);eq(changedFull.action,'none');
+let noNotice=decide(s,{...hp,conversationFull:false,marker:'TB_BLOCKED'},100,hc);eq(noNotice.state.phase,'NEEDS_USER');eq(noNotice.state.fullHandoffReview,undefined);
+let receipt={...hp,route:'/c/new',user:'dom:user-new',latestUserMatches:true,commandMatches:1};
+eq(ctx.dynamicHandoffReceipt(receipt,'/c/new'),true);
+for(const ob of [{latestUserMatches:false},{commandMatches:2},{user:'mounted:1'},{draft:true},{documentReady:false},{route:'/c/other'}])eq(ctx.dynamicHandoffReceipt({...receipt,...ob},'/c/new'),false);
+eq(ctx.handoffSource(hp,hp.route,hp.turn,hp.revision,hp.documentStamp),true);
+eq(ctx.handoffSource({...hp,revision:'changed'},hp.route,hp.turn,hp.revision,hp.documentStamp),false);
+console.log(n+' total dynamic and handoff assertions PASS');

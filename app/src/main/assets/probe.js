@@ -192,6 +192,12 @@ function alertKind(value){
 function rolloverReady(p,expectedRoute){
  return !!(p.ok&&p.route===expectedRoute&&!p.error&&!p.alertUnconfirmed&&!p.draft&&(p.busy||p.turn||p.user));
 }
+function dynamicHandoffReceipt(p,expectedRoute){
+ return !!(rolloverReady(p,expectedRoute)&&p.documentReady===true&&p.documentStamp&&p.user&&!String(p.user).startsWith("mounted:")&&p.latestUserMatches===true&&p.commandMatches===1);
+}
+function handoffSource(p,expectedRoute,turn,revision,documentStamp){
+ return !!(p.ok&&p.route===expectedRoute&&p.documentReady===true&&p.documentStamp===documentStamp&&p.complete&&p.turn===turn&&p.revision===revision&&turn&&revision&&!p.busy&&!p.error&&!p.alertUnconfirmed&&!p.draft);
+}
 function freshChatReady(p){
  return !!(p.home&&p.editor&&!p.busy&&!p.error&&!p.alertUnconfirmed&&!p.turn&&!p.user&&p.turnCount===0);
 }
@@ -300,7 +306,7 @@ function inspect(command="",diagnostics=true){
  const finalResponse=isModern&&finalResponseFlag(latest);
  const complete=completedEvidence({latestAssistant:!!latest,lastAssistant,key:turnKey(latest),busy,feedback:done,marker,finalResponse,idleVoice:isModern?false:idleVoice})&&(!isModern||!!modernBody);
  const alerts=all('[role="alert"]');
- const noticeCandidates=all('[role="alert"],[role="status"],[data-testid*="error" i],[data-testid*="notice" i]').filter(e=>!deepClosest(e,'[data-chatgpt-assistant-response],[data-response-body],[data-chatgpt-user-message],[data-chatgpt-user-prompt],[data-chatgpt-selection-message-id],[contenteditable="true"],textarea,input'));
+ const noticeCandidates=all('[role="alert"],[role="status"],[data-testid*="error" i],[data-testid*="notice" i]').filter(e=>!deepClosest(e,'[data-chatgpt-assistant-response],[data-response-body],[data-chatgpt-user-message],[data-chatgpt-user-prompt],[data-chatgpt-selection-message-id],[data-message-author-role],[data-testid^="conversation-turn-"],[contenteditable="true"],textarea,input'));
  const conversationFull=ok&&noticeCandidates.some(e=>conversationFullNotice(e.innerText||""));
  const alertKinds=alerts.map(e=>alertKind(e.innerText||""));
  const error=alertKinds.includes("error");
