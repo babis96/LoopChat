@@ -265,8 +265,7 @@ public class MainActivity extends Activity {
   d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
    if(!projectsIdle())return;String route=ClassicBrowser.conversationRoute(input.getText().toString().trim());if(route.isEmpty()){input.setError("Χρειάζεται ιδιωτικό chatgpt.com/c/…");return;}
    try{String url=ClassicBrowser.reopenUrl(route);ProjectLinks.link(ProjectNotes.links(this),name,url);
-    if(create&&!ProjectNotes.createClassic(this,name)){input.setError("Δεν δημιουργήθηκε το έργο");return;}
-    if(!ProjectNotes.linkClassic(this,name,url)){input.setError("Αποτυχία αποθήκευσης — δοκίμασε από τα Έργα");d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);return;}
+    if(!(create?ProjectNotes.createLinkedClassic(this,name,url):ProjectNotes.linkClassic(this,name,url))){input.setError("Αποτυχία αποθήκευσης — έλεγξε τα Έργα");return;}
     clearPendingProject();status.setText("Αποθηκεύτηκε: "+name);d.dismiss();web.loadUrl(url);
    }catch(RuntimeException e){input.setError(e.getMessage()==null?"Αποτυχία αποθήκευσης":e.getMessage());}
   }));d.show();
