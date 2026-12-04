@@ -229,6 +229,70 @@ public class ScreenOffTest {
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);});}
   }
  }
+ private static String batchFixture(String suffix){
+  return "<html><body><article data-message-author-role='user' data-message-id='user-"+suffix+"'>Task "+suffix+"</article>"+
+   "<article data-chatgpt-assistant-response><div data-response-body><p data-chatgpt-selection-message-id='answer-"+suffix+"'>Result "+suffix+"</p></div><div><button>A</button><button>B</button><button>C</button></div></article>"+
+   "<form><textarea id='prompt-textarea' name='prompt'></textarea><button type='button' data-testid='send-button' onclick='sent()'>Send</button></form>"+
+   "<script>window.qaSends=0;const p=document.querySelector('[data-chatgpt-selection-message-id]');p.innerText='Result "+suffix+"\\nTB_NEXT_PROMPT_BEGIN\\nVerify "+suffix+".\\nTB_NEXT_PROMPT_END\\nTB_CONTINUE';function sent(){window.qaSends++;const ed=document.getElementById('prompt-textarea'),text=ed.value;ed.value='';const u=document.createElement('article');u.setAttribute('data-message-author-role','user');u.setAttribute('data-message-id','sent-"+suffix+"-'+qaSends);u.innerText=text;document.querySelector('[data-chatgpt-assistant-response]').before(u);p.setAttribute('data-chatgpt-selection-message-id','done-"+suffix+"-'+qaSends);p.innerText=text==='Verify "+suffix+".'&&qaSends===1?'TB_COMPLETE':'TB_BLOCKED';}</script></body></html>";
+ }
+ @Test public void testTwoOwnedProjectsRunSeriallyWithScreenOff()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);PowerManager pm=activity.getSystemService(PowerManager.class);
+   String routeA="/c/qa-serial-a",routeB="/c/qa-serial-b",urlA="https://chatgpt.com"+routeA,urlB="https://chatgpt.com"+routeB;
+   String nameA="QA Serial A "+SessionJournal.newId(),nameB="QA Serial B "+SessionJournal.newId();
+   android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE),queue=activity.getSharedPreferences("loopchat_queue",Context.MODE_PRIVATE);
+   String oldProject=projects.getString("current","LoopChat"),oldQueue=queue.getString("items",null);
+   try{
+    ui(()->{
+     activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.stopLoading();
+     assertTrue(ProjectNotes.createLinkedClassic(activity,nameA,urlA));assertTrue(ProjectNotes.createLinkedClassic(activity,nameB,urlB));
+     assertTrue(ProjectNotes.selectClassic(activity,nameA));activity.refreshProjectButton();
+     assertTrue(queue.edit().putString("items",new org.json.JSONArray().put(ProjectQueue.item(nameA,"Task A",1)).put(ProjectQueue.item(nameB,"Task B",2)).toString()).commit());
+     android.webkit.WebViewClient production=activity.web.getWebViewClient();
+     activity.web.setWebViewClient(new android.webkit.WebViewClient(){
+      @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView v,android.webkit.WebResourceRequest r){
+       String u=r.getUrl().toString();String page=r.isForMainFrame()?(urlA.equals(u)?batchFixture("A"):urlB.equals(u)?batchFixture("B"):""):"";
+       return new android.webkit.WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream(page.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+      }
+      @Override public void onPageStarted(android.webkit.WebView v,String u,android.graphics.Bitmap icon){production.onPageStarted(v,u,icon);}
+      @Override public void onPageFinished(android.webkit.WebView v,String u){production.onPageFinished(v,u);}
+      @Override public void onReceivedError(android.webkit.WebView v,android.webkit.WebResourceRequest r,android.webkit.WebResourceError e){production.onReceivedError(v,r,e);}
+      @Override public boolean onRenderProcessGone(android.webkit.WebView v,android.webkit.RenderProcessGoneDetail d){return production.onRenderProcessGone(v,d);}
+     });
+     activity.web.loadUrl(urlA);
+    });
+    waitFor("First fixture navigation",30000,()->urlA.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+    assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    final AtomicReference<android.webkit.WebView> view=new AtomicReference<>();
+    final AtomicReference<LoopService> service=new AtomicReference<>();
+    ui(()->{view.set(activity.web);activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.maxSends=0;
+     activity.beginBatchPlan(ProjectQueue.batchPlan(ProjectQueue.load(activity),ProjectNotes.links(activity),System.currentTimeMillis()),true);
+    });
+    waitFor("First serial session",30000,()->activity.active()&&activity.backgroundAllowed()&&routeA.equals(activity.sessionRoute));
+    ui(()->service.set(LoopService.instance.get()));
+    shell("input keyevent 223");waitFor("Screen off",15000,()->!pm.isInteractive());
+    waitFor("Second serial session",90000,()->activity.active()&&activity.backgroundAllowed()&&routeB.equals(activity.sessionRoute));
+    assertTrue("Same WebView and service",onUi(()->activity.web==view.get()&&LoopService.instance.get()==service.get()));
+    waitFor("Both sessions terminal",90000,()->!activity.batchActive()&&!activity.active());
+    assertFalse("Screen remains off",pm.isInteractive());
+    assertEquals("1",eval("window.qaSends"));
+    ui(()->{
+     for(String route:new String[]{routeA,routeB}){org.json.JSONObject saved=activity.journal.loadForRoute(route),st=saved.optJSONObject("state");
+      assertNotNull(st);assertEquals("COMPLETED",st.optString("phase"));assertEquals(1,st.optInt("count"));assertEquals(1,st.optInt("confirmed"));assertFalse(saved.optBoolean("active"));
+     }
+     assertFalse(activity.backgroundAllowed());assertTrue(activity.web==view.get());
+     assertEquals(0,ProjectQueue.dueCount(ProjectQueue.load(activity),System.currentTimeMillis()));
+    });
+    android.util.Log.i("LoopChatQA","BATCH_TWO_PROJECT_SCREEN_OFF_PASS");
+   }finally{
+    shell("input keyevent 224");shell("wm dismiss-keyguard");
+    ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);activity.background.setChecked(false);
+     projects.edit().putString("current",oldProject).remove("project:"+nameA).remove("project:"+nameB).remove("chatlinks:"+nameA).remove("chatlinks:"+nameB).commit();
+     if(oldQueue==null)queue.edit().remove("items").commit();else queue.edit().putString("items",oldQueue).commit();
+    });
+   }
+  }
+ }
  @Test public void testBatchScreenOffLeaseTransferWithoutReplay()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);PowerManager pm=activity.getSystemService(PowerManager.class);
