@@ -286,7 +286,19 @@ function inspect(command="",diagnostics=true){
  const count=q=>all(q).length;
  const structure=diagnostics?{finalResponse,completionEvidence:toolbar?"toolbar":done?"feedback":finalResponse&&marker?"final-response-marker":idleVoice&&marker&&!isModern?"idle-voice-marker":"none",alertKinds,composerControls:form?all('button,[role="button"]',form).map(e=>({node:safeStructure(e),type:e.getAttribute("type")||"",enabled:enabled(e),score:classify(meta(e),true),labelPresent:!!e.getAttribute("aria-label"),titlePresent:!!e.getAttribute("title")})):[],editorDetails:editors.map(e=>({node:safeStructure(e),inForm:!!deepClosest(e,"form"),inResponse:!!deepClosest(e,"[data-chatgpt-assistant-response],[data-response-body]"),exactId:e.id==="prompt-textarea",inComposer:!!deepClosest(e,'[data-type="unified-composer"],[data-testid="composer"]'),selected:e===editor})),terminalLineMarker:isModern?marker:"",latestMarkerNodes:isModern&&modernBody?Array.from(modernBody.querySelectorAll("p,div,span,code,li")).filter(e=>!e.children.length&&/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(normalizeDraft(e.textContent))).length:0,modernResponses:modern.length,modernBody:!!modernBody,modernToolbar:toolbar,laterSelection,selectionBoundaries:selectionBoundaries.length,lastAssistant,latestResponseKey:!!turnKey(latest),roots:discovery.roots.length,shadowRoots:discovery.shadows,frames:discovery.frames,unreadableFrames:discovery.unreadableFrames,documentElements:indices.size,standaloneMarkers:markerNodes.length,markerPath,buttonCount:all('button,[role="button"]').length,explicitRoles:explicit.length,alternateRoles:alternate.length,semanticRoles:semantic.length,userTurns:users.length,assistantTurns:assistants.length,commandMatches,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:laterSelection?"unknown-after-assistant":(role(last)||"none"),turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop}:{modernResponses:modern.length,lastRole:laterSelection?"unknown-after-assistant":(role(last)||"none")};
  const p={documentStamp:String(window.performance?.timeOrigin||""),documentReady:document.readyState==="complete",revision:responseRevision((modernBody||content||latest)?.innerText||""),ok,home,conversationFull,route,hidden:document.hidden,error,alertUnconfirmed,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),ownDraft:!!command&&draftMatches(editor,command),complete,commandMatches,latestUserMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:diagnostics?all(feedback).length:0,stop:!!stop,form:!!form};
- return {p,editor,send,checkpoint:()=>rolloverCheckpoint(command,route,(modernBody||content||latest)?.innerText||"")};
+ return {p,editor,send,followTarget:lastAssistant?(modernBody||content||latest):(lastUser||latest),checkpoint:()=>rolloverCheckpoint(command,route,(modernBody||content||latest)?.innerText||"")};
+}
+// Presentation only: never click, focus, submit or change completion evidence.
+function followLatest(snapshot){
+ try{
+  const {p,followTarget}=snapshot||{};
+  if(!p||!p.ok||p.draft||p.error||p.alertUnconfirmed||!followTarget||typeof followTarget.scrollIntoView!=="function")return false;
+  followTarget.scrollIntoView({block:"end",inline:"nearest",behavior:"instant"});
+  return true;
+ }catch(_){return false;}
+}
+function blurSubmittedEditor(editor){
+ try{if(editor&&typeof editor.blur==="function")editor.blur();}catch(_){}
 }
 function fillAndSend(text,expected,manual,allowHidden=false,fresh=false,revision=""){
  const {p,editor}=inspect(text);
@@ -310,5 +322,7 @@ function clickFilled(text,expected,manual,allowHidden=false,fresh=false,revision
  if(!draftMatches(editor,text))return {ok:false,why:"Draft changed"};
  if(!send||!p.send)return {ok:false,retry:true,why:"Send button not ready; draft retained"};
  send.click();
+ // A cosmetic failure must not turn a completed click into a retry.
+ blurSubmittedEditor(editor);
  return {ok:true,why:"clicked"};
 }
