@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
  SessionJournal journal; String sessionId="",journalSignature="",sessionProject="",commandDigest=""; boolean journalFault=false;
  static final int EVIDENCE_PICK=89; String evidenceProject="",evidenceLabel="",evidenceExpected=""; boolean evidenceBusy=false;
  Button start,pause,test; Handler h=new Handler(Looper.getMainLooper());
- String engine="",probe="",sessionRoute=""; JSONObject state=new JSONObject(); boolean foreground=false; int epoch=0; final RuntimeState runtime=new RuntimeState(); final ViewHealth viewHealth=new ViewHealth(); final MemoryGate memoryGate=new MemoryGate(); final NightRecovery nightRecovery=new NightRecovery(); CheckBox autoRecover; boolean recoveryLoading=false,recoveryPageFinished=false,lastObservedNoDraft=false; long recoveryStarted=-1,recoveryReadyAt=0,recoveryRetryAt=-1; int recoveryCount=0,recoveryLoadRetries=0,observedAttempt=-1; String observedDocument="",observedUser="",observedTurn="",observedRevision=""; long nativePulseAt=-1,rendererUnresponsiveAt=-1; int inspectSerial=0,inspectionRetries=0,staleObservations=0;
+ String engine="",probe="",sessionRoute=""; JSONObject state=new JSONObject(); boolean foreground=false; int epoch=0; final RuntimeState runtime=new RuntimeState(); final ViewHealth viewHealth=new ViewHealth(); final MemoryGate memoryGate=new MemoryGate(); final NightRecovery nightRecovery=new NightRecovery(); CheckBox autoRecover; boolean recoveryLoading=false,recoveryPageFinished=false,recoveryViewRebuilt=false,lastObservedNoDraft=false; long recoveryStarted=-1,recoveryReadyAt=0,recoveryRetryAt=-1; int recoveryCount=0,recoveryLoadRetries=0,observedAttempt=-1; String observedDocument="",observedUser="",observedTurn="",observedRevision=""; long nativePulseAt=-1,rendererUnresponsiveAt=-1; int inspectSerial=0,inspectionRetries=0,staleObservations=0;
  boolean active(){return runtime.active();}
  boolean evaluating(){return runtime.evaluating();}
  int rolloverPhase(){return runtime.handoff();}
@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
  boolean prepareRecovery(String event){
   inspectSerial++;if(runtime.phase()==RuntimeState.Phase.INSPECT)move(RuntimeState.Phase.MONITOR);
   if(runtime.phase()!=RuntimeState.Phase.MONITOR)return false;
-  recoveryLoading=true;recoveryPageFinished=false;recoveryRetryAt=-1;recoveryLoadRetries=0;recoveryStarted=SystemClock.elapsedRealtime();recoveryReadyAt=0;lastObservedNoDraft=false;recoveryCount++;
+  recoveryLoading=true;recoveryPageFinished=false;recoveryViewRebuilt=false;recoveryRetryAt=-1;recoveryLoadRetries=0;recoveryStarted=SystemClock.elapsedRealtime();recoveryReadyAt=0;lastObservedNoDraft=false;recoveryCount++;
   put(state,"recoveryGuard",true);put(state,"recoveryDocument",observedDocument);put(state,"initialRecovery",state.optInt("count")==0);put(state,"recoveryUser",observedUser);put(state,"recoveryTurn",observedTurn);put(state,"recoveryRevision",observedRevision);put(state,"recoverySawBusy",state.optBoolean("sawBusy"));put(state,"stableSince",0);put(state,"unknownSince",0);put(state,"staleSince",0);put(state,"busySince",0);
   return requireJournal(event);
  }
@@ -183,7 +183,14 @@ public class MainActivity extends Activity {
  boolean recoveryGate(){
   if(!recoveryLoading)return true;
   long now=SystemClock.elapsedRealtime();
-  if(NightRecovery.loadTimedOut(recoveryStarted,now)){stop("Η ανάκτηση σελίδας δεν επιβεβαιώθηκε — χωρίς νέα αποστολή");return false;}
+  if(NightRecovery.loadTimedOut(recoveryStarted,now)){
+   if(!recoveryViewRebuilt&&state.optBoolean("recoveryGuard")&&recoveryEnabled()&&networkAvailable()&&nightRecovery.recreate(now)&&!ClassicBrowser.reopenUrl(ClassicBrowser.conversationRoute("https://chatgpt.com"+sessionRoute)).isEmpty()){
+    recoveryViewRebuilt=true;recoveryStarted=now;recoveryPageFinished=false;recoveryRetryAt=-1;recoveryLoadRetries=0;
+    if(!requireJournal("RECOVERY_REBUILD_VIEW"))return false;
+    try{WebView old=web;web=null;if(old!=null){ViewGroup parent=(ViewGroup)old.getParent();if(parent!=null)parent.removeView(old);old.stopLoading();old.destroy();}createWeb();web.loadUrl("https://chatgpt.com"+sessionRoute);status.setText("Ανάκτηση: νέα προβολή της ίδιας συνομιλίας — χωρίς αποστολή");}catch(RuntimeException e){stop("Αδυναμία επαναδημιουργίας προβολής");}return false;
+   }
+   stop("Η ανάκτηση σελίδας δεν επιβεβαιώθηκε — χωρίς νέα αποστολή");return false;
+  }
   if(recoveryRetryAt>=0){if(now<recoveryRetryAt)return false;recoveryRetryAt=-1;recoveryPageFinished=false;if(web==null){stop("Απουσία WebView στην ανάκτηση");return false;}web.loadUrl("https://chatgpt.com"+sessionRoute);return false;}
   if(!recoveryPageFinished||now<recoveryReadyAt)return false;
   if(web==null||!exactSessionUrl(web.getUrl())){stop("Αλλαγή διεύθυνσης στην ανάκτηση");return false;}
@@ -377,7 +384,7 @@ public class MainActivity extends Activity {
  }
  boolean networkAvailable(){try{android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);android.net.Network n=cm.getActiveNetwork();android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);}catch(Exception e){return false;}}
  boolean networkGate(){
-  switch(connectivity.observe(networkAvailable(),SystemClock.elapsedRealtime(),backgroundAllowed()&&sessionDeadline>0)){
+  switch(connectivity.observe(networkAvailable(),SystemClock.elapsedRealtime(),backgroundAllowed()&&(sessionDeadline>0||recoveryEnabled()))){
    case WAIT:status.setText("Χωρίς δίκτυο — αναμονή, δεν γίνεται αποστολή");return false;
    case TIMEOUT:stop("Παύση: χωρίς δίκτυο για 15 λεπτά");return false;
    case REVALIDATE:put(state,"stableSince",0);put(state,"unknownSince",0);put(state,"staleSince",0);if(state.optBoolean("pending"))put(state,"sentAt",SystemClock.elapsedRealtime());if(!requireJournal("NETWORK_RESTORED"))return false;status.setText("Το δίκτυο επανήλθε — έλεγχος κατάστασης");return false;
