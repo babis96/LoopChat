@@ -65,6 +65,29 @@ public class RoadTo3Test {
   assertEquals(1,ProjectQueue.dueCount(a,20));
   assertFalse(ProjectQueue.releaseBinding(a,j.optString("id"),"s1"));
  }
+ @Test public void batchPlanIsBoundedOrderedAndRouteUnique(){
+  JSONObject a=ProjectQueue.item("A","A task",20),b=ProjectQueue.item("B","B task",10),c=ProjectQueue.item("A","Second task",30),future=ProjectQueue.item("C","Later",100);
+  JSONArray q=new JSONArray().put(a).put(b).put(c).put(future);
+  java.util.Map<String,java.util.List<String>> links=new java.util.HashMap<>();
+  links.put("A",java.util.Arrays.asList("/c/a"));links.put("B",java.util.Arrays.asList("/c/b"));links.put("C",java.util.Arrays.asList("/c/c"));
+  JSONArray plan=ProjectQueue.batchPlan(q,links,50);assertEquals(2,plan.length());
+  JSONObject entry=plan.optJSONObject(0);assertEquals(b.optString("id"),entry.optString("id"));assertFalse(entry.has("task"));
+  assertTrue(ProjectQueue.batchMatches(entry,b,50));SessionJournal.put(b,"task","Changed");assertFalse(ProjectQueue.batchMatches(entry,b,50));
+  assertTrue(ProjectQueue.reserve(q,a,"/c/a","session-a",50));
+  assertEquals(1,ProjectQueue.batchPlan(q,links,50).length());
+ }
+ @Test public void batchAdvanceRequiresConfirmedTerminalAndExactBinding(){
+  JSONObject item=ProjectQueue.item("A","Task",0);JSONArray q=new JSONArray().put(item);
+  java.util.Map<String,java.util.List<String>> links=new java.util.HashMap<>();links.put("A",java.util.Arrays.asList("/c/a"));
+  JSONObject entry=ProjectQueue.batchPlan(q,links,1).optJSONObject(0),st=new JSONObject();
+  SessionJournal.put(st,"phase","COMPLETED");SessionJournal.put(st,"count",2);SessionJournal.put(st,"confirmed",2);SessionJournal.put(st,"lastConfirmedAttempt",2);
+  SessionJournal.put(st,"queueId",entry.optString("id"));SessionJournal.put(st,"queueDigest",entry.optString("digest"));SessionJournal.put(st,"project","A");SessionJournal.put(st,"route","/c/a");
+  assertTrue(ProjectQueue.batchTerminal(st,entry));
+  SessionJournal.put(st,"pending",true);assertFalse(ProjectQueue.batchTerminal(st,entry));SessionJournal.put(st,"pending",false);
+  SessionJournal.put(st,"confirmed",1);assertFalse(ProjectQueue.batchTerminal(st,entry));SessionJournal.put(st,"confirmed",2);
+  SessionJournal.put(st,"phase","NEEDS_USER");assertFalse(ProjectQueue.batchTerminal(st,entry));SessionJournal.put(st,"phase","COMPLETED");
+  SessionJournal.put(st,"route","/c/other");assertFalse(ProjectQueue.batchTerminal(st,entry));
+ }
  @Test public void corruptQueueFailsClosedWithoutOverwrite(){
   Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
   android.content.SharedPreferences p=c.getSharedPreferences("loopchat_queue",Context.MODE_PRIVATE);

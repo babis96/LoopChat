@@ -16,6 +16,26 @@ final class ProjectQueue {
  static JSONObject find(JSONArray a,String id){for(int i=0;i<a.length();i++){JSONObject j=a.optJSONObject(i);if(j!=null&&id.equals(j.optString("id")))return j;}return null;}
  static void prepare(Activity a,String id){try{JSONObject j=find(load(a),id);if(!eligible(j,System.currentTimeMillis())){Toast.makeText(a,"Η εργασία δεν είναι πλέον διαθέσιμη",Toast.LENGTH_LONG).show();return;}if(a instanceof MainActivity)((MainActivity)a).prepareQueuedTask(j.optString("project"),j.optString("task"));}catch(RuntimeException e){Toast.makeText(a,"Μη αναγνώσιμη ουρά — καμία αλλαγή",Toast.LENGTH_LONG).show();}}
  static synchronized boolean save(Context c,JSONArray a){try{validate(a);load(c);return prefs(c).edit().putString("items",a.toString()).commit();}catch(RuntimeException e){return false;}}
+ /** Snapshot of at most ten explicitly authorized, due tasks in distinct owned chats.
+  * Store only identifiers and fingerprints, never copies of task text in the batch. */
+ static JSONArray batchPlan(JSONArray queue,Map<String,List<String>> links,long now){
+  validate(queue);ArrayList<JSONObject> ordered=new ArrayList<>();
+  for(int i=0;i<queue.length();i++){JSONObject j=queue.optJSONObject(i);if(eligible(j,now))ordered.add(j);}
+  ordered.sort(Comparator.comparingLong(j->j.optLong("due")));
+  JSONArray plan=new JSONArray();Set<String> routes=new HashSet<>();
+  for(JSONObject j:ordered){
+   String project=j.optString("project"),route=ProjectLinks.active(links.getOrDefault(project,Collections.emptyList()));
+   if(ClassicBrowser.reopenUrl(route).isEmpty()||!project.equals(ProjectLinks.owner(links,route))||!routes.add(route))continue;
+   JSONObject entry=new JSONObject();SessionJournal.put(entry,"id",j.optString("id"));SessionJournal.put(entry,"project",project);SessionJournal.put(entry,"route",route);SessionJournal.put(entry,"digest",SessionJournal.digest(j.optString("task")));SessionJournal.put(entry,"due",j.optLong("due"));plan.put(entry);
+   if(plan.length()==10)break;
+  }return plan;
+ }
+ static boolean batchMatches(JSONObject entry,JSONObject task,long now){
+  return entry!=null&&eligible(task,now)&&entry.optString("id").equals(task.optString("id"))&&entry.optString("project").equals(task.optString("project"))&&entry.optLong("due",-1)==task.optLong("due")&&entry.optString("digest").equals(SessionJournal.digest(task.optString("task")));
+ }
+ static boolean batchTerminal(JSONObject state,JSONObject entry){
+  return state!=null&&entry!=null&&"COMPLETED".equals(state.optString("phase"))&&!state.optBoolean("running")&&!state.optBoolean("pending")&&state.optInt("count")>0&&state.optInt("count")==state.optInt("confirmed")&&state.optInt("count")==state.optInt("lastConfirmedAttempt")&&entry.optString("id").equals(state.optString("queueId"))&&entry.optString("digest").equals(state.optString("queueDigest"))&&entry.optString("project").equals(state.optString("project"))&&entry.optString("route").equals(state.optString("route"));
+ }
  static boolean sameTask(JSONObject a,JSONObject b){
   return a!=null&&b!=null&&a.optString("id").equals(b.optString("id"))&&a.optString("project").equals(b.optString("project"))&&a.optString("task").equals(b.optString("task"))&&a.optLong("due")==b.optLong("due");
  }
