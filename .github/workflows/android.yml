@@ -2,16 +2,16 @@ name: Build LoopChat APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, road-to-3.0]
     paths: ['.github/release-request.txt']
 concurrency:
-  group: loopchat-release-main
+  group: loopchat-release-${{ github.ref }}
   cancel-in-progress: false
 permissions:
   contents: read
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && github.repository == 'babis96/LoopChat'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/road-to-3.0') && github.repository == 'babis96/LoopChat'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
