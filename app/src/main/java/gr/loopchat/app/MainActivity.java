@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
   root.setPadding(0,0,0,0);
   LinearLayout nav=row();
   nav.setPadding(dp(6),dp(4),dp(6),0);
-  projectButton=btn("Έργα",nav,this::showClassicProjects);
+  projectButton=btn("Έργα",nav,this::showWorkbenchProjects);
   ((LinearLayout.LayoutParams)projectButton.getLayoutParams()).weight=2f;
   projectButton.setMaxLines(1);projectButton.setEllipsize(android.text.TextUtils.TruncateAt.END);
   lastChatButton=btn("Τελ. chat",nav,this::reopenLastChat);lastChatButton.setContentDescription("Τελευταία συνομιλία");
@@ -98,7 +98,7 @@ public class MainActivity extends Activity {
   panel.addView(settingsScroll,new LinearLayout.LayoutParams(-1,dp(ClassicBrowser.optionsHeight(getResources().getConfiguration().screenHeightDp))));settingsScroll.setVisibility(View.GONE);
   LinearLayout destinations=row();destinations.setPadding(0,dp(2),0,0);
   btn("Εργασία",destinations,()->settingsScroll.setVisibility(View.GONE));
-  btn("Έργα",destinations,()->{settingsScroll.setVisibility(View.GONE);showClassicProjects();});
+  btn("Έργα",destinations,()->{settingsScroll.setVisibility(View.GONE);showWorkbenchProjects();});
   btn("Ιστορικό",destinations,()->{settingsScroll.setVisibility(View.GONE);showActivityCenter();}).setContentDescription("Δραστηριότητα και ιστορικό");
   btn("Ρυθμίσεις",destinations,()->settingsScroll.setVisibility(settingsScroll.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
   panel.addView(destinations);
@@ -282,6 +282,37 @@ public class MainActivity extends Activity {
   if(name.isEmpty())return;pendingProject=name;pendingOldRoute=prefs.getString("classic_pending_old","");pendingNew=prefs.getBoolean("classic_pending_new",false);pendingHome=false;pendingRecovered=true;refreshProjectButton();
  }
  boolean clearPendingProject(){if(!getPreferences(MODE_PRIVATE).edit().remove("classic_pending_project").remove("classic_pending_old").remove("classic_pending_new").commit()){status.setText("Η εκκρεμότητα δεν διαγράφηκε — δοκίμασε ξανά");return false;}pendingProject="";pendingOldRoute="";pendingNew=false;pendingHome=false;pendingRecovered=false;refreshProjectButton();return true;}
+ void showWorkbenchProjects(){
+  if(!projectsIdle()){status.setText("Πάτησε Παύση πριν αλλάξεις έργο");return;}
+  if(!pendingProject.isEmpty()){confirmCurrentProjectLink();return;}
+  final java.util.List<String> names=ProjectNotes.names(this);
+  final java.util.Map<String,java.util.List<String>> registry;
+  try{registry=ProjectNotes.links(this);}catch(RuntimeException e){status.setText("Δεν διαβάζονται οι σύνδεσμοι έργων");return;}
+  final String current=ProjectNotes.current(this);
+  ScrollView scroll=new ScrollView(this);LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(16),dp(8),dp(16),dp(8));scroll.addView(content);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Τα έργα μου").setView(scroll).setPositiveButton("Κλείσιμο",null).create();
+  // Current project first; existing registry remains the sole source of truth.
+  java.util.ArrayList<String> ordered=new java.util.ArrayList<>(names);
+  if(ordered.remove(current))ordered.add(0,current);
+  int shown=0;for(String name:ordered){
+   if(shown++>=30){TextView more=new TextView(this);more.setText("Για όλα τα υπόλοιπα έργα άνοιξε την Κλασική λίστα.");more.setTextColor(WorkbenchUi.MUTED);content.addView(more);break;}
+   java.util.List<String> history=registry.getOrDefault(name,java.util.Collections.emptyList());String route=ProjectLinks.active(history);
+   TextView heading=new TextView(this);heading.setText(name+(name.equals(current)?" · ενεργό":""));heading.setTextSize(17);heading.setTextColor(WorkbenchUi.TEXT);heading.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);heading.setPadding(dp(4),dp(12),dp(4),dp(2));content.addView(heading);
+   TextView detail=new TextView(this);detail.setTextColor(WorkbenchUi.MUTED);detail.setTextSize(13);String summary=route.isEmpty()?"Χωρίς συνδεδεμένο chat":history.size()+" chat · "+ProjectLinks.shortRoute(route);
+   if(!route.isEmpty()){
+    JSONObject snapshot=journal.loadForRoute(route),st=snapshot.optJSONObject("state");
+    if(st!=null&&name.equals(st.optString("project")))summary+="\nΠαραλαβές: "+st.optInt("confirmed")+"/"+st.optInt("count")+(SessionJournal.ambiguous(snapshot)?" · Απαιτείται έλεγχος":"");
+   }
+   String next=ProjectNotes.load(this,name).optString("next").trim();
+   if(!next.isEmpty())summary+="\nΕπόμενη εργασία: "+(next.length()>180?next.substring(0,180)+"…":next);
+   detail.setText(summary);detail.setPadding(dp(4),0,dp(4),dp(6));content.addView(detail);
+   LinearLayout actions=row();btn("Άνοιγμα",actions,()->{dialog.dismiss();if(projectsIdle())openClassicProject(name);});
+   btn("Σύνδεσμοι",actions,()->{dialog.dismiss();if(projectsIdle())showProjectLinks(name);});
+   content.addView(actions);
+  }
+  LinearLayout add=row();btn("+ Νέο έργο",add,()->{dialog.dismiss();if(projectsIdle())newClassicProject();});btn("Κλασική λίστα",add,()->{dialog.dismiss();showClassicProjects();});content.addView(add);
+  dialog.show();
+ }
  void showClassicProjects(){
   if(!projectsIdle()){status.setText("Πάτησε Παύση πριν αλλάξεις έργο");return;}
   if(!pendingProject.isEmpty()){confirmCurrentProjectLink();return;}
