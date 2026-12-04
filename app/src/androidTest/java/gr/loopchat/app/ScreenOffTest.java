@@ -220,8 +220,8 @@ public class ScreenOffTest {
     ui(()->{activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(false);activity.strict.setChecked(true);activity.maxSends=0;activity.begin();});
     waitFor("Dynamic terminal",90000,()->!activity.active());
     assertEquals("2",eval("window.qaSends"));
-    assertEquals("\\\"Verify first task.\\\"",eval("window.qaPayloads[0]"));
-    assertEquals("\\\"Verify second task.\\\"",eval("window.qaPayloads[1]"));
+    assertEquals("\"Verify first task.\"",eval("window.qaPayloads[0]"));
+    assertEquals("\"Verify second task.\"",eval("window.qaPayloads[1]"));
     assertTrue("Two exact receipts",onUi(()->activity.state.optInt("count")==2&&activity.state.optInt("confirmed")==2));
     assertTrue("Terminal marker",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
     assertFalse("No raw payload in journal",onUi(()->activity.journal.load().toString().contains("Verify second task.")));

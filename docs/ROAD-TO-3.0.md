@@ -19,3 +19,5 @@ Phase 2: passive scroll listener retains motion between polls, including a retur
 
 ## Dynamic TB (opt-in)
 Final assistant suffix TB_NEXT_PROMPT_BEGIN / exact prompt / TB_NEXT_PROMPT_END / TB_CONTINUE. Full completed answer only, missing or malformed block pauses; payload rechecked at fill and click. Previous actual submitted text retained in session RAM for exact receipt checks; only SHA-256 digest persisted. Unresolved dynamic attempt after session restart requires manual review; no automatic replay. Existing static mode and manual test preserved. Selected project context appended if enabled. Dynamic mode pauses on conversation length limit instead of sending a generic rollover. New expected Android total 171, two distinct exact messages in one session.
+
+Rendered protocol delimiters should be separate paragraphs, separated by blank lines, so Markdown does not merge them. Integration test compares the exact JSON string representation returned by WebView.
