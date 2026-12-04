@@ -474,6 +474,7 @@ public class MainActivity extends Activity {
    if(!dynamicReviewStillCurrent(saved,route))return;
    if(!SessionJournal.dynamicReviewObservation(saved,route,first)){
     status.setText("Η νέα απάντηση δεν έχει επιβεβαιωθεί — δεν γίνεται επανάληψη");
+    new AlertDialog.Builder(this).setTitle("Αμφίβολη αποστολή").setMessage("Δεν υπάρχει ασφαλής απόδειξη νέας ολοκληρωμένης απάντησης. Έλεγξε το chat. Μπορείς να ξεκινήσεις νέα συνεδρία μόνο αν έχεις ελέγξει την παλιά αποστολή.").setNeutralButton("Νέα συνεδρία",(d,w)->{if(dynamicReviewStillCurrent(saved,route))confirmNew();}).setPositiveButton("Κλείσιμο",null).show();
     return;
    }
    new AlertDialog.Builder(this).setTitle("Ανάκτηση δυναμικού ΤΒ")
@@ -488,7 +489,7 @@ public class MainActivity extends Activity {
        status.setText("Η παραλαβή καταγράφηκε. Πάτησε Έναρξη → Συνέχεια.");
       }catch(RuntimeException e){status.setText("Η απάντηση άλλαξε — καμία αποστολή");}
      });
-    }).setNegativeButton("Άκυρο",null).show();
+    }).setNeutralButton("Νέα συνεδρία",(d,w)->{if(dynamicReviewStillCurrent(saved,route))confirmNew();}).setNegativeButton("Άκυρο",null).show();
   });
  }
  void reviewHandoff(JSONObject saved,String route){new AlertDialog.Builder(this).setTitle("Ανάκτηση αμφίβολης μετάβασης").setMessage("Η προηγούμενη συνεδρία είχε καταγράψει αυτή τη νέα συνομιλία ως προορισμό. Επιβεβαίωσε ΜΟΝΟ αν βλέπεις εκεί την εντολή συνέχειας που στάλθηκε. Δεν θα αποσταλεί τίποτα με την επιβεβαίωση.").setPositiveButton("Επιβεβαίωση παραλαβής",(d,w)->{if(active()||evaluating()||!conversation()||!route.equals(Uri.parse(web.getUrl()).getPath())||!compatibleSession(saved))return;try{JSONObject recovered=SessionJournal.reconciledHandoffState(saved,route);if(!journal.save(saved.optString("id"),route,recovered,saved.optInt("rollovers")+1,0,"HANDOFF_REVIEWED",false)){status.setText("Αδυναμία αποθήκευσης ανάκτησης");return;}status.setText("Η μετάβαση συνδέθηκε. Πάτησε Έναρξη για έλεγχο υπάρχουσας απάντησης.");}catch(Exception e){status.setText("Αδυναμία ανάκτησης μετάβασης");}}).setNegativeButton("Άκυρο",null).show();}

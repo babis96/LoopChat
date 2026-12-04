@@ -48,6 +48,8 @@ public class SessionJournalTest {
  @Test public void dynamicReviewPreservesCountersWithoutSending()throws Exception{
   JSONObject saved=dynamicSnapshot(),p=completedReview();
   assertTrue(SessionJournal.dynamicReviewable(saved,"/c/dynamic-review"));
+  saved.put("active",true); // persisted active flag after process death
+  assertTrue(SessionJournal.dynamicReviewable(saved,"/c/dynamic-review"));
   JSONObject reviewed=SessionJournal.reconciledDynamicState(saved,"/c/dynamic-review",p,p);
   assertEquals(3,reviewed.optInt("count"));assertEquals(3,reviewed.optInt("confirmed"));
   assertFalse(reviewed.optBoolean("running"));assertFalse(reviewed.optBoolean("pending"));

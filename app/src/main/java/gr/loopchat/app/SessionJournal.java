@@ -63,7 +63,8 @@ final class SessionJournal {
   JSONObject s=snapshot.optJSONObject("state");
   int count=s.optInt("count"),confirmed=s.optInt("confirmed");
   String phase=s.optString("phase"),stage=s.optString("operationStage");
-  return !snapshot.optBoolean("active")&&!"COMPLETED".equals(phase)&&!"STOPPED".equals(phase)&&
+  // A persisted active flag can survive Android process death. The caller must be idle.
+  return !"COMPLETED".equals(phase)&&!"STOPPED".equals(phase)&&
    s.optBoolean("configDynamic")&&s.optBoolean("sentDynamic")&&count>0&&confirmed==count-1&&
    s.optInt("lastConfirmedAttempt")==confirmed&&(s.optBoolean("pending")||s.optBoolean("waitingNew"))&&
    ("CLICK_OBSERVED".equals(stage)||"CLICK_REQUESTED".equals(stage))&&
