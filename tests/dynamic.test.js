@@ -42,4 +42,15 @@ const queued={...s,queueStartTurn:'a1',queueStartRevision:'r1',queueStartDocumen
 const initial={...p,documentStamp:'d1'};
 let q=decide(queued,initial,100,cfg);eq(q.action,'none');q=decide(q.state,initial,8200,cfg);eq(q.action,'send');
 for(const change of [{turn:'a2'},{revision:'r2'},{documentStamp:'d2'},{busy:true},{draft:true},{complete:false},{marker:'TB_COMPLETE'}]){let t=decide(queued,{...initial,...change},100,cfg);eq(t.state.running,false);eq(t.action,'none');}
+const qi={...queued,queueInitial:true,queueStartUser:'u1'};
+const pi={...initial,marker:'TB_COMPLETE',documentReady:true,latestUserMatches:false};
+const ci={...cfg,initialAuthorized:true};
+let ii=decide(qi,pi,100,ci);eq(ii.action,'none');ii=decide(ii.state,pi,8200,ci);eq(ii.action,'send');eq(ii.state.count,1);eq(ii.state.queueInitial,false);eq(ii.state.queueInitialSubmission,true);
+for(const [ob,config] of [[pi,cfg],[{...pi,commandMatches:1},ci],[{...pi,latestUserMatches:true},ci],[{...pi,user:'u2'},ci],[{...pi,documentStamp:'other'},ci],[{...pi,marker:'TB_CONTINUE'},ci],[{...pi,draft:true},ci],[{...pi,complete:false},ci]]){const z=decide(qi,ob,100,config);eq(z.action,'none');eq(z.state.running,false);}
+let j=decide(ii.state,pi,9000,ci);eq(j.action,'none');eq(j.state.confirmed,0);
+const ig={route:pi.route,documentStamp:'d1',user:'u1'};
+let initialClicks=0;ctx.inspect=()=>({p:{...pi,send:true},editor,send:{click:()=>initialClicks++}});
+eq(ctx.clickFilled('Next task','a1',false,false,false,'r1','',ig).ok,true);eq(initialClicks,1);
+ctx.inspect=()=>({p:{...pi,send:true,commandMatches:1},editor,send:{click:()=>initialClicks++}});
+eq(ctx.clickFilled('Next task','a1',false,false,false,'r1','',ig).ok,false);eq(initialClicks,1);
 console.log(n+' dynamic prompt assertions PASS');

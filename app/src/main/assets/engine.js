@@ -14,7 +14,7 @@ function decide(s,p,now,cfg){
   };
   if(!s.running)return out(s,"none","Παύση");
   if(!p.ok||!p.route||p.route!==s.route)return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας ή μη έγκυρη διεύθυνση");
-  if(s.queueStartTurn&&s.count===0&&(p.turn!==s.queueStartTurn||p.revision!==s.queueStartRevision||p.documentStamp!==s.queueStartDocument||p.busy||!p.complete||!p.editor||p.draft||p.marker!=="TB_CONTINUE"))return out({...s,running:false},"none","Παύση: άλλαξε η αρχική απάντηση εργασίας");
+  if(s.queueStartTurn&&s.count===0&&!s.queueInitial&&(p.turn!==s.queueStartTurn||p.revision!==s.queueStartRevision||p.documentStamp!==s.queueStartDocument||p.busy||!p.complete||!p.editor||p.draft||p.marker!=="TB_CONTINUE"))return out({...s,running:false},"none","Παύση: άλλαξε η αρχική απάντηση εργασίας");
   if(p.error)return out({...s,running:false},"none","Παύση: επιβεβαιωμένο σφάλμα ιστοσελίδας");
   if(p.hidden&&cfg.allowHidden!==true)return out({...s,running:false},"none","Παύση: μη επιτρεπόμενη λειτουργία στο παρασκήνιο");
   if(p.alertUnconfirmed){
@@ -23,6 +23,13 @@ function decide(s,p,now,cfg){
     return out({...s,alertSince,stableSince:0},"none","Αναμονή εκκαθάρισης προσωρινής ειδοποίησης");
   }
   s={...s,alertSince:0};
+  if(s.queueInitial&&s.count===0){
+    const safe=cfg.dynamic===true&&cfg.initialAuthorized===true&&!s.recoveryGuard&&p.documentReady===true&&p.complete&&p.editor&&!p.busy&&!p.draft&&!p.conversationFull&&p.marker==="TB_COMPLETE"&&p.commandMatches===0&&p.latestUserMatches!==true&&!!p.user&&p.user===s.queueStartUser&&!!p.turn&&p.turn===s.queueStartTurn&&p.revision===s.queueStartRevision&&p.documentStamp===s.queueStartDocument;
+    if(!safe)return out({...s,running:false},"none","Παύση: δεν επιβεβαιώθηκε αρχική εργασία");
+    if(!s.stableSince)return out({...s,stableSince:now},"none","Επιβεβαίωση αρχικής εργασίας");
+    if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση αρχικής εργασίας");
+    return out({...s,queueInitial:false,queueInitialSubmission:true,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision,sentUser:p.user,sentMatches:0,sentDocument:p.documentStamp,sentDynamic:true,modernSent:!!p.structure?.modernResponses,count:1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εγκεκριμένης αρχικής εργασίας");
+  }
   // A reloaded document may remount the previously submitted answer with a different DOM key.
   // Recovery never authorizes a send based on that old text, incomplete hydration or an uncertain receipt.
   if(s.recoveryGuard){
@@ -123,6 +130,6 @@ function decide(s,p,now,cfg){
   if(cfg.dynamic===true&&(typeof p.nextPrompt!=="string"||!p.nextPrompt.trim()||p.nextPrompt.length>8000))return out({...s,running:false},"none","Δυναμικός ΤΒ: λείπει έγκυρο επόμενο prompt");
   if(s.lastKey!==p.turn||s.lastRevision!==(p.revision||"")||!s.stableSince)return out({...s,lastKey:p.turn,lastRevision:p.revision||"",stableSince:now},"none","Επιβεβαίωση σταθερής κατάστασης");
   if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση σταθερής κατάστασης");
-  return out({...s,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",recoverySawBusy:false,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,sentDocument:p.documentStamp||"",receiptCandidateTurn:"",receiptCandidateRevision:"",receiptCandidateAt:0,sentDynamic:cfg.dynamic===true,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
+  return out({...s,queueInitialSubmission:false,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",recoverySawBusy:false,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,sentDocument:p.documentStamp||"",receiptCandidateTurn:"",receiptCandidateRevision:"",receiptCandidateAt:0,sentDynamic:cfg.dynamic===true,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
 }
 if(typeof module!=='undefined')module.exports=decide;

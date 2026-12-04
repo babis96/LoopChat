@@ -343,10 +343,12 @@ function followLatest(snapshot){
 function blurSubmittedEditor(editor){
  try{if(editor&&typeof editor.blur==="function")editor.blur();}catch(_){}
 }
-function fillAndSend(text,expected,manual,allowHidden=false,fresh=false,revision="",dynamic=""){
+function initialTaskGuard(p,g){return !!(g&&p.ok&&p.documentReady===true&&p.route===g.route&&p.documentStamp===g.documentStamp&&p.user===g.user&&p.marker==="TB_COMPLETE"&&p.commandMatches===0&&p.latestUserMatches!==true&&!p.conversationFull);}
+function fillAndSend(text,expected,manual,allowHidden=false,fresh=false,revision="",dynamic="",initial=null){
  const {p,editor,nextPrompt}=inspect(text);
  if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.alertUnconfirmed||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready"};
  if(!fresh&&!manual&&(!p.complete||p.turn!==expected||(revision&&p.revision!==revision)))return {ok:false,why:"Answer changed"};
+ if(initial&&!initialTaskGuard(p,initial))return {ok:false,why:"Initial task changed"};
  if(dynamic&&(!nextPrompt||nextPrompt()!==dynamic))return {ok:false,why:"Next prompt changed"};
  editor.focus();
  if(editor.tagName==="TEXTAREA"){
@@ -359,10 +361,11 @@ function fillAndSend(text,expected,manual,allowHidden=false,fresh=false,revision
  if(!draftMatches(editor,text))return {ok:false,why:"Text not confirmed; inspect composer (expected "+normalizeDraft(text).length+", observed "+editorText(editor).length+" characters)"};
  return {ok:true,why:"filled",user:p.user,turn:p.turn,commandMatches:p.commandMatches};
 }
-function clickFilled(text,expected,manual,allowHidden=false,fresh=false,revision="",dynamic=""){
- const {p,editor,send,nextPrompt}=inspect();
+function clickFilled(text,expected,manual,allowHidden=false,fresh=false,revision="",dynamic="",initial=null){
+ const {p,editor,send,nextPrompt}=inspect(initial?text:"");
  if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.alertUnconfirmed||p.busy||!editor)return {ok:false,why:"Composer no longer safe"};
  if(!fresh&&!manual&&!sameAnswerForClick(p,expected,revision))return {ok:false,why:"Answer changed; draft retained"};
+ if(initial&&!initialTaskGuard(p,initial))return {ok:false,why:"Initial task changed; draft retained"};
  if(dynamic&&(!nextPrompt||nextPrompt()!==dynamic))return {ok:false,why:"Next prompt changed; draft retained"};
  if(!draftMatches(editor,text))return {ok:false,why:"Draft changed"};
  if(!send||!p.send)return {ok:false,retry:true,why:"Send button not ready; draft retained"};
