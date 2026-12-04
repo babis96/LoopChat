@@ -12,7 +12,7 @@ import java.io.*;
 
 public class MainActivity extends Activity {
  ProgressBar pageProgress; ScrollView classicSettings; Button lastChatButton,projectButton; int displayedPageProgress=-1;
- String pendingProject="",pendingOldRoute="";boolean pendingNew=false,pendingHome=false;
+ String pendingProject="",pendingOldRoute="";boolean pendingNew=false,pendingHome=false,pendingRecovered=false;
  WebView web; LinearLayout rootView; int webIndex=0; final ConnectivityGate connectivity=new ConnectivityGate(); boolean destroying=false; TextView status; EditText command; Button limit; int maxSends=0; String lastMode="Καμία εκτέλεση"; int beforeMatches=0; CheckBox strict,background,autoRollover,attachProject; Button duration,powerProfile; ResourcePolicy.Profile resourceProfile=ResourcePolicy.Profile.NORMAL; int durationMinutes=0; long sessionDeadline=0; String sessionCommand=""; ProjectPolicy sessionPolicy=new ProjectPolicy(true,true,true,true); int rolloverCount=0; long rolloverDeadline=0; String rolloverOldRoute="",rolloverText="",rolloverNewRoute=""; int rolloverReadySamples=0; boolean backgroundRequested=false; long evaluatingSince=0;
  SessionJournal journal; String sessionId="",journalSignature="",sessionProject="",commandDigest=""; boolean journalFault=false;
  static final int EVIDENCE_PICK=89; String evidenceProject="",evidenceLabel="",evidenceExpected=""; boolean evidenceBusy=false;
@@ -75,10 +75,11 @@ public class MainActivity extends Activity {
   LinearLayout missions=row();btn("Mission / Work",missions,()->{if(active()||evaluating()){status.setText("Πάτησε Παύση πριν ανοίξεις το Mission");return;}MissionScreen.show(this);});controls.addView(missions);
   LinearLayout nativeRow=row();btn("Άνοιγμα ChatGPT",nativeRow,()->{if(active()||evaluating()){status.setText("Πάτησε Παύση πριν ανοίξεις το ChatGPT");return;}if(!NativeHandoff.open(this))status.setText("Δεν βρέθηκε διαθέσιμη εφαρμογή ChatGPT");});btn("Quick Work",nativeRow,()->{if(active()||evaluating()){status.setText("Πάτησε Παύση πριν ανοίξεις το Quick Work");return;}QuickWorkScreen.show(this);});controls.addView(nativeRow);
   LinearLayout extra=row();btn("Ρυθμίσεις / Έργα",extra,()->settingsScroll.setVisibility(settingsScroll.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));btn("Τερματισμός",extra,()->finishSession());panel.addView(extra);panel.addView(settingsScroll,new LinearLayout.LayoutParams(-1,dp(ClassicBrowser.optionsHeight(getResources().getConfiguration().screenHeightDp))));settingsScroll.setVisibility(View.GONE);
-  setContentView(root);JSONObject savedOnLaunch=journal.load();String reopen=b==null?"":SessionJournal.reopenRoute(savedOnLaunch,b.getString("loop_session_id",""),b.getString("loop_session_route",""));
+  setContentView(root);restorePendingProject();JSONObject savedOnLaunch=journal.load();String reopen=b==null?"":SessionJournal.reopenRoute(savedOnLaunch,b.getString("loop_session_id",""),b.getString("loop_session_route",""));
   String initial="https://chatgpt.com"+(reopen.isEmpty()?"/":reopen);
   if(reopen.isEmpty())try{String linked=ProjectNotes.linkedUrl(this,ProjectNotes.current(this));if(!linked.isEmpty())initial=linked;}catch(RuntimeException ignored){}
-  web.loadUrl(initial);if(savedOnLaunch.optJSONObject("state")!=null)status.setText(SessionJournal.ambiguous(savedOnLaunch)?"Υπάρχει αμφίβολη προηγούμενη ενέργεια — έλεγξε την Ανάκτηση":"Υπάρχει αποθηκευμένη συνεδρία — άνοιξε Ανάκτηση ή νέο έργο");h.postDelayed(ticker,1500);
+  if(!pendingProject.isEmpty()){String last=ClassicBrowser.reopenUrl(getPreferences(MODE_PRIVATE).getString("classic_last_route",""));initial=last.isEmpty()?"https://chatgpt.com/":last;}
+  web.loadUrl(initial);if(!pendingProject.isEmpty())status.setText("Εκκρεμεί σύνδεση · "+pendingProject+" — επιβεβαίωσε ή ακύρωσε");else if(savedOnLaunch.optJSONObject("state")!=null)status.setText(SessionJournal.ambiguous(savedOnLaunch)?"Υπάρχει αμφίβολη προηγούμενη ενέργεια — έλεγξε την Ανάκτηση":"Υπάρχει αποθηκευμένη συνεδρία — άνοιξε Ανάκτηση ή νέο έργο");h.postDelayed(ticker,1500);
  }
  String configuredCommand(){return ProjectNotes.commandFor(this,command.getText().toString().trim(),attachProject.isChecked());}
  String activeCommand(){return active()&&!sessionCommand.isEmpty()?sessionCommand:configuredCommand();}
@@ -227,7 +228,15 @@ public class MainActivity extends Activity {
  void refreshProjectButton(){
   if(projectButton!=null){projectButton.setText(pendingProject.isEmpty()?"Έργα ▾":"Σύνδεση έργου");projectButton.setContentDescription("Έργα: "+ProjectNotes.current(this));}
  }
- void clearPendingProject(){pendingProject="";pendingOldRoute="";pendingNew=false;pendingHome=false;refreshProjectButton();}
+ boolean savePendingProject(String name,String oldRoute,boolean fresh){
+  if(!getPreferences(MODE_PRIVATE).edit().putString("classic_pending_project",name).putString("classic_pending_old",oldRoute).putBoolean("classic_pending_new",fresh).commit()){status.setText("Αποτυχία αποθήκευσης εκκρεμότητας");return false;}
+  pendingProject=name;pendingOldRoute=oldRoute;pendingNew=fresh;pendingHome=false;pendingRecovered=false;refreshProjectButton();return true;
+ }
+ void restorePendingProject(){
+  android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);String name=prefs.getString("classic_pending_project","");
+  if(name.isEmpty())return;pendingProject=name;pendingOldRoute=prefs.getString("classic_pending_old","");pendingNew=prefs.getBoolean("classic_pending_new",false);pendingHome=false;pendingRecovered=true;refreshProjectButton();
+ }
+ boolean clearPendingProject(){if(!getPreferences(MODE_PRIVATE).edit().remove("classic_pending_project").remove("classic_pending_old").remove("classic_pending_new").commit()){status.setText("Η εκκρεμότητα δεν διαγράφηκε — δοκίμασε ξανά");return false;}pendingProject="";pendingOldRoute="";pendingNew=false;pendingHome=false;pendingRecovered=false;refreshProjectButton();return true;}
  void showClassicProjects(){
   if(!projectsIdle()){status.setText("Πάτησε Παύση πριν αλλάξεις έργο");return;}
   if(!pendingProject.isEmpty()){confirmCurrentProjectLink();return;}
@@ -254,7 +263,7 @@ public class MainActivity extends Activity {
    if(!projectsIdle())return;
    if(i==2){pasteProjectLink(name,create);return;}
    if(create&&!ProjectNotes.createClassic(this,name)){status.setText("Δεν δημιουργήθηκε το έργο");return;}
-   pendingProject=name;pendingOldRoute=ClassicBrowser.conversationRoute(web.getUrl());pendingNew=i==1;pendingHome=false;refreshProjectButton();
+   if(!savePendingProject(name,ClassicBrowser.conversationRoute(web.getUrl()),i==1))return;
    if(pendingNew){status.setText("Ξεκίνα νέα συνομιλία και στείλε το πρώτο μήνυμα εσύ.");web.loadUrl("https://chatgpt.com/");}
    else{status.setText("Επίλεξε τη συνομιλία στον browser και πάτησε Σύνδεση έργου");confirmCurrentProjectLink();}
   }).setNegativeButton("Άκυρο",null).show();
@@ -266,7 +275,7 @@ public class MainActivity extends Activity {
    if(!projectsIdle())return;String route=ClassicBrowser.conversationRoute(input.getText().toString().trim());if(route.isEmpty()){input.setError("Χρειάζεται ιδιωτικό chatgpt.com/c/…");return;}
    try{String url=ClassicBrowser.reopenUrl(route);ProjectLinks.link(ProjectNotes.links(this),name,url);
     if(!(create?ProjectNotes.createLinkedClassic(this,name,url):ProjectNotes.linkClassic(this,name,url))){input.setError("Αποτυχία αποθήκευσης — έλεγξε τα Έργα");return;}
-    clearPendingProject();status.setText("Αποθηκεύτηκε: "+name);d.dismiss();web.loadUrl(url);
+    status.setText("Αποθηκεύτηκε: "+name);d.dismiss();web.loadUrl(url);
    }catch(RuntimeException e){input.setError(e.getMessage()==null?"Αποτυχία αποθήκευσης":e.getMessage());}
   }));d.show();
  }
@@ -287,12 +296,13 @@ public class MainActivity extends Activity {
  void confirmCurrentProjectLink(){
   if(!projectsIdle()||pendingProject.isEmpty())return;
   final String name=pendingProject,route=ClassicBrowser.conversationRoute(web.getUrl());
+  if(pendingRecovered){new AlertDialog.Builder(this).setTitle("Ανάκτηση σύνδεσης · "+name).setMessage("Η προηγούμενη επιλογή διατηρήθηκε. Έλεγξε τη συνομιλία πριν τη συνδέσεις. Δεν θα γίνει αποστολή.").setPositiveButton("Επιλογή υπάρχοντος chat",(d,i)->{if(projectsIdle()&&name.equals(pendingProject)&&savePendingProject(name,route,false))confirmCurrentProjectLink();}).setNeutralButton("Νέο chat",(d,i)->{if(projectsIdle()&&name.equals(pendingProject)&&savePendingProject(name,route,true))web.loadUrl("https://chatgpt.com/");}).setNegativeButton("Ακύρωση σύνδεσης",(d,i)->clearPendingProject()).show();return;}
   if(route.isEmpty()||(pendingNew&&!ProjectLinks.candidate(web.getUrl(),pendingOldRoute,pendingHome))){
    new AlertDialog.Builder(this).setTitle("Σύνδεση · "+name).setMessage("Άνοιξε την επιθυμητή συνομιλία στον browser. Για νέο chat χρειάζεται πρώτα ένα δικό σου μήνυμα. Μετά πάτησε Σύνδεση έργου.").setPositiveButton("Εντάξει",null).setNegativeButton("Ακύρωση σύνδεσης",(d,i)->clearPendingProject()).show();return;
   }
   new AlertDialog.Builder(this).setTitle("Σύνδεση · "+name).setMessage("Να αποθηκευτεί η ανοιχτή συνομιλία ως ενεργή για το έργο; Ο ιδιωτικός σύνδεσμος θα αντιγραφεί στο πρόχειρο. Δεν θα αποσταλεί μήνυμα.").setPositiveButton("Σύνδεση",(d,i)->{
    if(!projectsIdle()||!name.equals(pendingProject)||!route.equals(ClassicBrowser.conversationRoute(web.getUrl())))return;
-   try{String url=ClassicBrowser.reopenUrl(route);if(!ProjectNotes.linkClassic(this,name,url)){status.setText("Αποτυχία αποθήκευσης");return;}clearPendingProject();status.setText("Συνδέθηκε: "+name);copy(url);}catch(RuntimeException e){status.setText(e.getMessage()==null?"Αποτυχία σύνδεσης":e.getMessage());}
+   try{String url=ClassicBrowser.reopenUrl(route);if(!ProjectNotes.linkClassic(this,name,url)){status.setText("Αποτυχία αποθήκευσης");return;}if(!clearPendingProject())return;status.setText("Συνδέθηκε: "+name);copy(url);}catch(RuntimeException e){status.setText(e.getMessage()==null?"Αποτυχία σύνδεσης":e.getMessage());}
   }).setNegativeButton("Επιλογή άλλου chat",null).setNeutralButton("Ακύρωση",(d,i)->clearPendingProject()).show();
  }
  void showProjectLinks(String name){
@@ -385,7 +395,7 @@ public class MainActivity extends Activity {
  void showHistory(){String h=journal.history();new AlertDialog.Builder(this).setTitle("Ιστορικό τελευταίας συνεδρίας").setMessage(h).setPositiveButton("Αντιγραφή",(d,w)->copy(h)).setNegativeButton("Κλείσιμο",null).show();}
  void openSaved(){if(active()||evaluating()){status.setText("Πάτησε Παύση πρώτα");return;}JSONArray records=journal.archive();if(records.length()>1){String[] labels=new String[records.length()];for(int i=0;i<records.length();i++){JSONObject x=records.optJSONObject(records.length()-1-i);JSONObject st=x.optJSONObject("state");labels[i]=(st==null?"Έργο":st.optString("project","Έργο"))+" · "+new java.text.SimpleDateFormat("dd/MM HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(x.optLong("updated")));}new AlertDialog.Builder(this).setTitle("Αποθηκευμένες συνεδρίες").setItems(labels,(d,i)->openRecord(records.optJSONObject(records.length()-1-i))).setNegativeButton("Άκυρο",null).show();return;}openRecord(journal.load());}
  void openRecord(JSONObject saved){if(saved==null)return;String route=saved.optString("route");if(!route.matches("/c/[A-Za-z0-9_-]+/?")){status.setText("Δεν υπάρχει αποθηκευμένη συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Ανάκτηση συνεδρίας").setMessage("Άνοιγμα προηγούμενης συνομιλίας χωρίς αυτόματη αποστολή. Έλεγξε το τελευταίο μήνυμα και πάτησε Έναρξη.").setPositiveButton("Άνοιγμα",(d,w)->{if(web!=null)web.loadUrl("https://chatgpt.com"+route);}).setNegativeButton("Άκυρο",null).show();}
- void editProject(){ProjectNotes.show(this,active()||evaluating(),()->copy(ProjectNotes.export(this)));}
+ void editProject(){if(!pendingProject.isEmpty()){confirmCurrentProjectLink();return;}ProjectNotes.show(this,active()||evaluating(),()->copy(ProjectNotes.export(this)));}
  void begin(){if(!pendingProject.isEmpty()){status.setText("Σύνδεσε πρώτα τη συνομιλία με το έργο ή ακύρωσε τη σύνδεση");return;}if(active())return;if(evidenceBusy){status.setText("Περίμενε να ολοκληρωθεί ο έλεγχος αρχείου");return;}if(!foreground||!conversation()){status.setText("Άνοιξε υπάρχουσα συνομιλία πρώτα");return;}if(!projectRouteAllowed())return;if(evaluating()){status.setText("Εκκρεμεί δοκιμαστική αποστολή");return;}if(command.getText().toString().trim().isEmpty()){status.setText("Κενή εντολή");return;}try{configuredCommand();}catch(Exception e){status.setText("Το πλαίσιο έργου είναι υπερβολικά μεγάλο");return;}
   if(background.isChecked()&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);status.setText("Επίτρεψε ειδοποιήσεις και πάτησε ξανά Έναρξη");return;}
   String route=Uri.parse(web.getUrl()).getPath();JSONObject saved=journal.loadForRoute(route);JSONObject last=journal.load();
@@ -508,7 +518,7 @@ public class MainActivity extends Activity {
  void manual(){if(!pendingProject.isEmpty()){status.setText("Ολοκλήρωσε ή ακύρωσε τη σύνδεση έργου");return;}if(evidenceBusy||active()||evaluating()||!foreground||!conversation()){status.setText("Σταμάτησε τον βρόχο και άνοιξε συνομιλία");return;}if(!projectRouteAllowed())return;new AlertDialog.Builder(this).setTitle("Μία δοκιμαστική αποστολή").setMessage((SessionJournal.ambiguous(journal.loadForRoute(Uri.parse(web.getUrl()).getPath()))?"ΠΡΟΣΟΧΗ: υπάρχει αμφίβολη προηγούμενη αποστολή. Επιβεβαίωσε ότι δεν θα δημιουργηθεί διπλό μήνυμα.\n\n":"")+"Βεβαιώσου ότι η απάντηση έχει ολοκληρωθεί. Η εφαρμογή θα προσπαθήσει μία φορά να στείλει την εντολή. Σε αποτυχία δεν επαναλαμβάνει.").setPositiveButton("Αποστολή",(d,w)->performSend(true,"")).setNegativeButton("Άκυρο",null).show();}
  void markNotSubmitted(String reason){if(active()){put(state,"pending",false);put(state,"waitingNew",false);put(state,"operationStage","NOT_SUBMITTED");persist(reason,true,true);}}
  void performSend(boolean manual,String expected){
-  if((manual?(!foreground||active()):(!canRun()||!active()))||!conversation()||evaluating())return;if(manual&&!projectRouteAllowed())return;String denied=(manual?ProjectNotes.policy(this):sessionPolicy).sendBlock(manual);if(!denied.isEmpty()){stop(denied);return;}if(!resourceGate())return;if(!networkAvailable()){stop("Χωρίς σύνδεση — δεν έγινε αποστολή");return;}
+  if((manual?(!foreground||active()):(!canRun()||!active()))||!conversation()||evaluating())return;if(manual&&(!pendingProject.isEmpty()||!projectRouteAllowed()))return;String denied=(manual?ProjectNotes.policy(this):sessionPolicy).sendBlock(manual);if(!denied.isEmpty()){stop(denied);return;}if(!resourceGate())return;if(!networkAvailable()){stop("Χωρίς σύνδεση — δεν έγινε αποστολή");return;}
   move(manual?RuntimeState.Phase.MANUAL_FILL:RuntimeState.Phase.AUTO_FILL);pause.setEnabled(true);start.setEnabled(false);test.setEnabled(false);if(manual)lastMode="Μία δοκιμή";
   final int token=epoch;final String text;try{text=activeCommand();}catch(Exception e){stop("Το πλαίσιο έργου είναι υπερβολικά μεγάλο");return;}final String route=Uri.parse(web.getUrl()).getPath();
   if(text.isEmpty()){stop("Κενή εντολή");return;}
