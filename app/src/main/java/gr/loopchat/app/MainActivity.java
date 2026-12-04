@@ -398,7 +398,9 @@ public class MainActivity extends Activity {
   batchLoading=true;refreshProjectButton();start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);
   status.setText("Σειρά "+(batchIndex+1)+"/"+batchPlan.length()+" · "+project+" — έλεγχος απάντησης");
   if(!route.equals(ClassicBrowser.conversationRoute(web.getUrl())))web.loadUrl(ClassicBrowser.reopenUrl(route));
-  h.postDelayed(()->pollBatchEntry(token,entry,SystemClock.elapsedRealtime()+90000),1500);
+  final long deadline=SystemClock.elapsedRealtime()+90000;
+  h.postDelayed(()->{if(token==batchGeneration&&batchLoading&&entry==batchEntry())stop("Λήξη χρόνου μετάβασης — ασφαλής παύση σειράς");},90000);
+  h.postDelayed(()->pollBatchEntry(token,entry,deadline),1500);
  }
  void pollBatchEntry(int token,JSONObject entry,long deadline){
   if(token!=batchGeneration)return;
@@ -429,7 +431,7 @@ public class MainActivity extends Activity {
  }
  boolean advanceBatch(){
   JSONObject entry=batchEntry();
-  if(!batchActive()||!foreground||journalFault||!ProjectQueue.batchTerminal(state,entry)||!ProjectQueue.bound(this,state,sessionId,sessionRoute,sessionProject))return false;
+  if(!batchActive()||!foreground||journalFault||(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline)||!ProjectQueue.batchTerminal(state,entry)||!ProjectQueue.bound(this,state,sessionId,sessionRoute,sessionProject))return false;
   JSONObject saved=journal.loadForRoute(sessionRoute);
   if(!sessionId.equals(saved.optString("id"))||!ProjectQueue.batchTerminal(saved.optJSONObject("state"),entry))return false;
   stop("TB_COMPLETE — επόμενο έργο",true);if(journalFault){stop("Αδυναμία αποθήκευσης σειράς");return true;}
@@ -559,7 +561,7 @@ public class MainActivity extends Activity {
   }
  }
  void editCommand(){
-  if(active()||evaluating()){status.setText("Πάτησε Παύση πριν αλλάξεις εντολή");return;}
+  if(active()||evaluating()||batchActive()){status.setText("Πάτησε Παύση πριν αλλάξεις εντολή");return;}
   LinearLayout layout=new LinearLayout(this);layout.setOrientation(1);layout.setPadding(dp(16),dp(8),dp(16),0);
   EditText field=new EditText(this);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setGravity(Gravity.TOP);field.setText(command.getText().toString());field.setMinLines(5);field.setMaxLines(10);layout.addView(field,new LinearLayout.LayoutParams(-1,-2));
   Button paste=new Button(this);paste.setText("Επικόλληση");paste.setOnClickListener(v->{android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(c.hasPrimaryClip()&&c.getPrimaryClip()!=null&&c.getPrimaryClip().getItemCount()>0)field.setText(c.getPrimaryClip().getItemAt(0).coerceToText(this));});layout.addView(paste);
@@ -842,7 +844,7 @@ public class MainActivity extends Activity {
  }
  @Override protected void onResume(){super.onResume();foreground=true;if(web!=null){web.onResume();lastFollowAt=-1;if(!active()&&!evaluating()&&web.getProgress()==100)rememberBrowserRoute(web.getUrl());}recheckOnVisibilityChange();}
  @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus&&foreground)recheckOnVisibilityChange();}
- @Override protected void onPause(){foreground=false;if(batchActive())stop("Σειρά ΤΒ: παύση στο παρασκήνιο");if(!backgroundAllowed()&&!backgroundStarting()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}else recheckOnVisibilityChange();super.onPause();}
+ @Override protected void onPause(){foreground=false;if(batchActive()){stop("Σειρά ΤΒ: παύση στο παρασκήνιο");if(web!=null)web.onPause();super.onPause();return;}if(!backgroundAllowed()&&!backgroundStarting()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}else recheckOnVisibilityChange();super.onPause();}
  @Override public void onTrimMemory(int level){
   super.onTrimMemory(level);
   // UI_HIDDEN alone is not memory pressure. Avoid clearing cache, cookies or the active document.
