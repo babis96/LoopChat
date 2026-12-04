@@ -89,6 +89,23 @@ public class RuntimeStateTest {
   assertEquals(1,EvidenceStore.summarize(items,"B").matched);
  }
 
+ @Test public void enduranceWatchdogCadenceAndOfflineBudget(){
+  assertTrue(ViewHealth.followDue(true,false,-1,100));
+  assertFalse(ViewHealth.followDue(true,false,100,4099));
+  assertTrue(ViewHealth.followDue(true,false,100,4100));
+  assertFalse(ViewHealth.followDue(false,false,100,12099));
+  assertTrue(ViewHealth.followDue(false,false,100,12100));
+  assertFalse(ViewHealth.followDue(false,true,100,99999));
+  assertTrue(ViewHealth.leaseDue(false,100,101));
+  assertFalse(ViewHealth.leaseDue(true,100,600099));
+  assertTrue(ViewHealth.leaseDue(true,100,600100));
+  assertTrue(ViewHealth.leaseDue(true,100,99));
+  assertEquals(1100L,ViewHealth.shiftDeadlineBase(100,1000,1500));
+  assertEquals(1500L,ViewHealth.shiftDeadlineBase(100,2000,1500));
+  assertEquals(-1L,ViewHealth.shiftDeadlineBase(-1,2000,1500));
+  assertFalse(ViewHealth.retryInvalidRead(0));assertTrue(ViewHealth.retryInvalidRead(1));
+  assertTrue(ViewHealth.retryInvalidRead(3));assertFalse(ViewHealth.retryInvalidRead(4));
+ }
  @Test public void freshnessIsNotCompletion(){
   ViewHealth h=new ViewHealth();assertEquals(-1L,h.inspectionAge(1000));
   h.observed(1000);assertEquals(2000L,h.inspectionAge(3000));
