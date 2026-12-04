@@ -7,3 +7,6 @@ Baseline: certified 2.2.4, commit 9640f3b2902af0b37a548e9bf160b3609b9eee44. Deve
 - Preserve application ID, permanent certificate, preferences keys, and existing session semantics. No extra service or subscription.
 
 Review hardening: merge max counters from native state into asynchronous engine result, include health signature in journal deduplication, reject structurally invalid and duplicate-ID queue data without overwrite. Existing valid queue schema unchanged.
+
+## Performance phase
+Full probe memoizes queries and per-scan visibility/roles, eliminates quadratic nested-turn deduplication. During confirmed busy view, observer-based read-only sampling may replace full scans for at most 20 seconds; no receipt or send authority. Mutation and height growth reset busy age; external scroll tracked independently; own scroll excluded. Full probe remains mandatory on busy loss, alert, draft, route/document change, recovery, visibility gap. WebView latency and device gains not yet measured.

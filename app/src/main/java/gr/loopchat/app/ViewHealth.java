@@ -15,6 +15,8 @@ final class ViewHealth {
  static boolean followDue(boolean foreground,boolean memoryPressure,long previous,long now){
   return !memoryPressure&&(previous<0||now<previous||now-previous>=(foreground?4000L:12000L));
  }
+ static boolean useLightLane(boolean generating,boolean recoveryGuard,boolean valid,long fullAt,long now){return generating&&!recoveryGuard&&valid&&fullAt>=0&&now>=fullAt&&now-fullAt<20000L;}
+ static boolean recentActivitySample(long at,long now){return at>=0&&now>=at&&now-at<=10000L;}
  static boolean driverGap(long previous,long now){return previous>=0&&now>=previous&&now-previous>=60000L;}
  static boolean leaseDue(boolean held,long previous,long now){
   return !held||previous<0||now<previous||now-previous>=600000L;
