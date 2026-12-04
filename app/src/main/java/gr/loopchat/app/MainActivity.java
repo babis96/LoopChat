@@ -352,6 +352,24 @@ public class MainActivity extends Activity {
    });
   }catch(RuntimeException e){status.setText("Η ουρά δεν είναι διαθέσιμη");}
  }
+ void reviewQueueRelease(String id){
+  if(!projectsIdle()){status.setText("Πάτησε Παύση πρώτα");return;}
+  try{
+   JSONObject j=ProjectQueue.find(ProjectQueue.load(this),id);
+   if(j==null||j.optBoolean("done")||!j.has("session")){status.setText("Δεν υπάρχει ενεργή δέσμευση");return;}
+   String session=j.optString("session"),route=j.optString("route");
+   new AlertDialog.Builder(this).setTitle("Αποδέσμευση εργασίας")
+    .setMessage("Έλεγξε πρώτα την προηγούμενη συνομιλία για τυχόν εκκρεμή αποστολή. Η εργασία θα επιστρέψει στην ουρά, αλλά δεν θα σταλεί τίποτα. Η παλιά συνεδρία δεν θα μπορεί να συνεχιστεί με αυτή τη δέσμευση.")
+    .setPositiveButton("Αποδέσμευση",(d,w)->{
+     if(!projectsIdle())return;
+     try{
+      JSONObject saved=journal.loadForRoute(route);
+      if(session.equals(saved.optString("id"))&&SessionJournal.ambiguous(saved)){status.setText("Εκκρεμεί αμφίβολη αποστολή — έλεγξε πρώτα τη συνεδρία");return;}
+      if(ProjectQueue.release(this,id,session))status.setText("Η εργασία επέστρεψε στην ουρά — καμία αποστολή");else status.setText("Η δέσμευση άλλαξε");
+     }catch(RuntimeException e){status.setText("Αδυναμία αποδέσμευσης");}
+    }).setNegativeButton("Άκυρο",null).show();
+  }catch(RuntimeException e){status.setText("Η ουρά δεν διαβάζεται");}
+ }
  void openClassicProject(String name){
   if(!projectsIdle())return;
   try{
@@ -702,7 +720,7 @@ public class MainActivity extends Activity {
  }
  boolean validSend(int token,String route){return token==epoch&&evaluating()&&canRun()&&conversation()&&route.equals(Uri.parse(web.getUrl()).getPath());}
  void attemptClick(int token,String route,String args,boolean manual,String beforeUser,String beforeTurn,long deadline){
-  if(!validSend(token,route))return;String denied=(manual?ProjectNotes.policy(this):sessionPolicy).sendBlock(manual);if(!denied.isEmpty()){if(!manual)markNotSubmitted("POLICY_BEFORE_CLICK");stop(denied);return;}if(!resourceGate())return;if(!networkAvailable()){if(!manual)markNotSubmitted("NETWORK_BEFORE_CLICK");stop("Χάθηκε η σύνδεση πριν την αποστολή — έλεγξε το προσχέδιο");return;}
+  if(!validSend(token,route))return;if(!manual&&state.has("queueId")&&!ProjectQueue.bound(this,state,sessionId,sessionRoute,sessionProject)){markNotSubmitted("QUEUE_BINDING_BEFORE_CLICK");stop("Η δέσμευση εργασίας άλλαξε — καμία αποστολή");return;}String denied=(manual?ProjectNotes.policy(this):sessionPolicy).sendBlock(manual);if(!denied.isEmpty()){if(!manual)markNotSubmitted("POLICY_BEFORE_CLICK");stop(denied);return;}if(!resourceGate())return;if(!networkAvailable()){if(!manual)markNotSubmitted("NETWORK_BEFORE_CLICK");stop("Χάθηκε η σύνδεση πριν την αποστολή — έλεγξε το προσχέδιο");return;}
   if(!manual&&sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline){markNotSubmitted("SCHEDULED_PAUSE_BEFORE_CLICK");stop("Προγραμματισμένη παύση — δεν έγινε νέα αποστολή");return;}
   move(manual?RuntimeState.Phase.MANUAL_CLICK:RuntimeState.Phase.AUTO_CLICK);
   if(!manual){put(state,"operationStage","CLICK_REQUESTED");if(!requireJournal("CLICK_INTENT"))return;}

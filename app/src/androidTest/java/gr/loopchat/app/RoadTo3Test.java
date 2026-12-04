@@ -55,6 +55,16 @@ public class RoadTo3Test {
   assertFalse(ProjectQueue.matchesBinding(a,st,"s1","/c/qa","Other"));
   SessionJournal.put(j,"task","Changed");assertFalse(ProjectQueue.matchesBinding(a,st,"s1","/c/qa","QA"));
  }
+ @Test public void queueReleaseRequiresMatchingReservation(){
+  JSONObject j=ProjectQueue.item("QA","Original",10);JSONArray a=new JSONArray().put(j);
+  assertTrue(ProjectQueue.reserve(a,j,"/c/qa","s1",10));
+  assertFalse(ProjectQueue.releaseBinding(a,j.optString("id"),"other"));
+  assertEquals(0,ProjectQueue.dueCount(a,20));
+  assertTrue(ProjectQueue.releaseBinding(a,j.optString("id"),"s1"));
+  assertFalse(j.has("session"));assertFalse(j.has("route"));
+  assertEquals(1,ProjectQueue.dueCount(a,20));
+  assertFalse(ProjectQueue.releaseBinding(a,j.optString("id"),"s1"));
+ }
  @Test public void corruptQueueFailsClosedWithoutOverwrite(){
   Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
   android.content.SharedPreferences p=c.getSharedPreferences("loopchat_queue",Context.MODE_PRIVATE);
