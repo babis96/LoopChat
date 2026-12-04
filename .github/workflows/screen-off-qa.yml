@@ -58,7 +58,7 @@ jobs:
             adb shell pm grant gr.loopchat.app android.permission.POST_NOTIFICATIONS
             adb shell wm dismiss-keyguard
             adb shell am instrument -w gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee screen-off-qa.txt
-            grep -q 'OK (156 tests)' screen-off-qa.txt
+            grep -q 'OK (161 tests)' screen-off-qa.txt
             grep -q 'gr.loopchat.app.NativeHandoffTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionRecoveryTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionLibraryPageTest:' screen-off-qa.txt
@@ -74,6 +74,10 @@ jobs:
             grep -q 'gr.loopchat.app.MissionPlanTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.MissionModelTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.ScreenOffTest:' screen-off-qa.txt
+            grep -q 'DOZE_EXIT_NO_REPLAY_PASS' screen-off-qa.txt
+            grep -q 'NETWORK_RESTORE_NO_REPLAY_PASS' screen-off-qa.txt
+            grep -q 'TRIM_MEMORY_NO_REPLAY_PASS' screen-off-qa.txt
+            grep -q 'RENDERER_LOSS_NO_REPLAY_PASS' screen-off-qa.txt
             grep -q 'gr.loopchat.app.RuntimeStateTest:' screen-off-qa.txt
             grep -q 'gr.loopchat.app.SessionJournalTest:' screen-off-qa.txt
             if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' screen-off-qa.txt; then exit 1; fi

@@ -113,6 +113,10 @@ public class RuntimeStateTest {
   assertTrue(ViewHealth.transientHttpError(502));assertTrue(ViewHealth.transientHttpError(503));assertTrue(ViewHealth.transientHttpError(504));
   assertFalse(ViewHealth.transientHttpError(401));assertFalse(ViewHealth.transientHttpError(403));assertFalse(ViewHealth.transientHttpError(429));
  }
+ @Test public void deepIdleAndDriverGapPolicy(){
+  assertTrue(ViewHealth.idleBlocksNetwork(true,false));assertFalse(ViewHealth.idleBlocksNetwork(true,true));assertFalse(ViewHealth.idleBlocksNetwork(false,false));assertFalse(ViewHealth.idleBlocksNetwork(false,true));
+  assertFalse(ViewHealth.driverGap(-1,60000));assertFalse(ViewHealth.driverGap(100,60099));assertTrue(ViewHealth.driverGap(100,60100));assertFalse(ViewHealth.driverGap(100,99));
+ }
  @Test public void freshnessIsNotCompletion(){
   ViewHealth h=new ViewHealth();assertEquals(-1L,h.inspectionAge(1000));
   h.observed(1000);assertEquals(2000L,h.inspectionAge(3000));

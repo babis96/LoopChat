@@ -389,10 +389,11 @@ public class MainActivity extends Activity {
   if(recoveryLoadRetries>=1)return false;
   recoveryLoadRetries++;recoveryRetryAt=SystemClock.elapsedRealtime()+5000L;recoveryPageFinished=false;status.setText("Ανάκτηση: προσωρινό σφάλμα φόρτωσης — μία ασφαλής επανάληψη ανάγνωσης");return true;
  }
- boolean networkAvailable(){try{android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);android.net.Network n=cm.getActiveNetwork();android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);}catch(Exception e){return false;}}
+ boolean idleBlocksNetwork(){try{PowerManager pm=getSystemService(PowerManager.class);return pm!=null&&ViewHealth.idleBlocksNetwork(pm.isDeviceIdleMode(),pm.isIgnoringBatteryOptimizations(getPackageName()));}catch(RuntimeException e){return false;}}
+ boolean networkAvailable(){if(idleBlocksNetwork())return false;try{android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);android.net.Network n=cm.getActiveNetwork();android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);}catch(Exception e){return false;}}
  boolean networkGate(){
-  switch(connectivity.observe(networkAvailable(),SystemClock.elapsedRealtime(),backgroundAllowed()&&(sessionDeadline>0||recoveryEnabled()))){
-   case WAIT:if(offlineAt<0)offlineAt=SystemClock.elapsedRealtime();status.setText("Χωρίς δίκτυο — αναμονή, δεν γίνεται αποστολή");if(backgroundAllowed())LoopService.health(epoch,"Χωρίς δίκτυο — αναμονή επανασύνδεσης");return false;
+  switch(connectivity.observe(networkAvailable(),SystemClock.elapsedRealtime(),backgroundAllowed()&&(sessionDeadline>0||recoveryEnabled()||idleBlocksNetwork()))){
+   case WAIT:if(offlineAt<0)offlineAt=SystemClock.elapsedRealtime();status.setText(idleBlocksNetwork()?"Doze — αναμονή διαθέσιμου δικτύου, χωρίς αποστολή":"Χωρίς δίκτυο — αναμονή, δεν γίνεται αποστολή");if(backgroundAllowed())LoopService.health(epoch,idleBlocksNetwork()?"Doze — αναμονή":"Χωρίς δίκτυο — αναμονή επανασύνδεσης");return false;
    case TIMEOUT:stop("Παύση: χωρίς δίκτυο για 15 λεπτά");return false;
    case REVALIDATE:long now=SystemClock.elapsedRealtime();if(recoveryLoading&&offlineAt>=0)recoveryStarted=ViewHealth.shiftDeadlineBase(recoveryStarted,now-offlineAt,now);offlineAt=-1;put(state,"stableSince",0);put(state,"unknownSince",0);put(state,"staleSince",0);if(state.optBoolean("pending"))put(state,"sentAt",SystemClock.elapsedRealtime());if(!requireJournal("NETWORK_RESTORED"))return false;status.setText("Το δίκτυο επανήλθε — έλεγχος κατάστασης");return false;
    default:return true;
@@ -452,7 +453,8 @@ public class MainActivity extends Activity {
  long driverInterval(){return memoryGate.polling(ResourcePolicy.polling(resourceProfile,active()||evaluating(),"GENERATING".equals(state.optString("phase")),connectivity.offline()));}
  void driveTick(){
   if(destroying)return;
-  nativePulseAt=SystemClock.elapsedRealtime();
+  long now=SystemClock.elapsedRealtime();boolean resumedAfterGap=ViewHealth.driverGap(nativePulseAt,now);nativePulseAt=now;
+  if(resumedAfterGap&&active()){if(runtime.phase()==RuntimeState.Phase.INSPECT){inspectSerial++;move(RuntimeState.Phase.MONITOR);}put(state,"stableSince",0);lastFollowAt=-1;}
   if(active()&&backgroundRequested&&!backgroundAllowed()){if(!backgroundStarting())stop("Η υπηρεσία παρασκηνίου δεν ενεργοποιήθηκε");return;}
   if(evaluating()&&!active()&&evaluatingSince>0&&SystemClock.elapsedRealtime()-evaluatingSince>=900000)stop("Η δοκιμή δεν επιβεβαιώθηκε — δεν γίνεται επανάληψη");
   if(active()&&canRun()){

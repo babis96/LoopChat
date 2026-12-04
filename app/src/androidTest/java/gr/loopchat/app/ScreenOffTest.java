@@ -124,6 +124,111 @@ public class ScreenOffTest {
    }finally{shell("am start -n gr.loopchat.app/.MainActivity");ui(()->activity.stop("QA ended"));}
   }
  }
+ private void waitFor(String message,long timeout,java.util.function.BooleanSupplier condition)throws Exception{
+  long until=SystemClock.elapsedRealtime()+timeout;
+  while(SystemClock.elapsedRealtime()<until){if(onUi(condition))return;SystemClock.sleep(200);}
+  assertTrue(message,onUi(condition));
+ }
+ private String loadEnduranceFixture(String id,boolean busy)throws Exception{
+  String url="https://chatgpt.com/c/"+id;
+  String page=busy?FIXTURE.replace("</body>","<button id='qa-busy' data-testid='stop-button'>Stop generating</button></body>"):FIXTURE;
+  ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.stopLoading();
+   android.webkit.WebViewClient production=activity.web.getWebViewClient();
+   activity.web.setWebViewClient(new android.webkit.WebViewClient(){
+    @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView v,android.webkit.WebResourceRequest r){
+     byte[] bytes=(r.isForMainFrame()&&url.equals(r.getUrl().toString())?page:"").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+     return new android.webkit.WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream(bytes));
+    }
+    @Override public void onPageStarted(android.webkit.WebView v,String u,android.graphics.Bitmap icon){production.onPageStarted(v,u,icon);}
+    @Override public void onPageFinished(android.webkit.WebView v,String u){production.onPageFinished(v,u);}
+    @Override public void onReceivedError(android.webkit.WebView v,android.webkit.WebResourceRequest r,android.webkit.WebResourceError e){production.onReceivedError(v,r,e);}
+    @Override public boolean onRenderProcessGone(android.webkit.WebView v,android.webkit.RenderProcessGoneDetail d){return production.onRenderProcessGone(v,d);}
+   });activity.web.loadUrl(url);
+  });
+  long until=SystemClock.elapsedRealtime()+30000;
+  boolean ready=false;while(SystemClock.elapsedRealtime()<until){if("true".equals(eval("document.readyState==='complete' && typeof window.qaSends==='number'"))&&onUi(()->url.equals(activity.web.getUrl()))){ready=true;break;}SystemClock.sleep(250);}
+  assertTrue("Endurance fixture ready",ready);return url;
+ }
+ private void startEnduranceFixture()throws Exception{
+  ui(()->{activity.background.setChecked(true);activity.autoRecover.setChecked(true);activity.strict.setChecked(true);activity.begin();});
+  waitFor("Service active",15000,()->activity.active()&&activity.backgroundAllowed());
+ }
+ private void releaseBusyFixture()throws Exception{eval("(()=>{document.getElementById('qa-busy')?.remove();return true;})()");}
+ private void assertOneTerminal()throws Exception{
+  waitFor("Terminal response",90000,()->!activity.active());
+  assertTrue("One confirmed attempt",onUi(()->activity.state.optInt("count")==1&&activity.state.optInt("confirmed")==1));
+  assertTrue("Terminal marker observed",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
+  assertEquals("Exactly one fixture click","1",eval("window.qaSends"));
+ }
+ @Test public void testForcedDozeThenResumeWithoutReplay()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);PowerManager pm=activity.getSystemService(PowerManager.class);
+   try{
+    loadEnduranceFixture("qa-doze",true);startEnduranceFixture();
+    shell("dumpsys battery unplug");shell("input keyevent 223");shell("dumpsys deviceidle force-idle");
+    waitFor("Actual Android deep idle",15000,pm::isDeviceIdleMode);
+    assertFalse("Screen locked",pm.isInteractive());
+    assertTrue("No action during busy fixture",onUi(()->activity.state.optInt("count")==0));
+    if(!pm.isIgnoringBatteryOptimizations(activity.getPackageName())){
+     assertTrue("Non-exempt Doze blocks network gate",onUi(()->activity.idleBlocksNetwork()&&!activity.networkAvailable()));
+    }
+    shell("dumpsys deviceidle unforce");shell("dumpsys battery reset");
+    waitFor("Exited deep idle",15000,()->!pm.isDeviceIdleMode());shell("input keyevent 224");shell("wm dismiss-keyguard");
+    waitFor("Network returned",30000,()->activity.networkAvailable());releaseBusyFixture();assertOneTerminal();
+    System.out.println("DOZE_EXIT_NO_REPLAY_PASS");
+   }finally{shell("dumpsys deviceidle unforce");shell("dumpsys battery reset");shell("input keyevent 224");shell("wm dismiss-keyguard");ui(()->activity.stop("QA ended"));}
+  }
+ }
+ @Test public void testNetworkLossAndReturnWhileMonitoring()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   try{
+    loadEnduranceFixture("qa-offline",true);startEnduranceFixture();
+    shell("svc wifi disable");shell("svc data disable");
+    waitFor("Android network unavailable",30000,()->!activity.networkAvailable());
+    waitFor("Offline gate entered",20000,()->activity.connectivity.offline()&&activity.active());
+    releaseBusyFixture();SystemClock.sleep(12000);
+    assertTrue("No attempts while offline",onUi(()->activity.state.optInt("count")==0&&activity.active()));
+    assertEquals("No click while offline","0",eval("window.qaSends"));
+    shell("svc wifi enable");shell("svc data enable");
+    waitFor("Network restored",45000,()->activity.networkAvailable());assertOneTerminal();
+    System.out.println("NETWORK_RESTORE_NO_REPLAY_PASS");
+   }finally{shell("svc wifi enable");shell("svc data enable");ui(()->activity.stop("QA ended"));}
+  }
+ }
+ @Test public void testAndroidTrimMemoryDuringActiveLoop()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   try{
+    loadEnduranceFixture("qa-memory",true);startEnduranceFixture();
+    shell("am send-trim-memory gr.loopchat.app RUNNING_LOW");
+    waitFor("Android delivered trim-memory callback",15000,()->activity.memoryGate.waiting());
+    assertTrue("Loop active and polling slowed",onUi(()->activity.active()&&activity.driverInterval()>=15000L));
+    assertEquals("No click under busy fixture","0",eval("window.qaSends"));
+    releaseBusyFixture();assertOneTerminal();
+    System.out.println("TRIM_MEMORY_NO_REPLAY_PASS");
+   }finally{ui(()->activity.stop("QA ended"));}
+  }
+ }
+ @Test public void testRendererTerminationPausesUncertainSession()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   try{
+    loadEnduranceFixture("qa-renderer",true);startEnduranceFixture();
+    android.webkit.WebView old=activity.web;
+    // Keep the replacement offline: this is a real renderer termination, not a real ChatGPT request.
+    shell("svc wifi disable");shell("svc data disable");
+    waitFor("Network unavailable",30000,()->!activity.networkAvailable());
+    assertTrue("No click before renderer termination",onUi(()->activity.state.optInt("count")==0));
+    ui(()->{android.webkit.WebViewRenderProcess process=old.getWebViewRenderProcess();assertNotNull("Multiprocess renderer",process);assertTrue("Renderer terminated",process.terminate());});
+    waitFor("New WebView instance created",30000,()->activity.web!=null&&activity.web!=old);
+    assertTrue("Paused or guarded recovery only",onUi(()->!activity.active()||activity.state.optBoolean("recoveryGuard")));
+    assertTrue("No recorded attempt after loss",onUi(()->activity.state.optInt("count")==0));
+    ui(()->{activity.stop("QA ended");activity.web.stopLoading();});
+    System.out.println("RENDERER_LOSS_NO_REPLAY_PASS");
+   }finally{ui(()->activity.stop("QA ended"));shell("svc wifi enable");shell("svc data enable");}
+  }
+ }
  @Test public void testLockedSameRouteRecoveryDoesNotReplayOldReply()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);

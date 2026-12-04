@@ -15,6 +15,7 @@ final class ViewHealth {
  static boolean followDue(boolean foreground,boolean memoryPressure,long previous,long now){
   return !memoryPressure&&(previous<0||now<previous||now-previous>=(foreground?4000L:12000L));
  }
+ static boolean driverGap(long previous,long now){return previous>=0&&now>=previous&&now-previous>=60000L;}
  static boolean leaseDue(boolean held,long previous,long now){
   return !held||previous<0||now<previous||now-previous>=600000L;
  }
@@ -22,6 +23,7 @@ final class ViewHealth {
   if(base<0||offlineMillis<=0||now<base)return base;
   return base+Math.min(offlineMillis,now-base);
  }
+ static boolean idleBlocksNetwork(boolean idle,boolean exempt){return idle&&!exempt;}
  static boolean delayedReadLimit(int failures,long age){return failures>=4&&age>=180000L;}
  static boolean transientLoadError(int code){return code==-2||code==-6||code==-7||code==-8;}
  static boolean transientHttpError(int code){return code==502||code==503||code==504;}

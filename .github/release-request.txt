@@ -1,3 +1,3 @@
-LoopChat 2.2.2-classic (versionCode 46)
-Single consolidated endurance candidate: transient same-route read recovery, offline inspection invalidation, stale callback watchdog, background notification counters, 156 Android tests.
-New build and QA required; same application ID and permanent signing certificate. No live-device endurance certification.
+LoopChat 2.2.3-classic (versionCode 47)
+Consolidated Doze and deep sleep candidate: Doze-aware network gate, delayed driver revalidation, notification state and four Android emulator fault-injection tests plus policy regression. 161 expected instrumentation tests.
+Same application ID and permanent signing certificate. Build and Android QA pending; no claim of real-device endurance.
