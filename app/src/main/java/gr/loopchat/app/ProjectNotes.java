@@ -48,6 +48,15 @@ final class ProjectNotes {
   return all;
  }
  static String linkedUrl(Context c,String name){return ClassicBrowser.reopenUrl(ProjectLinks.active(links(c).getOrDefault(name,java.util.Collections.emptyList())));}
+ /** Create and bind a pasted URL in one preferences transaction. */
+ static synchronized boolean createLinkedClassic(Context c,String name,String url){
+  if(!ProjectLinks.validName(name)||names(c).contains(name))return false;
+  java.util.List<String> history=ProjectLinks.link(links(c),name,url);
+  android.content.SharedPreferences store=prefs(c);String old=current(c);
+  android.content.SharedPreferences.Editor edit=store.edit().putString(key(name),"{}").putString("chatlinks:"+name,new JSONArray(history).toString()).putString("current",name);
+  if(!store.contains(key(old)))edit.putString(key(old),"{}");
+  return edit.commit();
+ }
  static synchronized boolean linkClassic(Context c,String name,String url){
   if(!names(c).contains(name))return false;
   java.util.List<String> history=ProjectLinks.link(links(c),name,url);
