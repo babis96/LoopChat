@@ -47,6 +47,17 @@ public final class ProjectLinksTest {
   reject(()->ProjectLinks.link(m,"Β","https://chatgpt.com/c/aaa/extra"));
   check(ProjectLinks.link(m,"Νέο","https://chatgpt.com/c/brandnew").equals(Arrays.asList("/c/brandnew")));
   check(!m.containsKey("Νέο"));
+  check(ProjectLinks.shortRoute("/c/abc").equals("abc"));
+  check(ProjectLinks.shortRoute("/c/12345678901234567890").equals("12345678…567890"));
+  check(ProjectLinks.shortRoute(null).equals("Μη έγκυρος σύνδεσμος"));
+  check(ProjectLinks.shortRoute("/share/abc").equals("Μη έγκυρος σύνδεσμος"));
+  List<String> promoted=ProjectLinks.link(m,"Α",b);
+  check(ProjectLinks.active(promoted).equals("/c/bbb"));
+  check(promoted.size()==m.get("Α").size());
+  check(ProjectLinks.active(m.get("Α")).equals("/c/aaa"));
+  check(ProjectLinks.link(m,"Α",b).equals(promoted));
+  check(!ProjectLinks.candidate(a,"/c/aaa",false));
+  check(!ProjectLinks.candidate(b,"/c/aaa",false));
   System.out.println("PASS: "+n+" project link ownership, history and candidate checks");
  }
 }
