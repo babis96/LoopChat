@@ -175,7 +175,7 @@ public class ScreenOffTest {
     shell("dumpsys deviceidle unforce");shell("dumpsys battery reset");
     waitFor("Exited deep idle",15000,()->!pm.isDeviceIdleMode());shell("input keyevent 224");shell("wm dismiss-keyguard");
     waitFor("Network returned",30000,()->activity.networkAvailable());releaseBusyFixture();assertOneTerminal();
-    System.out.println("DOZE_EXIT_NO_REPLAY_PASS");
+    android.util.Log.i("LoopChatQA","DOZE_EXIT_NO_REPLAY_PASS");
    }finally{shell("dumpsys deviceidle unforce");shell("dumpsys battery reset");shell("input keyevent 224");shell("wm dismiss-keyguard");ui(()->activity.stop("QA ended"));}
   }
  }
@@ -192,7 +192,7 @@ public class ScreenOffTest {
     assertEquals("No click while offline","0",eval("window.qaSends"));
     shell("svc wifi enable");shell("svc data enable");
     waitFor("Network restored",45000,()->activity.networkAvailable());assertOneTerminal();
-    System.out.println("NETWORK_RESTORE_NO_REPLAY_PASS");
+    android.util.Log.i("LoopChatQA","NETWORK_RESTORE_NO_REPLAY_PASS");
    }finally{shell("svc wifi enable");shell("svc data enable");ui(()->activity.stop("QA ended"));}
   }
  }
@@ -206,7 +206,7 @@ public class ScreenOffTest {
     assertTrue("Loop active and polling slowed",onUi(()->activity.active()&&activity.driverInterval()>=15000L));
     assertEquals("No click under busy fixture","0",eval("window.qaSends"));
     releaseBusyFixture();assertOneTerminal();
-    System.out.println("TRIM_MEMORY_NO_REPLAY_PASS");
+    android.util.Log.i("LoopChatQA","TRIM_MEMORY_NO_REPLAY_PASS");
    }finally{ui(()->activity.stop("QA ended"));}
   }
  }
@@ -225,7 +225,7 @@ public class ScreenOffTest {
     assertTrue("Paused or guarded recovery only",onUi(()->!activity.active()||activity.state.optBoolean("recoveryGuard")));
     assertTrue("No recorded attempt after loss",onUi(()->activity.state.optInt("count")==0));
     ui(()->{activity.stop("QA ended");activity.web.stopLoading();});
-    System.out.println("RENDERER_LOSS_NO_REPLAY_PASS");
+    android.util.Log.i("LoopChatQA","RENDERER_LOSS_NO_REPLAY_PASS");
    }finally{ui(()->activity.stop("QA ended"));shell("svc wifi enable");shell("svc data enable");}
   }
  }
