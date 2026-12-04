@@ -464,7 +464,7 @@ public class MainActivity extends Activity {
  void serviceOwnsTicker(){h.removeCallbacks(ticker);}
  void tick(){if(rolloverPhase()>0){tickRollover();return;}if(!conversation()||!sessionRoute.equals(Uri.parse(web.getUrl()).getPath())){stop("Αλλαγή συνομιλίας — παύση");return;}
   move(RuntimeState.Phase.INSPECT);final int token=epoch,serial=++inspectSerial;final long requested=SystemClock.elapsedRealtime();JSONObject cfg=new JSONObject();put(cfg,"strict",strict.isChecked());put(cfg,"max",maxSends);put(cfg,"delay",8000);put(cfg,"allowHidden",backgroundAllowed());put(cfg,"rollover",sessionPolicy.rollover(autoRollover.isChecked()));put(cfg,"timeoutRecovery",recoveryEnabled()&&!state.optBoolean("recoveryGuard"));
-  final boolean follow=lastFollowAt<0||requested-lastFollowAt>=4000L;if(follow)lastFollowAt=requested;
+  final boolean follow=foreground&&!memoryGate.waiting()&&(lastFollowAt<0||requested-lastFollowAt>=4000L);if(follow)lastFollowAt=requested;
   eval(engine+"\nvar snap=inspect("+JSONObject.quote(sessionCommand)+",false);var p=snap.p;if("+follow+"&&p.route==="+JSONObject.quote(sessionRoute)+")followLatest(snap);var r=decide("+state+","+ "p,"+SystemClock.elapsedRealtime()+","+cfg+");r.noDraft=!p.draft&&p.ok&&!p.error&&!p.alertUnconfirmed;r.documentStamp=p.documentStamp;r.user=p.user;r.turn=p.turn;r.revision=p.revision;return JSON.stringify(r);",raw->{if(token!=epoch||serial!=inspectSerial||!active()||!canRun()||runtime.phase()!=RuntimeState.Phase.INSPECT)return;try{move(RuntimeState.Phase.MONITOR);if(!ViewHealth.freshObservation(requested,SystemClock.elapsedRealtime())){staleObservations++;put(state,"stableSince",0);status.setText("Καθυστερημένη ενημέρωση — αναμονή νέου ελέγχου");return;}if(!monitorResources())return;JSONObject result=parse(raw);lastObservedNoDraft=result.optBoolean("noDraft");observedAttempt=state.optInt("count");observedDocument=result.optString("documentStamp");observedUser=result.optString("user");observedTurn=result.optString("turn");observedRevision=result.optString("revision");state=result.getJSONObject("state");viewHealth.observed(SystemClock.elapsedRealtime());inspectionRetries=0;status.setText(result.optString("reason")+" • "+state.optInt("confirmed")+"/"+state.optInt("count")+" παραλαβές/προσπάθειες"+(state.optInt("identicalReplies")>=3?" • Πανομοιότυπες απαντήσεις":"")+(memoryGate.waiting()?" • RAM: οικονομία":""));if(!persist(result.optString("reason"),state.optBoolean("running"),false)){stop("Αδυναμία αποθήκευσης — ασφαλής παύση");return;}if(!state.optBoolean("running")){stop(result.optString("reason"));return;}refreshHealth();if(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline){if("send".equals(result.optString("action")))markNotSubmitted("SCHEDULED_PAUSE_BEFORE_FILL");stop("Προγραμματισμένη παύση — διατηρήθηκε η συνεδρία");return;}if("recover".equals(result.optString("action"))){recoverTimedOutRead();}else if("send".equals(result.optString("action"))){performSend(false,state.optString("sentTurn"));}else if("rollover".equals(result.optString("action"))){beginRollover();}}catch(Exception e){stop("Αδυναμία ανάλυσης — πάτησε Διαγνωστικά");}});
  }
  boolean allowedRolloverNavigation(String url){
@@ -593,9 +593,17 @@ public class MainActivity extends Activity {
   restartLocalTicker();
   if(backgroundAllowed())LoopService.kick(epoch);
  }
- @Override protected void onResume(){super.onResume();foreground=true;if(web!=null){web.onResume();if(!active()&&!evaluating()&&web.getProgress()==100)rememberBrowserRoute(web.getUrl());}recheckOnVisibilityChange();}
+ @Override protected void onResume(){super.onResume();foreground=true;if(web!=null){web.onResume();lastFollowAt=-1;if(!active()&&!evaluating()&&web.getProgress()==100)rememberBrowserRoute(web.getUrl());}recheckOnVisibilityChange();}
  @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus&&foreground)recheckOnVisibilityChange();}
  @Override protected void onPause(){foreground=false;if(!backgroundAllowed()&&!backgroundStarting()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}else recheckOnVisibilityChange();super.onPause();}
+ @Override public void onTrimMemory(int level){
+  super.onTrimMemory(level);
+  // UI_HIDDEN alone is not memory pressure. Avoid clearing cache, cookies or the active document.
+  if((active()||evaluating())&&(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW&&level<android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN||level>=android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)){
+   memoryGate.signal(SystemClock.elapsedRealtime());
+   if(active()&&backgroundAllowed())LoopService.health(epoch,"Πίεση RAM — μειωμένη συχνότητα ελέγχων");
+  }
+ }
  @Override public void onLowMemory(){
   super.onLowMemory();
   if(!active()&&!evaluating())return;
