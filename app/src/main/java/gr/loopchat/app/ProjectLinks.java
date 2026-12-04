@@ -10,6 +10,10 @@ final class ProjectLinks {
   for(Map.Entry<String,List<String>> e:all.entrySet())if(e.getValue().contains(route))return e.getKey();
   return "";
  }
+ static String shortRoute(String route){
+  if(ClassicBrowser.reopenUrl(route).isEmpty())return "Μη έγκυρος σύνδεσμος";
+  String id=route.substring(3);return id.length()<=16?id:id.substring(0,8)+"…"+id.substring(id.length()-6);
+ }
  static boolean allowedForProject(Map<String,List<String>> all,String name,String route){
   String assigned=owner(all,route);return assigned.isEmpty()||assigned.equals(name);
  }
