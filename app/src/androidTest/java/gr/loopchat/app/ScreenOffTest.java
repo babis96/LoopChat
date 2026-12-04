@@ -165,10 +165,10 @@ public class ScreenOffTest {
    scenario.onActivity(a->activity=a);
    try{
     loadEnduranceFixture("qa-follow-bottom",true);
-    eval("(()=>{const a=document.querySelector('article'),v=document.createElement('div');v.id='qa-scroll';v.style.cssText='height:160px;overflow-y:auto';a.before(v);v.appendChild(a);const pending=document.createElement('div');pending.style.height='1400px';pending.textContent='Pending newer response';v.appendChild(pending);v.scrollTop=600;return true;})()");
+    eval("(()=>{const a=document.querySelector('article'),v=document.createElement('div');v.id='qa-scroll';v.style.cssText='height:160px;overflow-y:auto';a.before(v);const inner=document.createElement('div');inner.style.cssText='height:100px;overflow-y:auto';v.appendChild(inner);inner.appendChild(a);const spacer=document.createElement('div');spacer.style.height='800px';inner.appendChild(spacer);const pending=document.createElement('div');pending.style.height='1400px';pending.textContent='Pending newer response';v.appendChild(pending);v.scrollTop=600;return true;})()");
     String follow="(function(){"+activity.probe+"\nreturn followLatest(inspect('',false));})()";
     assertEquals("Moved to actual bottom","true",eval(follow));
-    assertEquals("Bottom reached, not old marker","true",eval("(()=>{const v=document.getElementById('qa-scroll');return Math.abs(v.scrollTop-(v.scrollHeight-v.clientHeight))<=1;})()"));
+    assertEquals("Bottom reached, not old marker or nested pane","true",eval("(()=>{const v=document.getElementById('qa-scroll');return Math.abs(v.scrollTop-(v.scrollHeight-v.clientHeight))<=1&&v.firstElementChild.scrollTop===0;})()"));
     assertEquals("No upward jump or extra scroll","false",eval(follow));
     eval("document.getElementById('qa-scroll').lastElementChild.style.height='2200px'");
     assertEquals("Follows newly rendered content","true",eval(follow));

@@ -1,3 +1,4 @@
 LoopChat 2.2.4-classic (versionCode 48)
 Fix reported old TB_CONTINUE scroll anchoring: scroll actual conversation viewport bottom without backwards jumps, reset follow cadence after send; unit and real WebView regression. 162 expected instrumentation tests. Retain all Doze/deep sleep changes and permanent signing identity.
 Build and Android QA pending.
+Follow-up correction: nested conversation panes select outer viewport; latest unclassified selection boundary may anchor display only; clarify busy pending receipt status. Same version 48 pending certification, no signing changes.

@@ -128,7 +128,7 @@ public class MainActivity extends Activity {
   long now=SystemClock.elapsedRealtime();
   String notice=ViewHealth.notice("GENERATING".equals(state.optString("phase")),state.optLong("busySince"),now);
   if(runtime.phase()==RuntimeState.Phase.INSPECT&&ViewHealth.age(evaluatingSince,now)>=ViewHealth.INSPECTION_RETRY_MS)notice="Το WebView καθυστερεί να απαντήσει — έλεγχος ανάκαμψης.";
-  if(!notice.isEmpty()&&!evaluating())status.setText(notice+" • "+state.optInt("confirmed")+"/"+state.optInt("count")+" παραλαβές/προσπάθειες");
+  if(!notice.isEmpty()&&!evaluating())status.setText(notice+" • "+state.optInt("confirmed")+"/"+state.optInt("count")+" παραλαβές/προσπάθειες"+("GENERATING".equals(state.optString("phase"))&&state.optInt("confirmed")<state.optInt("count")?" · απάντηση σε εξέλιξη":""));
   if(rendererUnresponsiveAt>=0)notice="Ο Android renderer δεν αποκρίνεται — ασφαλής παρακολούθηση";
   if(memoryGate.waiting())notice=notice.isEmpty()?"Πίεση RAM — μειωμένη συχνότητα ελέγχων, η συνεδρία συνεχίζεται":notice+" · Πίεση RAM";
   if(backgroundAllowed())LoopService.health(epoch,notice);
