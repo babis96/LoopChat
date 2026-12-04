@@ -14,12 +14,20 @@ public class LoopService extends Service {
  static void kick(int session){LoopService s=instance.get();if(s!=null&&s.session==session){s.leaseHandler.removeCallbacks(s.driver);s.leaseHandler.post(s.driver);}}
  final Runnable driver=new Runnable(){public void run(){
   MainActivity a=owner.get();
-  if(a==null||!a.active()||a.epoch!=session||!a.backgroundRequested||!runningFor(session)){stopSelf();return;}
+  if(a==null||!a.serviceWork()||a.epoch!=session||!a.backgroundRequested||!runningFor(session)){stopSelf();return;}
   if(!ensureLease(a))return;
   try{a.driveTick();}catch(RuntimeException e){a.stop("Σφάλμα παρακολούθησης — ασφαλής παύση χωρίς επανάληψη");stopSelf();return;}
   leaseHandler.removeCallbacks(this);
-  if(a.active()&&a.epoch==session&&runningFor(session)){if(a.recoveryLoading)updateNotice("Ανάκτηση προβολής — χωρίς επανάληψη αποστολής");else if(a.state.optBoolean("recoveryGuard"))updateNotice("Αναμονή επιβεβαίωσης μετά την ανάκτηση");else if(a.idleBlocksNetwork())updateNotice("Doze — αναμονή διαθέσιμου δικτύου");else if(a.connectivity.offline())updateNotice("Χωρίς δίκτυο — αναμονή");else if(!a.memoryGate.waiting()&&a.rendererUnresponsiveAt<0)updateNotice("Επιβεβαιωμένες αποστολές: "+a.state.optInt("confirmed")+" / "+a.state.optInt("count"));leaseHandler.postDelayed(this,a.driverInterval());}
+  if(a.serviceWork()&&a.epoch==session&&runningFor(session)){if(!a.active()&&a.batchActive())updateNotice("Σειρά ΤΒ — μετάβαση έργου χωρίς αποστολή");else if(a.recoveryLoading)updateNotice("Ανάκτηση προβολής — χωρίς επανάληψη αποστολής");else if(a.state.optBoolean("recoveryGuard"))updateNotice("Αναμονή επιβεβαίωσης μετά την ανάκτηση");else if(a.idleBlocksNetwork())updateNotice("Doze — αναμονή διαθέσιμου δικτύου");else if(a.connectivity.offline())updateNotice("Χωρίς δίκτυο — αναμονή");else if(!a.memoryGate.waiting()&&a.rendererUnresponsiveAt<0)updateNotice("Επιβεβαιωμένες αποστολές: "+a.state.optInt("confirmed")+" / "+a.state.optInt("count"));leaseHandler.postDelayed(this,a.driverInterval());}
  }};
+ /** Transfer the existing live lease on the main thread. Never restart an FGS from background. */
+ static boolean transfer(MainActivity a,int oldEpoch,int newEpoch){
+  LoopService s=instance.get();
+  if(s==null||owner.get()!=a||s.session!=oldEpoch||!runningFor(oldEpoch)||a.epoch!=newEpoch||!a.serviceWork()||!a.backgroundRequested)return false;
+  s.session=newEpoch;runningSession=newEpoch;s.lastNotice="";
+  s.updateNotice("Σειρά ΤΒ — συνέχεια με την ίδια υπηρεσία");
+  s.leaseHandler.removeCallbacks(s.driver);s.leaseHandler.post(s.driver);return true;
+ }
  static void health(int session,String message){LoopService s=instance.get();if(s!=null&&s.session==session)s.updateNotice(message);}
  void updateNotice(String message){String text=message.isEmpty()?"Παρακολούθηση συνομιλίας · πάτησε Παύση για διακοπή":message;if(text.equals(lastNotice))return;try{getSystemService(NotificationManager.class).notify(NOTICE,notice(text));lastNotice=text;}catch(Exception ignored){}}
  Notification notice(String message){
@@ -36,7 +44,7 @@ public class LoopService extends Service {
   try{if(wake==null)throw new IllegalStateException("Missing wake lock");if(ViewHealth.leaseDue(wake.isHeld(),leaseRenewedAt,now)){wake.acquire(20*60*1000L);leaseRenewedAt=now;}return true;}
   catch(RuntimeException e){a.stop("Αδυναμία διατήρησης υπηρεσίας");stopSelf();return false;}
  }
- Runnable renewLease=new Runnable(){public void run(){MainActivity a=owner.get();if(a==null||!a.active()||a.epoch!=session||!a.backgroundRequested){stopSelf();return;}if(ensureLease(a)){leaseHandler.removeCallbacks(this);leaseHandler.postDelayed(this,10*60*1000L);}}};
+ Runnable renewLease=new Runnable(){public void run(){MainActivity a=owner.get();if(a==null||!a.serviceWork()||a.epoch!=session||!a.backgroundRequested){stopSelf();return;}if(ensureLease(a)){leaseHandler.removeCallbacks(this);leaseHandler.postDelayed(this,10*60*1000L);}}};
  static void attach(MainActivity a){owner=new WeakReference<>(a);}
  static void detach(MainActivity a){if(owner.get()==a)owner.clear();}
  static boolean runningFor(int s){return runningSession==s;}
@@ -49,7 +57,7 @@ public class LoopService extends Service {
    if(requested==session){if(a!=null&&a.epoch==session)a.stop("Παύση από ειδοποίηση");stopSelf();}
    return START_NOT_STICKY;
   }
-  if(a==null||!a.active()||!a.backgroundRequested||a.epoch!=requested){stopSelf();return START_NOT_STICKY;}
+  if(a==null||!a.serviceWork()||!a.backgroundRequested||a.epoch!=requested){stopSelf();return START_NOT_STICKY;}
   session=requested;instance=new WeakReference<>(this);lastNotice="";
   try{
    NotificationManager nm=getSystemService(NotificationManager.class);

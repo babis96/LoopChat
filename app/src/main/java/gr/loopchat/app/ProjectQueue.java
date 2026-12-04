@@ -22,10 +22,11 @@ final class ProjectQueue {
   validate(queue);ArrayList<JSONObject> ordered=new ArrayList<>();
   for(int i=0;i<queue.length();i++){JSONObject j=queue.optJSONObject(i);if(eligible(j,now))ordered.add(j);}
   ordered.sort(Comparator.comparingLong(j->j.optLong("due")));
-  JSONArray plan=new JSONArray();Set<String> routes=new HashSet<>();
+  JSONArray plan=new JSONArray();Set<String> routes=new HashSet<>();Set<String> reservedProjects=new HashSet<>();
+  for(int i=0;i<queue.length();i++){JSONObject j=queue.optJSONObject(i);if(j.has("session")&&!j.optBoolean("done")){routes.add(j.optString("route"));reservedProjects.add(j.optString("project"));}}
   for(JSONObject j:ordered){
    String project=j.optString("project"),route=ProjectLinks.active(links.getOrDefault(project,Collections.emptyList()));
-   if(ClassicBrowser.reopenUrl(route).isEmpty()||!project.equals(ProjectLinks.owner(links,route))||!routes.add(route))continue;
+   if(reservedProjects.contains(project)||ClassicBrowser.reopenUrl(route).isEmpty()||!project.equals(ProjectLinks.owner(links,route))||!routes.add(route))continue;
    JSONObject entry=new JSONObject();SessionJournal.put(entry,"id",j.optString("id"));SessionJournal.put(entry,"project",project);SessionJournal.put(entry,"route",route);SessionJournal.put(entry,"digest",SessionJournal.digest(j.optString("task")));SessionJournal.put(entry,"due",j.optLong("due"));plan.put(entry);
    if(plan.length()==10)break;
   }return plan;
@@ -42,6 +43,7 @@ final class ProjectQueue {
  static boolean reserve(JSONArray a,JSONObject expected,String route,String session,long now){
   validate(a);JSONObject j=find(a,expected.optString("id"));
   if(!eligible(j,now)||!sameTask(j,expected)||session.isEmpty()||!route.matches("/c/[A-Za-z0-9_-]+/?"))return false;
+  for(int i=0;i<a.length();i++){JSONObject other=a.optJSONObject(i);if(other.has("session")&&!other.optBoolean("done")&&(route.equals(other.optString("route"))||j.optString("project").equals(other.optString("project"))))return false;}
   SessionJournal.put(j,"session",session);SessionJournal.put(j,"route",route);return true;
  }
  static synchronized boolean claim(Context c,JSONObject expected,String route,String session){

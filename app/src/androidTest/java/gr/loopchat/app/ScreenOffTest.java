@@ -229,6 +229,29 @@ public class ScreenOffTest {
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);});}
   }
  }
+ @Test public void testBatchScreenOffLeaseTransferWithoutReplay()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);PowerManager pm=activity.getSystemService(PowerManager.class);
+   try{
+    loadEnduranceFixture("qa-batch-lease",false);
+    ui(()->{activity.background.setChecked(true);activity.dynamicPrompt.setChecked(true);
+     // A synthetic authorized batch lease, with no pending DOM action.
+     activity.batchPlan=new org.json.JSONArray().put(new org.json.JSONObject());activity.batchBackground=true;activity.batchGeneration++;
+     activity.backgroundRequested=true;activity.backgroundStartAt=SystemClock.elapsedRealtime();activity.epoch++;
+     activity.startForegroundService(new android.content.Intent(activity,LoopService.class).putExtra("session",activity.epoch));
+    });
+    waitFor("Batch lease active",15000,()->activity.backgroundAllowed());
+    shell("input keyevent 223");waitFor("Screen off",15000,()->!pm.isInteractive());
+    ui(()->{assertTrue(activity.batchActive());assertTrue(activity.backgroundAllowed());int old=activity.epoch;
+     activity.stop("QA transfer",true);assertTrue(activity.batchActive());assertTrue(activity.backgroundAllowed());
+     assertFalse(LoopService.runningFor(old));assertTrue(LoopService.runningFor(activity.epoch));
+    });
+    assertEquals("0",eval("window.qaSends"));
+    ui(()->activity.stop("QA terminal"));waitFor("Service stopped",15000,()->!activity.batchActive()&&!activity.backgroundAllowed());
+    assertEquals("0",eval("window.qaSends"));android.util.Log.i("LoopChatQA","BATCH_SCREEN_OFF_LEASE_PASS");
+   }finally{shell("input keyevent 224");shell("wm dismiss-keyguard");ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);activity.background.setChecked(false);});}
+  }
+ }
  @Test public void testDynamicReceiptWithoutRecognizedUserBubble()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);

@@ -75,6 +75,8 @@ public class RoadTo3Test {
   assertTrue(ProjectQueue.batchMatches(entry,b,50));SessionJournal.put(b,"task","Changed");assertFalse(ProjectQueue.batchMatches(entry,b,50));
   assertTrue(ProjectQueue.reserve(q,a,"/c/a","session-a",50));
   assertEquals(1,ProjectQueue.batchPlan(q,links,50).length());
+  assertFalse(ProjectQueue.reserve(q,c,"/c/a","session-c",50));
+  assertFalse(ProjectQueue.reserve(q,c,"/c/alternate","session-c",50));
  }
  @Test public void batchAdvanceRequiresConfirmedTerminalAndExactBinding(){
   JSONObject item=ProjectQueue.item("A","Task",0);JSONArray q=new JSONArray().put(item);

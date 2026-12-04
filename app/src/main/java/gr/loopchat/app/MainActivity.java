@@ -29,19 +29,20 @@ public class MainActivity extends Activity {
  void put(JSONObject j,String k,Object v){try{j.put(k,v);}catch(Exception e){throw new IllegalStateException(e);}}
  Button btn(String t,LinearLayout row,Runnable f){Button b=new Button(this);b.setText(t);b.setAllCaps(false);row.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->f.run());return b;}
  LinearLayout row(){LinearLayout r=new LinearLayout(this);r.setOrientation(0);return r;}
- boolean backgroundAllowed(){return active()&&backgroundRequested&&LoopService.runningFor(epoch);}
+ boolean serviceWork(){return active()||(batchActive()&&batchBackground);}
+ boolean backgroundAllowed(){return serviceWork()&&backgroundRequested&&LoopService.runningFor(epoch);}
  boolean canRun(){return foreground||backgroundAllowed();}
- boolean backgroundStarting(){return active()&&backgroundRequested&&!backgroundAllowed()&&backgroundStartAt>=0&&SystemClock.elapsedRealtime()-backgroundStartAt<15000L;}
+ boolean backgroundStarting(){return serviceWork()&&backgroundRequested&&!backgroundAllowed()&&backgroundStartAt>=0&&SystemClock.elapsedRealtime()-backgroundStartAt<15000L;}
  boolean recoveryEnabled(){return active()&&canRun()&&autoRecover!=null&&autoRecover.isChecked();}
  void hideSubmittedKeyboard(){if(!foreground||web==null)return;try{((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}catch(RuntimeException ignored){}}
- void serviceStopped(int session){if(active()&&backgroundRequested&&epoch==session)stop("Παύση: τερματίστηκε η υπηρεσία παρασκηνίου");restartLocalTicker();}
- // A batch is an explicit, foreground-only authorization, never restored after process death.
- JSONArray batchPlan=null;int batchIndex=0,batchGeneration=0;boolean batchLoading=false;
+ void serviceStopped(int session){if(serviceWork()&&backgroundRequested&&epoch==session)stop("Παύση: τερματίστηκε η υπηρεσία παρασκηνίου");restartLocalTicker();}
+ // Explicit authorization, never restored after process death.
+ JSONArray batchPlan=null;int batchIndex=0,batchGeneration=0;boolean batchLoading=false,batchBackground=false;
  boolean batchActive(){return batchPlan!=null;}
  JSONObject batchEntry(){return batchActive()?batchPlan.optJSONObject(batchIndex):null;}
- void cancelBatch(){batchPlan=null;batchIndex=0;batchLoading=false;batchGeneration++;}
+ void cancelBatch(){batchPlan=null;batchIndex=0;batchLoading=false;batchBackground=false;batchGeneration++;}
  void stop(String why){stop(why,false);}
- void stop(String why,boolean keepBatch){if(!keepBatch)cancelBatch();receiptCommand="";resetActivityLane();if(web!=null&&!destroying)try{web.evaluateJavascript("window.__loopchatActivity?.dispose?.();window.__loopchatActivity=null;",null);}catch(RuntimeException ignored){}inspectSerial++;inspectionRetries=0;invalidReads=0;offlineAt=-1;staleObservations=0;recoveryLoading=false;recoveryPageFinished=false;recoveryRetryAt=-1;recoveryLoadRetries=0;lastObservedNoDraft=false;observedAttempt=-1;observedDocument="";observedUser="";observedTurn="";observedRevision="";nativePulseAt=-1;rendererUnresponsiveAt=-1;nightRecovery.reset();viewHealth.reset();memoryGate.reset();sessionDeadline=0;connectivity.reset();if(active()&&!sessionId.isEmpty()&&!journalFault){put(state,"running",false);String phase=state.optString("phase");if(!"COMPLETED".equals(phase)&&!"NEEDS_USER".equals(phase)&&!"STOPPED".equals(phase))put(state,"phase","PAUSED");persist("STOP: "+why,false,true);}boolean hadBackground=backgroundRequested; backgroundRequested=false;backgroundStartAt=-1;lastFollowAt=-1;runtime.reset();rolloverText="";rolloverNewRoute="";rolloverReadySamples=0;epoch++;evaluatingSince=0;if(hadBackground)stopService(new Intent(this,LoopService.class));if(background!=null)background.setEnabled(true);if(autoRecover!=null)autoRecover.setEnabled(true);if(autoRollover!=null)autoRollover.setEnabled(true);if(attachProject!=null)attachProject.setEnabled(true);if(dynamicPrompt!=null)dynamicPrompt.setEnabled(true);if(duration!=null)duration.setEnabled(true);if(powerProfile!=null)powerProfile.setEnabled(true);if(strict!=null)strict.setEnabled(true);if(limit!=null)limit.setEnabled(true);if(command!=null)command.setEnabled(true);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(status!=null)status.setText(why);if(start!=null)start.setEnabled(true);if(pause!=null)pause.setEnabled(keepBatch);if(test!=null)test.setEnabled(!keepBatch);if(start!=null&&keepBatch)start.setEnabled(false);restartLocalTicker();}
+ void stop(String why,boolean keepBatch){boolean retainService=keepBatch&&batchBackground&&backgroundAllowed();int oldEpoch=epoch;if(!keepBatch)cancelBatch();receiptCommand="";resetActivityLane();if(web!=null&&!destroying)try{web.evaluateJavascript("window.__loopchatActivity?.dispose?.();window.__loopchatActivity=null;",null);}catch(RuntimeException ignored){}inspectSerial++;inspectionRetries=0;invalidReads=0;offlineAt=-1;staleObservations=0;recoveryLoading=false;recoveryPageFinished=false;recoveryRetryAt=-1;recoveryLoadRetries=0;lastObservedNoDraft=false;observedAttempt=-1;observedDocument="";observedUser="";observedTurn="";observedRevision="";nativePulseAt=-1;rendererUnresponsiveAt=-1;nightRecovery.reset();viewHealth.reset();memoryGate.reset();sessionDeadline=0;connectivity.reset();if(active()&&!sessionId.isEmpty()&&!journalFault){put(state,"running",false);String phase=state.optString("phase");if(!"COMPLETED".equals(phase)&&!"NEEDS_USER".equals(phase)&&!"STOPPED".equals(phase))put(state,"phase","PAUSED");persist("STOP: "+why,false,true);}boolean hadBackground=backgroundRequested; backgroundRequested=retainService;backgroundStartAt=-1;lastFollowAt=-1;runtime.reset();rolloverText="";rolloverNewRoute="";rolloverReadySamples=0;epoch++;evaluatingSince=0;if(retainService){if(!LoopService.transfer(this,oldEpoch,epoch)){cancelBatch();backgroundRequested=false;stopService(new Intent(this,LoopService.class));keepBatch=false;why="Η υπηρεσία σειράς χάθηκε — ασφαλής παύση";}}else if(hadBackground)stopService(new Intent(this,LoopService.class));if(background!=null)background.setEnabled(true);if(autoRecover!=null)autoRecover.setEnabled(true);if(autoRollover!=null)autoRollover.setEnabled(true);if(attachProject!=null)attachProject.setEnabled(true);if(dynamicPrompt!=null)dynamicPrompt.setEnabled(true);if(duration!=null)duration.setEnabled(true);if(powerProfile!=null)powerProfile.setEnabled(true);if(strict!=null)strict.setEnabled(true);if(limit!=null)limit.setEnabled(true);if(command!=null)command.setEnabled(true);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(status!=null)status.setText(why);if(start!=null)start.setEnabled(true);if(pause!=null)pause.setEnabled(keepBatch);if(test!=null)test.setEnabled(!keepBatch);if(start!=null&&keepBatch)start.setEnabled(false);if(keepBatch)lockBatchControls();restartLocalTicker();}
  boolean chat(){try{Uri u=Uri.parse(web.getUrl());return "https".equals(u.getScheme())&&"chatgpt.com".equals(u.getHost());}catch(Exception e){return false;}}
  boolean conversation(){return chat()&&Uri.parse(web.getUrl()).getPath().matches("/c/[^/]+/?");}
  boolean allowed(String url){try{Uri u=Uri.parse(url);String host=u.getHost();return "https".equals(u.getScheme())&&host!=null&&(host.equals("chatgpt.com")||host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com")||host.equals("openai.com"));}catch(Exception e){return false;}}
@@ -99,7 +100,7 @@ public class MainActivity extends Activity {
  void chooseDuration(){if(active()||evaluating()||batchActive())return;final int[] values={0,15,30,60,120,240,480,720};String[] labels={"Χωρίς όριο","15 λεπτά","30 λεπτά","1 ώρα","2 ώρες","4 ώρες","8 ώρες","12 ώρες"};new AlertDialog.Builder(this).setTitle("Μέγιστη διάρκεια ανά ενεργοποίηση").setItems(labels,(d,i)->{durationMinutes=values[i];duration.setText(durationLabel());getPreferences(MODE_PRIVATE).edit().putInt("duration_minutes",durationMinutes).apply();}).setNegativeButton("Άκυρο",null).show();}
  void showReport(){JSONObject saved=journal.load();JSONObject st=active()?state:saved.optJSONObject("state");if(st==null)st=new JSONObject();JSONObject project=ProjectNotes.load(this,ProjectNotes.current(this));int done=project.optInt("done"),total=project.optInt("total");EvidenceStore.Summary evidence=EvidenceStore.summary(this,ProjectNotes.current(this));String r="Έργο συνεδρίας: "+st.optString("project",ProjectNotes.current(this))+"\nΚατάσταση: "+st.optString("phase","IDLE")+"\nΠροσπάθειες: "+st.optInt("count")+"\nΠαρατηρημένες παραλαβές: "+st.optInt("confirmed")+"\nΟλοκληρωμένες απαντήσεις που παρατηρήθηκαν: "+st.optInt("observedCompleted")+"\nΊδιες διαδοχικές απαντήσεις: "+st.optInt("identicalReplies")+"\nΜεταβάσεις: "+(active()?rolloverCount:saved.optInt("rollovers"))+"\n\nΕπιλεγμένο έργο: "+ProjectNotes.current(this)+"\nΔηλωμένα ορόσημα: "+done+"/"+total+(total>0?" ("+(100L*done/total)+"%)":"")+"\nΔιακριτά παραδοτέα με συμφωνία hash: "+evidence.matched+"/"+evidence.unique+"\nΑποκλίσεις hash: "+evidence.failed+"\nΕργασίες ουράς διαθέσιμες: "+ProjectQueue.dueLabel(this,System.currentTimeMillis())+"\n\nΥγεία συνεδρίας (καταγεγραμμένα συμβάντα):\n"+RuntimeHealth.summary(st)+"\n\nΟι μετρήσεις συνομιλίας δεν πιστοποιούν ανεξάρτητα πραγματική πρόοδο. Τα ορόσημα δηλώνονται από τον χρήστη και οι έλεγχοι hash πιστοποιούν μόνο ταυτότητα αρχείου.";new AlertDialog.Builder(this).setTitle("Αναφορά LoopChat").setMessage(r).setPositiveButton("Αντιγραφή",(d,w)->copy(r)).setNegativeButton("Κλείσιμο",null).show();}
  String resourceLabel(){return resourceProfile==ResourcePolicy.Profile.ECONOMY?"Ενέργεια: οικονομία":resourceProfile==ResourcePolicy.Profile.LONG_SESSION?"Ενέργεια: διάρκεια":"Ενέργεια: κανονική";}
- void chooseResourceProfile(){if(active()||evaluating())return;String[] labels={"Κανονική (παύση στο 10%)","Οικονομία (παύση στο 20%)","Μακρά συνεδρία (παύση στο 15%)"};new AlertDialog.Builder(this).setTitle("Προφίλ πόρων").setItems(labels,(d,i)->{resourceProfile=ResourcePolicy.Profile.values()[i];powerProfile.setText(resourceLabel());getPreferences(MODE_PRIVATE).edit().putString("resource_profile",resourceProfile.name()).apply();}).setNegativeButton("Άκυρο",null).show();}
+ void chooseResourceProfile(){if(active()||evaluating()||batchActive())return;String[] labels={"Κανονική (παύση στο 10%)","Οικονομία (παύση στο 20%)","Μακρά συνεδρία (παύση στο 15%)"};new AlertDialog.Builder(this).setTitle("Προφίλ πόρων").setItems(labels,(d,i)->{resourceProfile=ResourcePolicy.Profile.values()[i];powerProfile.setText(resourceLabel());getPreferences(MODE_PRIVATE).edit().putString("resource_profile",resourceProfile.name()).apply();}).setNegativeButton("Άκυρο",null).show();}
  static final class DeviceSnapshot {int battery=-1,thermal=-1;boolean charging=false,lowMemory=false;long availableMb=-1;}
  DeviceSnapshot deviceSnapshot(){DeviceSnapshot out=new DeviceSnapshot();try{BatteryManager bm=getSystemService(BatteryManager.class);if(bm!=null){out.battery=bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);out.charging=bm.isCharging();}PowerManager pm=getSystemService(PowerManager.class);if(Build.VERSION.SDK_INT>=29&&pm!=null)out.thermal=pm.getCurrentThermalStatus();ActivityManager am=getSystemService(ActivityManager.class);if(am!=null){ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();am.getMemoryInfo(info);out.lowMemory=info.lowMemory;out.availableMb=info.availMem/1048576L;}}catch(Exception ignored){}return out;}
  boolean resourceGate(){return monitorResources();}
@@ -128,6 +129,7 @@ public class MainActivity extends Activity {
   new Thread(()->{try(InputStream in=app.getContentResolver().openInputStream(uri)){EvidenceStore.Result hash=EvidenceStore.hash(in,EvidenceStore.MAX_BYTES);JSONObject record=EvidenceStore.record(project,label,expected,hash);if(!EvidenceStore.add(app,record))throw new IOException("Storage failure");runOnUiThread(()->{evidenceBusy=false;if(!destroying)status.setText(record.optBoolean("match")?"SHA-256 συμφωνεί — αποθηκεύτηκε":"SHA-256 διαφέρει — αποθηκεύτηκε");});}catch(Exception e){runOnUiThread(()->{evidenceBusy=false;if(!destroying)status.setText("Ο έλεγχος απέτυχε (πρόσβαση, μέγεθος ή αποθήκευση)");});}},"loopchat-evidence").start();
  }
  void refreshPage(){
+  if(batchActive()){stop("Σειρά ΤΒ: παύση πριν από ανανέωση");return;}
   if(!active()&&!evaluating()){if(web!=null)web.reload();else recreate();return;}
   if(evaluating()&&runtime.phase()!=RuntimeState.Phase.INSPECT){status.setText("Εκκρεμεί ενέργεια — πάτησε Παύση και έλεγξε την παραλαβή πριν από ανανέωση");return;}
   new AlertDialog.Builder(this).setTitle("Ανανέωση με διατήρηση συνεδρίας").setMessage("Αν η απάντηση έχει κολλήσει, η ανανέωση μπορεί να επαναφέρει την προβολή. Αν όμως παράγεται ακόμη, ενδέχεται να διακόψει την προβολή της. Ο βρόχος θα παύσει, θα διατηρηθούν οι μετρητές και δεν θα γίνει νέα αποστολή. Μετά τον έλεγχο πάτησε Έναρξη → Συνέχεια.").setPositiveButton("Παύση και ανανέωση",(d,w)->{if(evaluating()&&runtime.phase()!=RuntimeState.Phase.INSPECT){status.setText("Εκκρεμεί ενέργεια — δεν έγινε ανανέωση");return;}stop("Συνεδρία αποθηκεύτηκε — έλεγξε την απάντηση μετά την ανανέωση");if(web!=null)web.reload();else recreate();}).setNegativeButton("Άκυρο",null).show();
@@ -321,7 +323,7 @@ public class MainActivity extends Activity {
  }
  // Queue work starts only from the user's already submitted initial task in its owned chat.
  boolean queuedReady(JSONObject item,String route){
-  if((!projectsIdle()&&!(batchActive()&&batchLoading&&foreground&&!destroying&&!active()&&!evaluating()&&web!=null))||!pendingProject.isEmpty()||evidenceBusy||!dynamicPrompt.isChecked()||!conversation()||!route.equals(Uri.parse(web.getUrl()).getPath()))return false;
+  if((!projectsIdle()&&!(batchActive()&&batchLoading&&canRun()&&!destroying&&!active()&&!evaluating()&&web!=null))||!pendingProject.isEmpty()||evidenceBusy||!dynamicPrompt.isChecked()||!conversation()||!route.equals(Uri.parse(web.getUrl()).getPath()))return false;
   try{
    if(!item.optString("project").equals(ProjectNotes.current(this))||!item.optString("project").equals(ProjectLinks.owner(ProjectNotes.links(this),route))||!ProjectNotes.policy(this).startBlock(background.isChecked()).isEmpty())return false;
    JSONObject current=ProjectQueue.find(ProjectQueue.load(this),item.optString("id"));
@@ -331,7 +333,7 @@ public class MainActivity extends Activity {
   }catch(RuntimeException e){return false;}
  }
  boolean queueObservation(JSONObject p,String route){
-  return p.optBoolean("ok")&&p.optBoolean("documentReady")&&route.equals(p.optString("route"))&&p.optBoolean("complete")&&p.optBoolean("editor")&&p.optBoolean("latestUserMatches")&&p.optBoolean("validNextPrompt")&&"TB_CONTINUE".equals(p.optString("marker"))&&!p.optBoolean("busy")&&!p.optBoolean("draft")&&!p.optBoolean("error")&&!p.optBoolean("alertUnconfirmed")&&!p.optBoolean("hidden")&&!p.optBoolean("conversationFull")&&!p.optString("turn").isEmpty()&&!p.optString("turn").startsWith("mounted:")&&!p.optString("revision").isEmpty()&&!p.optString("documentStamp").isEmpty();
+  return p.optBoolean("ok")&&p.optBoolean("documentReady")&&route.equals(p.optString("route"))&&p.optBoolean("complete")&&p.optBoolean("editor")&&p.optBoolean("latestUserMatches")&&p.optBoolean("validNextPrompt")&&"TB_CONTINUE".equals(p.optString("marker"))&&!p.optBoolean("busy")&&!p.optBoolean("draft")&&!p.optBoolean("error")&&!p.optBoolean("alertUnconfirmed")&&(!p.optBoolean("hidden")||(batchActive()&&batchBackground&&backgroundAllowed()))&&!p.optBoolean("conversationFull")&&!p.optString("turn").isEmpty()&&!p.optString("turn").startsWith("mounted:")&&!p.optString("revision").isEmpty()&&!p.optString("documentStamp").isEmpty();
  }
  void inspectQueue(JSONObject item,ValueCallback<JSONObject> cb){
   eval("var snap=inspect("+JSONObject.quote(item.optString("task"))+");var p=snap.p;p.validNextPrompt=!!snap.nextPrompt();return JSON.stringify(p);",raw->{try{cb.onReceiveValue(parse(raw));}catch(Exception e){status.setText("Αδυναμία ελέγχου εργασίας");}});
@@ -359,40 +361,62 @@ public class MainActivity extends Activity {
   }catch(RuntimeException e){status.setText("Η ουρά δεν είναι διαθέσιμη");}
  }
  void reviewBatch(){
-  if(!projectsIdle()||!pendingProject.isEmpty()||evidenceBusy||!dynamicPrompt.isChecked()||background.isChecked()){
-   status.setText("Για διαδοχικό ΤΒ: παύση, δυναμικός ΤΒ ενεργός, παρασκήνιο ανενεργό");return;
+  if(!projectsIdle()||!pendingProject.isEmpty()||evidenceBusy||!dynamicPrompt.isChecked()){
+   status.setText("Για διαδοχικό ΤΒ: παύση και δυναμικός ΤΒ ενεργός");return;
   }
   try{
    JSONArray plan=ProjectQueue.batchPlan(ProjectQueue.load(this),ProjectNotes.links(this),System.currentTimeMillis());
    if(plan.length()==0){status.setText("Δεν υπάρχουν διαθέσιμες συνδεδεμένες εργασίες");return;}
-   StringBuilder names=new StringBuilder();for(int i=0;i<plan.length();i++)names.append(i+1).append(". ").append(plan.optJSONObject(i).optString("project")).append("\n");
+   final boolean bg=background.isChecked();
+   if(bg&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);status.setText("Επίτρεψε ειδοποιήσεις και ξεκίνα ξανά τη σειρά");return;}
+   StringBuilder names=new StringBuilder();for(int i=0;i<plan.length();i++){JSONObject e=plan.optJSONObject(i);names.append(i+1).append(". ").append(e.optString("project")).append("\n");if(!ProjectPolicy.read(ProjectNotes.load(this,e.optString("project"))).startBlock(bg).isEmpty()){status.setText("Η πολιτική έργου δεν επιτρέπει τη σειρά: "+e.optString("project"));return;}}
    new AlertDialog.Builder(this).setTitle("Διαδοχικός ΤΒ · "+plan.length()+" έργα")
-    .setMessage(names+"\nΈνα WebView, μία συνεδρία κάθε φορά. Στείλε πρώτα την ακριβή εργασία σε κάθε αντίστοιχο chat και άφησε ολοκληρωμένη απάντηση με έγκυρο δυναμικό prompt. Η εκτέλεση προχωρά μόνο μετά από TB_COMPLETE και επιβεβαιωμένες παραλαβές. Σταματά σε αμφιβολία, αλλαγή έργου ή παρασκήνιο. Δεν πιστοποιεί την πραγματική ολοκλήρωση εργασίας.")
+    .setMessage(names+"\nΈνα WebView, μία συνεδρία κάθε φορά. Στείλε πρώτα την ακριβή εργασία σε κάθε αντίστοιχο chat και άφησε ολοκληρωμένη απάντηση με έγκυρο δυναμικό prompt. Η εκτέλεση προχωρά μόνο μετά από TB_COMPLETE και επιβεβαιωμένες παραλαβές. Σταματά σε αμφιβολία ή αλλαγή έργου. Με ενεργό παρασκήνιο διατηρεί μία υπηρεσία και μπορεί να συνεχίσει με σβηστή οθόνη. Χωρίς παρασκήνιο παύει όταν κρύβεται. Δεν πιστοποιεί την πραγματική ολοκλήρωση εργασίας.")
     .setPositiveButton("Έναρξη σειράς",(d,w)->{
-     if(!projectsIdle()||!dynamicPrompt.isChecked()||background.isChecked()||!pendingProject.isEmpty()||evidenceBusy)return;
+     if(!projectsIdle()||!dynamicPrompt.isChecked()||background.isChecked()!=bg||!pendingProject.isEmpty()||evidenceBusy)return;
      // Do not navigate away from an unverified draft or a generating response.
      final int token=epoch;final String current=web.getUrl();
      eval("return JSON.stringify(inspect().p);",raw->{try{
-      if(token!=epoch||!projectsIdle()||!current.equals(web.getUrl())||!dynamicPrompt.isChecked()||background.isChecked())return;
+      if(token!=epoch||!projectsIdle()||!current.equals(web.getUrl())||!dynamicPrompt.isChecked()||background.isChecked()!=bg)return;
       JSONObject p=parse(raw);
       if(!p.optBoolean("ok")||!p.optBoolean("editor")||p.optBoolean("draft")||p.optBoolean("busy")||p.optBoolean("error")||p.optBoolean("alertUnconfirmed")||!p.optBoolean("complete")){status.setText("Έλεγξε πρώτα την τρέχουσα απάντηση και το προσχέδιο");return;}
-      batchPlan=plan;batchIndex=0;batchGeneration++;loadBatchEntry();
+      beginBatchPlan(plan,bg);
      }catch(Exception e){stop("Αδυναμία έναρξης σειράς");}});
     }).setNegativeButton("Άκυρο",null).show();
   }catch(RuntimeException e){status.setText("Δεν διαβάζεται η ουρά ή οι σύνδεσμοι έργων");}
  }
+ void lockBatchControls(){
+  background.setEnabled(false);autoRecover.setEnabled(false);autoRollover.setEnabled(false);attachProject.setEnabled(false);dynamicPrompt.setEnabled(false);duration.setEnabled(false);powerProfile.setEnabled(false);strict.setEnabled(false);limit.setEnabled(false);command.setEnabled(false);start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);
+ }
+ void beginBatchPlan(JSONArray plan,boolean bg){
+  if(!projectsIdle()||plan==null||plan.length()==0||plan.length()>10||bg!=background.isChecked())return;
+  batchPlan=plan;batchIndex=0;batchGeneration++;batchBackground=bg;lockBatchControls();
+  if(!bg){loadBatchEntry();return;}
+  backgroundRequested=true;backgroundStartAt=SystemClock.elapsedRealtime();epoch++;
+  final int token=batchGeneration;
+  try{startForegroundService(new Intent(this,LoopService.class).putExtra("session",epoch));}
+  catch(RuntimeException e){stop("Δεν ξεκίνησε η υπηρεσία σειράς");return;}
+  waitBatchService(token,backgroundStartAt+15000);
+ }
+ void waitBatchService(int token,long deadline){
+  if(token!=batchGeneration||!batchActive())return;
+  if(backgroundAllowed()){loadBatchEntry();return;}
+  if(SystemClock.elapsedRealtime()>=deadline){stop("Η υπηρεσία σειράς δεν ενεργοποιήθηκε");return;}
+  h.postDelayed(()->waitBatchService(token,deadline),250);
+ }
  boolean batchReady(int token,JSONObject entry){
-  if(token!=batchGeneration||!batchActive()||entry!=batchEntry()||!foreground||destroying||active()||evaluating()||web==null||!dynamicPrompt.isChecked()||background.isChecked()||evidenceBusy||!pendingProject.isEmpty())return false;
+  if(token!=batchGeneration||!batchActive()||entry!=batchEntry()||!canRun()||destroying||active()||evaluating()||web==null||!dynamicPrompt.isChecked()||background.isChecked()!=batchBackground||(batchBackground&&!backgroundAllowed())||evidenceBusy||!pendingProject.isEmpty())return false;
   try{
    JSONObject task=ProjectQueue.find(ProjectQueue.load(this),entry.optString("id"));
    String project=entry.optString("project"),route=entry.optString("route");
-   return ProjectQueue.batchMatches(entry,task,System.currentTimeMillis())&&route.equals(ClassicBrowser.conversationRoute(ProjectNotes.linkedUrl(this,project)))&&project.equals(ProjectLinks.owner(ProjectNotes.links(this),route))&&ProjectPolicy.read(ProjectNotes.load(this,project)).startBlock(false).isEmpty();
+   return ProjectQueue.batchMatches(entry,task,System.currentTimeMillis())&&route.equals(ClassicBrowser.conversationRoute(ProjectNotes.linkedUrl(this,project)))&&project.equals(ProjectLinks.owner(ProjectNotes.links(this),route))&&ProjectPolicy.read(ProjectNotes.load(this,project)).startBlock(batchBackground).isEmpty();
   }catch(RuntimeException e){return false;}
  }
  void loadBatchEntry(){
   JSONObject entry=batchEntry();final int token=batchGeneration;
   if(entry==null){stop("Η σειρά ΤΒ ολοκληρώθηκε — έλεγξε τα αποτελέσματα στην ουρά");return;}
   if(!batchReady(token,entry)){stop("Η επόμενη εργασία άλλαξε — ασφαλής παύση σειράς");return;}
+  if(!monitorResources())return;if(!networkAvailable()){stop("Χωρίς δίκτυο στη μετάβαση — ασφαλής παύση σειράς");return;}
   String route=entry.optString("route"),project=entry.optString("project");
   if(!ProjectNotes.selectClassic(this,project)){stop("Δεν επιλέχθηκε το επόμενο έργο");return;}
   batchLoading=true;refreshProjectButton();start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);
@@ -405,6 +429,7 @@ public class MainActivity extends Activity {
  void pollBatchEntry(int token,JSONObject entry,long deadline){
   if(token!=batchGeneration)return;
   if(!batchReady(token,entry)||!batchLoading||SystemClock.elapsedRealtime()>deadline){stop("Η σειρά σταμάτησε — έλεγξε την επόμενη εργασία");return;}
+  if(!monitorResources())return;if(!networkAvailable()||memoryGate.waiting()){h.postDelayed(()->pollBatchEntry(token,entry,deadline),4000);return;}
   String route=entry.optString("route");
   if(!route.equals(ClassicBrowser.conversationRoute(web.getUrl()))||web.getProgress()<100){h.postDelayed(()->pollBatchEntry(token,entry,deadline),1500);return;}
   JSONObject item;try{item=ProjectQueue.find(ProjectQueue.load(this),entry.optString("id"));}catch(RuntimeException e){stop("Η ουρά δεν διαβάζεται");return;}
@@ -431,7 +456,7 @@ public class MainActivity extends Activity {
  }
  boolean advanceBatch(){
   JSONObject entry=batchEntry();
-  if(!batchActive()||!foreground||journalFault||(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline)||!ProjectQueue.batchTerminal(state,entry)||!ProjectQueue.bound(this,state,sessionId,sessionRoute,sessionProject))return false;
+  if(!batchActive()||!canRun()||(batchBackground&&!backgroundAllowed())||journalFault||(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline)||!ProjectQueue.batchTerminal(state,entry)||!ProjectQueue.bound(this,state,sessionId,sessionRoute,sessionProject))return false;
   JSONObject saved=journal.loadForRoute(sessionRoute);
   if(!sessionId.equals(saved.optString("id"))||!ProjectQueue.batchTerminal(saved.optJSONObject("state"),entry))return false;
   stop("TB_COMPLETE — επόμενο έργο",true);if(journalFault){stop("Αδυναμία αποθήκευσης σειράς");return true;}
@@ -583,7 +608,7 @@ public class MainActivity extends Activity {
  boolean requireJournal(String event){if(persist(event,true,true))return true;stop("Αδυναμία αποθήκευσης συνεδρίας — ασφαλής παύση");return false;}
  void finishSession(){if(!active()&&!evaluating()){status.setText("Δεν υπάρχει ενεργή συνεδρία");return;}new AlertDialog.Builder(this).setTitle("Τερματισμός συνεδρίας").setMessage("Διακοπή μελλοντικών ενεργειών. Το ιστορικό παραμένει αποθηκευμένο. Μια ήδη υποβληθείσα απάντηση μπορεί να συνεχίσει στην υπηρεσία.").setPositiveButton("Τερματισμός",(d,w)->{put(state,"phase","STOPPED");stop("Τερματισμός από χρήστη");}).setNegativeButton("Άκυρο",null).show();}
  void showHistory(){String h=journal.history();new AlertDialog.Builder(this).setTitle("Ιστορικό τελευταίας συνεδρίας").setMessage(h).setPositiveButton("Αντιγραφή",(d,w)->copy(h)).setNegativeButton("Κλείσιμο",null).show();}
- void openSaved(){if(active()||evaluating()){status.setText("Πάτησε Παύση πρώτα");return;}JSONArray records=journal.archive();if(records.length()>1){String[] labels=new String[records.length()];for(int i=0;i<records.length();i++){JSONObject x=records.optJSONObject(records.length()-1-i);JSONObject st=x.optJSONObject("state");labels[i]=(st==null?"Έργο":st.optString("project","Έργο"))+" · "+new java.text.SimpleDateFormat("dd/MM HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(x.optLong("updated")));}new AlertDialog.Builder(this).setTitle("Αποθηκευμένες συνεδρίες").setItems(labels,(d,i)->openRecord(records.optJSONObject(records.length()-1-i))).setNegativeButton("Άκυρο",null).show();return;}openRecord(journal.load());}
+ void openSaved(){if(active()||evaluating()||batchActive()){status.setText("Πάτησε Παύση πρώτα");return;}JSONArray records=journal.archive();if(records.length()>1){String[] labels=new String[records.length()];for(int i=0;i<records.length();i++){JSONObject x=records.optJSONObject(records.length()-1-i);JSONObject st=x.optJSONObject("state");labels[i]=(st==null?"Έργο":st.optString("project","Έργο"))+" · "+new java.text.SimpleDateFormat("dd/MM HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(x.optLong("updated")));}new AlertDialog.Builder(this).setTitle("Αποθηκευμένες συνεδρίες").setItems(labels,(d,i)->openRecord(records.optJSONObject(records.length()-1-i))).setNegativeButton("Άκυρο",null).show();return;}openRecord(journal.load());}
  void openRecord(JSONObject saved){if(saved==null)return;String route=saved.optString("route");if(!route.matches("/c/[A-Za-z0-9_-]+/?")){status.setText("Δεν υπάρχει αποθηκευμένη συνομιλία");return;}new AlertDialog.Builder(this).setTitle("Ανάκτηση συνεδρίας").setMessage("Άνοιγμα προηγούμενης συνομιλίας χωρίς αυτόματη αποστολή. Έλεγξε το τελευταίο μήνυμα και πάτησε Έναρξη.").setPositiveButton("Άνοιγμα",(d,w)->{if(web!=null)web.loadUrl("https://chatgpt.com"+route);}).setNegativeButton("Άκυρο",null).show();}
  void editProject(){if(batchActive()){status.setText("Πάτησε Παύση πριν αλλάξεις έργο");return;}if(!pendingProject.isEmpty()){confirmCurrentProjectLink();return;}ProjectNotes.show(this,active()||evaluating(),()->copy(ProjectNotes.export(this)));}
  void begin(){if(batchActive())return;if(!pendingProject.isEmpty()){status.setText("Σύνδεσε πρώτα τη συνομιλία με το έργο ή ακύρωσε τη σύνδεση");return;}if(active())return;if(evidenceBusy){status.setText("Περίμενε να ολοκληρωθεί ο έλεγχος αρχείου");return;}if(!foreground||!conversation()){status.setText("Άνοιξε υπάρχουσα συνομιλία πρώτα");return;}if(!projectRouteAllowed())return;if(evaluating()){status.setText("Εκκρεμεί δοκιμαστική αποστολή");return;}if(command.getText().toString().trim().isEmpty()){status.setText("Κενή εντολή");return;}try{configuredCommand();}catch(Exception e){status.setText("Το πλαίσιο έργου είναι υπερβολικά μεγάλο");return;}
@@ -640,7 +665,8 @@ public class MainActivity extends Activity {
  void confirmNew(){new AlertDialog.Builder(this).setTitle("Νέα συνεδρία").setMessage("Η προηγούμενη κατάσταση θα αντικατασταθεί. Επιβεβαίωσε ότι δεν εκκρεμεί αμφίβολη αποστολή στην προηγούμενη συνομιλία.").setPositiveButton("Νέα συνεδρία",(d,w)->startSession(null)).setNegativeButton("Άκυρο",null).show();}
  void startSession(JSONObject saved){startSession(saved,null,null,"");}
  void startSession(JSONObject saved,JSONObject queued,JSONObject observed,String reservedId){
-  if(active()||evaluating()||!foreground||!conversation()||evidenceBusy)return;
+  if(active()||evaluating()||(!foreground&&!(queued!=null&&batchActive()&&backgroundAllowed()))||!conversation()||evidenceBusy)return;
+  final int previousEpoch=epoch;final boolean reuseBatchService=queued!=null&&batchActive()&&batchBackground&&backgroundAllowed();
   JSONObject previous=saved==null?null:saved.optJSONObject("state");
   if(previous!=null&&previous.optBoolean("sentDynamic")&&(previous.optBoolean("pending")||previous.optInt("lastConfirmedAttempt")<previous.optInt("count"))){status.setText("Αμφίβολη δυναμική αποστολή — έλεγξε τη συνομιλία πριν από νέα συνεδρία");return;}
   sessionDynamic=dynamicPrompt.isChecked();receiptCommand="";
@@ -653,7 +679,7 @@ public class MainActivity extends Activity {
    if(state.optBoolean("pending"))put(state,"sentAt",SystemClock.elapsedRealtime());
   }else{sessionId=queued==null?SessionJournal.newId():reservedId;rolloverCount=0;state=new JSONObject();put(state,"count",0);put(state,"confirmed",0);if(queued!=null){put(state,"queueId",queued.optString("id"));put(state,"queueDigest",SessionJournal.digest(queued.optString("task")));put(state,"queueStartTurn",observed.optString("turn"));put(state,"queueStartRevision",observed.optString("revision"));put(state,"queueStartDocument",observed.optString("documentStamp"));}}
   resetActivityLane();fullReadCount=0;lightReadCount=0;lastFullReadMs=-1;lastLightReadMs=-1;state.remove("lastVisualActivity");put(state,"running",true);put(state,"route",sessionRoute);put(state,"phase","INITIALIZING");viewHealth.reset();memoryGate.reset();nightRecovery.reset();recoveryLoading=false;lastObservedNoDraft=false;observedAttempt=-1;observedDocument="";observedUser="";observedTurn="";observedRevision="";nativePulseAt=-1;rendererUnresponsiveAt=-1;recoveryCount=0;inspectionRetries=0;invalidReads=0;offlineAt=-1;staleObservations=0;inspectSerial++;connectivity.reset();epoch++;move(RuntimeState.Phase.MONITOR);sessionDeadline=durationMinutes>0?SystemClock.elapsedRealtime()+durationMinutes*60000L:0;
-  if(!requireJournal(saved==null?"SESSION_START":"SESSION_RESUME"))return;backgroundRequested=background.isChecked();backgroundStartAt=backgroundRequested?SystemClock.elapsedRealtime():-1;lastFollowAt=-1;if(backgroundRequested){try{Intent i=new Intent(this,LoopService.class).putExtra("session",epoch);startForegroundService(i);}catch(Exception e){stop("Αδυναμία υπηρεσίας παρασκηνίου");return;}}else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);background.setEnabled(false);autoRecover.setEnabled(false);autoRollover.setEnabled(false);attachProject.setEnabled(false);dynamicPrompt.setEnabled(false);duration.setEnabled(false);powerProfile.setEnabled(false);strict.setEnabled(false);limit.setEnabled(false);command.setEnabled(false);start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);status.setText("Αυτόματος βρόχος — παρακολούθηση…");((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}
+  if(!requireJournal(saved==null?"SESSION_START":"SESSION_RESUME"))return;backgroundRequested=background.isChecked();backgroundStartAt=backgroundRequested?SystemClock.elapsedRealtime():-1;lastFollowAt=-1;if(backgroundRequested){try{if(reuseBatchService){if(!LoopService.transfer(this,previousEpoch,epoch))throw new IllegalStateException("Lost batch service");}else{if(!foreground)throw new IllegalStateException("Foreground required");Intent i=new Intent(this,LoopService.class).putExtra("session",epoch);startForegroundService(i);}}catch(Exception e){stop("Αδυναμία υπηρεσίας παρασκηνίου");return;}}else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);background.setEnabled(false);autoRecover.setEnabled(false);autoRollover.setEnabled(false);attachProject.setEnabled(false);dynamicPrompt.setEnabled(false);duration.setEnabled(false);powerProfile.setEnabled(false);strict.setEnabled(false);limit.setEnabled(false);command.setEnabled(false);start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);status.setText("Αυτόματος βρόχος — παρακολούθηση…");((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}
  long driverInterval(){
   boolean generating="GENERATING".equals(state.optString("phase")),offline=connectivity.offline();
   long interval=ResourcePolicy.polling(resourceProfile,active()||evaluating(),generating,offline);
@@ -844,7 +870,7 @@ public class MainActivity extends Activity {
  }
  @Override protected void onResume(){super.onResume();foreground=true;if(web!=null){web.onResume();lastFollowAt=-1;if(!active()&&!evaluating()&&web.getProgress()==100)rememberBrowserRoute(web.getUrl());}recheckOnVisibilityChange();}
  @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus&&foreground)recheckOnVisibilityChange();}
- @Override protected void onPause(){foreground=false;if(batchActive()){stop("Σειρά ΤΒ: παύση στο παρασκήνιο");if(web!=null)web.onPause();super.onPause();return;}if(!backgroundAllowed()&&!backgroundStarting()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}else recheckOnVisibilityChange();super.onPause();}
+ @Override protected void onPause(){foreground=false;if(batchActive()&&!backgroundAllowed()&&!backgroundStarting()){stop("Σειρά ΤΒ: παύση στο παρασκήνιο");if(web!=null)web.onPause();super.onPause();return;}if(!backgroundAllowed()&&!backgroundStarting()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}else recheckOnVisibilityChange();super.onPause();}
  @Override public void onTrimMemory(int level){
   super.onTrimMemory(level);
   // UI_HIDDEN alone is not memory pressure. Avoid clearing cache, cookies or the active document.
