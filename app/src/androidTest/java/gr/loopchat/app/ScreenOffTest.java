@@ -40,6 +40,14 @@ public class ScreenOffTest {
   PowerManager pm=(PowerManager)activity.getSystemService(Context.POWER_SERVICE);
   try{
    ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.stopLoading();
+    assertTrue(activity.savePendingProject(ProjectNotes.current(activity),"/c/qa-old",true));
+    activity.pendingProject="";activity.pendingOldRoute="";activity.pendingNew=false;activity.pendingHome=true;
+    activity.restorePendingProject();
+    assertEquals(ProjectNotes.current(activity),activity.pendingProject);
+    assertEquals("/c/qa-old",activity.pendingOldRoute);
+    assertTrue(activity.pendingRecovered);assertTrue(activity.pendingNew);assertFalse(activity.pendingHome);
+    activity.begin();assertFalse(activity.active());
+    assertTrue(activity.clearPendingProject());activity.restorePendingProject();assertTrue(activity.pendingProject.isEmpty());
     // Intercept the fixture only in instrumentation; no request is sent to ChatGPT.
     android.webkit.WebViewClient production=activity.web.getWebViewClient();
     activity.web.setWebViewClient(new android.webkit.WebViewClient(){
