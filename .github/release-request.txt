@@ -1,1 +1,4 @@
-2.3.2 Dynamic TB receipt fix | versionCode 51 | certified source 32a42ccdfe657233217d189511fdb7d400e3d18f | Android QA 47259353052: 172/172
+LoopChat 3.0 RC1 (52)
+Certified source 95354ac423ba99891c45110adb050a83cc4d3529
+Android QA 47269705077: 181/181 PASS; JavaScript 116/116 PASS.
+Permanent signing key required.
