@@ -1,1 +1,1 @@
-LoopChat 3.0-rc3-capacity versionCode 54; interrupted capacity handoff regression; existing signing certificate.
+LoopChat 3.0-rc4-route-sync versionCode 55; provisional route retargeting with exact receipt; permanent certificate unchanged.

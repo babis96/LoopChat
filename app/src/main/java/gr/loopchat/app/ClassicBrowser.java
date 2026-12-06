@@ -14,6 +14,27 @@ final class ClassicBrowser {
    return p.endsWith("/")?p.substring(0,p.length()-1):p;
   }catch(URISyntaxException e){return "";}
  }
+ /** Canonical conversation route or the exact home path. Never accept share/external routes. */
+ static String pageRoute(String url){
+  String route=conversationRoute(url);if(!route.isEmpty())return route;
+  if(url==null||url.length()>2048)return "";
+  try{URI u=new URI(url);return "https".equals(u.getScheme())&&"chatgpt.com".equals(u.getRawAuthority())&&(u.getRawPath().isEmpty()||"/".equals(u.getRawPath()))?"/":"";}catch(URISyntaxException ex){return "";}
+ }
+ /** SPA provisional IDs are navigation hints, not delivery evidence. */
+ static final class HandoffTarget {
+  enum Observation { NEW, SAME, HOME, REJECT }
+  private String route="";
+  private int changes;
+  String route(){return route;}
+  void reset(){route="";changes=0;}
+  Observation observe(String candidate,String source,boolean unowned){
+   if("/".equals(candidate))return Observation.HOME;
+   if(reopenUrl(candidate).isEmpty()||candidate.equals(source)||!unowned)return Observation.REJECT;
+   if(candidate.equals(route))return Observation.SAME;
+   if(changes>=8)return Observation.REJECT;
+   route=candidate;changes++;return Observation.NEW;
+  }
+ }
  static String reopenUrl(String route){
   return route!=null&&route.matches("/c/[A-Za-z0-9_-]{1,128}")?"https://chatgpt.com"+route:"";
  }

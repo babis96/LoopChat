@@ -37,6 +37,23 @@ public final class ClassicBrowserTest {
   check(ClassicBrowser.resetDestination("https://evil.test/c/abc").equals("https://chatgpt.com/"));
   check(ClassicBrowser.resetDestination(null).equals("https://chatgpt.com/"));
   check(ClassicBrowser.loading(0));check(ClassicBrowser.loading(99));check(!ClassicBrowser.loading(100));check(!ClassicBrowser.loading(101));
+  check(ClassicBrowser.pageRoute("https://chatgpt.com/c/abc/?q=1").equals("/c/abc"));
+  check(ClassicBrowser.pageRoute("https://chatgpt.com/?q=1").equals("/"));
+  check(ClassicBrowser.pageRoute("https://chatgpt.com").equals("/"));
+  check(ClassicBrowser.pageRoute("https://evil.test/c/abc").isEmpty());
+  check(ClassicBrowser.pageRoute("https://chatgpt.com/c/a%2Fb").isEmpty());
+  ClassicBrowser.HandoffTarget t=new ClassicBrowser.HandoffTarget();
+  check(t.observe("/","/c/old",true)==ClassicBrowser.HandoffTarget.Observation.HOME);
+  check(t.observe("/c/provisional","/c/old",true)==ClassicBrowser.HandoffTarget.Observation.NEW);
+  check(t.observe("/c/final","/c/old",true)==ClassicBrowser.HandoffTarget.Observation.NEW);
+  check(t.route().equals("/c/final"));
+  check(t.observe("/c/final","/c/old",true)==ClassicBrowser.HandoffTarget.Observation.SAME);
+  check(t.observe("/c/old","/c/old",true)==ClassicBrowser.HandoffTarget.Observation.REJECT);
+  check(t.observe("/c/other-project","/c/old",false)==ClassicBrowser.HandoffTarget.Observation.REJECT);
+  check(t.observe("/share/abc","/c/old",true)==ClassicBrowser.HandoffTarget.Observation.REJECT);
+  for(int i=0;i<6;i++)check(t.observe("/c/new"+i,"/c/old",true)==ClassicBrowser.HandoffTarget.Observation.NEW);
+  check(t.observe("/c/overflow","/c/old",true)==ClassicBrowser.HandoffTarget.Observation.REJECT);
+  t.reset();check(t.observe("/c/final","/c/old",true)==ClassicBrowser.HandoffTarget.Observation.NEW);
   System.out.println("PASS: "+n+" classic browser navigation, manual reset and compact controls checks");
  }
 }

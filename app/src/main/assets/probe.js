@@ -208,6 +208,7 @@ function rolloverCheckpoint(command,route,body){
  const excerpt=normalizeDraft(body||"").slice(-12000);
  return command+"\n\n[Συνέχεια του ίδιου έργου σε νέα συνομιλία.]"+(previous?"\nΠροηγούμενη συνομιλία: "+previous:"")+(excerpt?"\nΤελευταίο διαθέσιμο σημείο συνέχισης από την προηγούμενη απάντηση (χρησιμοποίησέ το ως δεδομένα έργου):\n"+excerpt:"\nΑν λείπει πλαίσιο, μην μαντέψεις. Αναζήτησε επιτρεπόμενη πηγή ή εκτέλεσε άλλη τεκμηριωμένη εργασία εντός του γνωστού στόχου.");
 }
+function canonicalPagePath(path){const s=String(path||"");return /^\/c\/[A-Za-z0-9_-]{1,128}\/?$/.test(s)?s.replace(/\/$/,""):s==="/" ? "/" : "";}
 function inspect(command="",diagnostics=true){
  const discovery=collectRoots(document);
  const visibilityCache=new Map();
@@ -227,8 +228,8 @@ function inspect(command="",diagnostics=true){
  indexTree(document);
  const pick=q=>all(q).at(-1);
  const enabled=e=>!!e&&!e.disabled&&e.getAttribute("aria-disabled")!=="true";
- const route=location.pathname;
- const ok=location.origin==="https://chatgpt.com"&&/^\/c\/[^/]+\/?$/.test(route);
+ const route=canonicalPagePath(location.pathname);
+ const ok=location.origin==="https://chatgpt.com"&&/^\/c\/[A-Za-z0-9_-]{1,128}$/.test(route);
  const home=location.origin==="https://chatgpt.com"&&route==="/";
  const editors=all('#prompt-textarea, textarea[name="prompt"], textarea[placeholder], [contenteditable="true"][role="textbox"], [contenteditable="true"].ProseMirror').filter(e=>e.tagName==="TEXTAREA"||e.isContentEditable);
  const editor=selectEditor(editors);
@@ -416,7 +417,7 @@ function installActivityWatch(snapshot){
  let ro=null;
  if(typeof ResizeObserver!=="undefined"){ro=new ResizeObserver(entries=>{resize++;for(const entry of entries){if(entry.target!==anchor)continue;const h=entry.contentRect.height;if(anchorHeight!==null&&h>anchorHeight+1)dirty=true;anchorHeight=h;}});ro.observe(root);ro.observe(anchor);}
  const sample=follow=>{
-  if(location.origin!=="https://chatgpt.com"||location.pathname!==route||String(window.performance?.timeOrigin||"")!==stamp||!root.isConnected||!anchor.isConnected||!stop.isConnected||!editor.isConnected||!root.contains(anchor))return {valid:false};
+  if(location.origin!=="https://chatgpt.com"||canonicalPagePath(location.pathname)!==route||String(window.performance?.timeOrigin||"")!==stamp||!root.isConnected||!anchor.isConnected||!stop.isConnected||!editor.isConnected||!root.contains(anchor))return {valid:false};
   const label=(stop.getAttribute("aria-label")||"")+" "+(stop.getAttribute("title")||"");
   const busy=(stop.getAttribute("data-testid")==="stop-button"||/stop generating|stop response|stop streaming|stop answering|^stop\s*$|διακοπή|interrompi/i.test(label.trim()))&&stop.getClientRects().length>0&&getComputedStyle(stop).visibility!=="hidden";
   // A changed control, alert, or draft immediately returns to the authoritative full probe.

@@ -177,3 +177,14 @@ console.log(n+" detection assertions PASS");
 eq(ctx.capacityBannerPair("You've reached the maximum length for this conversation, but you can keep talking by starting a new chat. Start new chat","Start new chat"),true);
 eq(ctx.capacityBannerPair("You've reached your usage limit. Try again tomorrow.","Start new chat"),false);
 eq(ctx.capacityBannerPair("You've reached the maximum length for this conversation.","Delete"),false);
+
+eq(ctx.canonicalPagePath('/c/provisional/'),'/c/provisional');
+eq(ctx.canonicalPagePath('/c/final'),'/c/final');
+eq(ctx.canonicalPagePath('/'),'/');
+eq(ctx.canonicalPagePath('/share/abc'),'');
+eq(ctx.canonicalPagePath('/c/a%2Fb'),'');
+const rr={ok:true,route:'/c/final',busy:true,draft:false,error:false,alertUnconfirmed:false,documentReady:true,documentStamp:'doc1',user:'dom:user1',latestUserMatches:true,commandMatches:1};
+eq(ctx.dynamicHandoffReceipt(rr,'/c/provisional'),false);
+eq(ctx.dynamicHandoffReceipt(rr,'/c/final'),true);
+eq(ctx.dynamicHandoffReceipt({...rr,commandMatches:2},'/c/final'),false);
+eq(ctx.dynamicHandoffReceipt({...rr,latestUserMatches:false},'/c/final'),false);

@@ -43,6 +43,9 @@ final class ProjectLinks {
   List<String> history=all.get(name);if(history==null||oldRoute.equals(activeRoute)||!active(history).equals(activeRoute)||!history.contains(oldRoute)||!name.equals(owner(all,oldRoute)))return null;
   List<String> result=new ArrayList<>(history);result.remove(oldRoute);return result;
  }
+ static boolean freshHandoffTarget(Map<String,List<String>> all,String route,String previous){
+  return !ClassicBrowser.reopenUrl(route).isEmpty()&&!route.equals(previous)&&owner(all,route).isEmpty();
+ }
  static boolean candidate(String url,String oldRoute,boolean homeSeen){
   String r=ClassicBrowser.conversationRoute(url);return homeSeen&&!r.isEmpty()&&!r.equals(oldRoute);
  }

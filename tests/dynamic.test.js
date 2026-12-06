@@ -130,3 +130,7 @@ cr=decide(cr.state,cap,8100,ic);eq(cr.action,'rollover');eq(cr.state.handoffMode
 for(const ob of [{busy:true},{draft:true},{error:true},{alertUnconfirmed:true},{pairedCapacity:false},{conversationFull:false},{documentReady:false}]){let z=decide(outstanding,{...cap,...ob},100,ic);z=decide(z.state,{...cap,...ob},8100,ic);eq(z.action==='rollover',false);}
 let cc=decide(outstanding,cap,100,ic);cc=decide(cc.state,{...cap,user:'u3'},8100,ic);eq(cc.action,'none');
 console.log(n+' dynamic assertions including interrupted capacity PASS');
+
+let limitCap=decide({...outstanding,retiredUnconfirmed:1},cap,100,{...ic,max:2});
+eq(limitCap.state.running,false);eq(limitCap.action,'none');
+console.log(n+' dynamic assertions including retained uncertain attempt limit PASS');

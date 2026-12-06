@@ -63,6 +63,11 @@ public final class ProjectLinksTest {
   check(ProjectLinks.retire(m,"Α","/c/x0","/c/aaa")==null);
   check(ProjectLinks.retire(m,"Α","/c/bbb","/c/other")==null);
   check(m.get("Α").size()==2);
+  check(ProjectLinks.freshHandoffTarget(m,"/c/fresh","/c/aaa"));
+  check(!ProjectLinks.freshHandoffTarget(m,"/c/aaa","/c/aaa"));
+  check(!ProjectLinks.freshHandoffTarget(m,"/c/bbb","/c/aaa"));
+  check(!ProjectLinks.freshHandoffTarget(m,"/c/x0","/c/aaa"));
+  check(!ProjectLinks.freshHandoffTarget(m,"/share/abc","/c/aaa"));
   System.out.println("PASS: "+n+" project link ownership, history and candidate checks");
  }
 }
