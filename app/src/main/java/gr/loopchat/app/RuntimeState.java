@@ -24,12 +24,12 @@ final class RuntimeState {
    case IDLE: ok=next==Phase.MONITOR||next==Phase.MANUAL_FILL;break;
    case MONITOR: ok=next==Phase.INSPECT||next==Phase.AUTO_FILL||next==Phase.HANDOFF_INSPECT;break;
    case INSPECT: ok=next==Phase.MONITOR;break;
-   case AUTO_FILL: ok=next==Phase.AUTO_CLICK;break;
+   case AUTO_FILL: ok=next==Phase.AUTO_CLICK||next==Phase.MONITOR;break;
    case AUTO_CLICK: ok=next==Phase.AUTO_CLICK||next==Phase.MONITOR;break;
-   case HANDOFF_INSPECT: ok=next==Phase.HANDOFF_HOME;break;
+   case HANDOFF_INSPECT: ok=next==Phase.HANDOFF_HOME||next==Phase.MONITOR;break;
    case HANDOFF_HOME: ok=next==Phase.HANDOFF_HOME_INSPECT;break;
    case HANDOFF_HOME_INSPECT: ok=next==Phase.HANDOFF_HOME||next==Phase.HANDOFF_FILL;break;
-   case HANDOFF_FILL: ok=next==Phase.HANDOFF_ACK;break;
+   case HANDOFF_FILL: ok=next==Phase.HANDOFF_ACK||next==Phase.HANDOFF_HOME;break;
    case HANDOFF_ACK: ok=next==Phase.HANDOFF_ACK_INSPECT;break;
    case HANDOFF_ACK_INSPECT: ok=next==Phase.HANDOFF_ACK||next==Phase.MONITOR;break;
    case MANUAL_FILL: ok=next==Phase.MANUAL_CLICK;break;

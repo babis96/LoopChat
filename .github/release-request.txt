@@ -1,1 +1,1 @@
-LoopChat RC6 versionCode 57 final verified test revision; permanent signing certificate unchanged.
+LoopChat 3.0-rc7-endurance versionCode 58; read-only watchdog, pre-click reservation recovery, network waiting, callback fencing; permanent signing certificate unchanged.

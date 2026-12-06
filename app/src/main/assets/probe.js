@@ -359,10 +359,10 @@ function blurSubmittedEditor(editor){
 function initialTaskGuard(p,g){return !!(g&&p.ok&&p.documentReady===true&&p.complete===true&&p.route===g.route&&p.documentStamp===g.documentStamp&&p.user===g.user&&p.marker==="TB_COMPLETE"&&p.commandMatches===0&&p.latestUserMatches!==true&&!p.conversationFull);}
 function fillAndSend(text,expected,manual,allowHidden=false,fresh=false,revision="",dynamic="",initial=null){
  const {p,editor,nextPrompt}=inspect(text);
- if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.alertUnconfirmed||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready"};
- if(!fresh&&!manual&&(!p.complete||p.turn!==expected||(revision&&p.revision!==revision)))return {ok:false,why:"Answer changed"};
+ if(!(fresh?freshChatReady(p):p.ok)||(p.hidden&&(manual||allowHidden!==true))||p.error||p.alertUnconfirmed||p.busy||p.draft||!editor)return {ok:false,why:"Composer not ready",noMutation:true,recheck:!!(p.ok&&!p.error&&!p.alertUnconfirmed&&!p.draft&&!p.hidden)};
+ if(!fresh&&!manual&&(!p.complete||p.turn!==expected||(revision&&p.revision!==revision)))return {ok:false,why:"Answer changed",noMutation:true,recheck:true};
  if(initial&&!initialTaskGuard(p,initial))return {ok:false,why:"Initial task changed"};
- if(dynamic&&(!nextPrompt||nextPrompt()!==dynamic))return {ok:false,why:"Next prompt changed"};
+ if(dynamic&&(!nextPrompt||nextPrompt()!==dynamic))return {ok:false,why:"Next prompt changed",noMutation:true,recheck:true};
  editor.focus();
  if(editor.tagName==="TEXTAREA"){
   const view=editor.ownerDocument.defaultView;

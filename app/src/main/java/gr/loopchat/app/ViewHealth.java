@@ -29,6 +29,8 @@ final class ViewHealth {
  static boolean delayedReadLimit(int failures,long age){return failures>=4&&age>=180000L;}
  static boolean transientLoadError(int code){return code==-2||code==-6||code==-7||code==-8;}
  static boolean transientHttpError(int code){return code==502||code==503||code==504;}
+ static boolean readWatchdog(long since,long now){return age(since,now)>=45000L;}
+ static boolean clickWaitExpired(long deadline,long now){return now>=deadline;}
  static boolean retryInvalidRead(int failures){return failures>0&&failures<=3;}
  static boolean possiblyStale(boolean generating,long busySince,long now){
   return generating&&age(busySince,now)>=STALE_MS;

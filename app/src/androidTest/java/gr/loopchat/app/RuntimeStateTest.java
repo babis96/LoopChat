@@ -30,6 +30,14 @@ public class RuntimeStateTest {
   s.move(INSPECT);s.reset();assertFalse(s.active());assertFalse(s.evaluating());
  }
 
+ @Test public void watchdogCanReturnOnlyReadAndUnsubmittedFillPhases(){
+  RuntimeState s=new RuntimeState();s.move(MONITOR);s.move(AUTO_FILL);s.move(MONITOR);
+  s.move(HANDOFF_INSPECT);s.move(MONITOR);s.move(HANDOFF_INSPECT);s.move(HANDOFF_HOME);
+  s.move(HANDOFF_HOME_INSPECT);s.move(HANDOFF_FILL);s.move(HANDOFF_HOME);
+  s.move(HANDOFF_HOME_INSPECT);s.move(HANDOFF_FILL);s.move(HANDOFF_ACK);s.move(HANDOFF_ACK_INSPECT);s.move(HANDOFF_ACK);
+  assertTrue(ViewHealth.readWatchdog(1000,46000));assertFalse(ViewHealth.readWatchdog(1000,45999));
+  assertTrue(s.active());assertFalse(s.evaluating());
+ }
  @Test public void resourcePolicyIsConservative(){
   assertEquals(1500L,ResourcePolicy.polling(ResourcePolicy.Profile.NORMAL,true,false,false));
   assertEquals(10000L,ResourcePolicy.polling(ResourcePolicy.Profile.ECONOMY,true,true,false));

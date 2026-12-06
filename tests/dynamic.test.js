@@ -150,3 +150,8 @@ let sta=decide(staleAttempt,staleView,100,ic);eq(sta.action,'none');sta=decide(s
 for(const ob of [{busy:true},{draft:true},{error:true},{alertUnconfirmed:true},{documentReady:false}]){let z=decide(staleAttempt,{...staleView,...ob},100,ic);z=decide(z.state,{...staleView,...ob},120100,ic);eq(z.action==='rollover',false);}
 let changedStale=decide(staleAttempt,staleView,100,ic);changedStale=decide(changedStale.state,{...staleView,documentStamp:'other'},120100,ic);eq(changedStale.action,'none');
 console.log(n+' dynamic assertions including stale-send reconciliation PASS');
+
+const reserve={...outstanding,operationStage:'PREPARED',count:3,confirmed:2,pending:true,waitingNew:false};
+const rolled=decide.unsubmittedReservation(reserve);eq(rolled.count,2);eq(rolled.confirmed,2);eq(rolled.pending,false);eq(rolled.operationStage,'NOT_SUBMITTED');eq(rolled.stableSince,0);
+for(const ob of [{operationStage:'CLICK_REQUESTED'},{operationStage:'CLICK_OBSERVED'},{queueId:'q'},{queueInitialSubmission:true},{count:4}])eq(decide.unsubmittedReservation({...reserve,...ob}),null);
+console.log(n+' dynamic assertions including pre-click reservations PASS');

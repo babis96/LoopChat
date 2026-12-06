@@ -1,3 +1,7 @@
+function unsubmittedReservation(s){
+ if(!s||s.queueId||s.queueInitialSubmission||s.operationStage!=="PREPARED"||s.count!==(s.confirmed||0)+1)return null;
+ return {...s,count:s.confirmed||0,pending:false,waitingNew:false,operationStage:"NOT_SUBMITTED",stableSince:0,unknownSince:0,staleSince:0,staleHandoffAt:0,receiptCandidateAt:0,sentPromptDigest:"",phase:"VALIDATING"};
+}
 function decide(s,p,now,cfg){
   const out=(state,action,reason)=>{
     let phase="VALIDATING";
@@ -53,7 +57,7 @@ function decide(s,p,now,cfg){
     const exact=p.latestUserMatches===true&&!!p.user&&!String(p.user).startsWith("mounted:")&&Number.isInteger(p.commandMatches)&&p.commandMatches>0;
     const acked=!s.pending&&s.count>0&&s.confirmed===s.count&&s.lastConfirmedAttempt===s.count;
     const newReceipt=s.count>0&&s.confirmed===s.count-1&&["CLICK_OBSERVED","CLICK_REQUESTED"].includes(s.operationStage)&&exact&&p.user!==s.sentUser&&p.commandMatches>(s.sentMatches||0);
-    const initial=s.count===0&&!s.pending&&!s.waitingNew&&validTurn&&!!s.recoveryUser&&p.user===s.recoveryUser&&!String(p.user).startsWith("mounted:");
+    const initial=s.count===0&&!s.pending&&!s.waitingNew&&validTurn&&!!s.recoveryUser&&p.user===s.recoveryUser&&!String(p.user).startsWith("mounted:")&&((p.turn!==s.recoveryTurn||p.revision!==s.recoveryRevision)||s.recoverySawBusy!==true);
     const proof=p.complete&&distinctAnswer&&(initial||(acked&&exact)||(newReceipt));
     const same=s.recoveryAt>0&&now>=s.recoveryAt&&s.recoveryCandidateDoc===p.documentStamp&&s.recoveryCandidateTurn===(p.turn||"")&&s.recoveryCandidateRev===(p.revision||"")&&s.recoveryCandidateUser===(p.user||"")&&s.recoveryCandidateProof===proof;
     if(!same)return out({...s,recoveryAt:now,recoveryCandidateDoc:p.documentStamp,recoveryCandidateTurn:p.turn||"",recoveryCandidateRev:p.revision||"",recoveryCandidateUser:p.user||"",recoveryCandidateProof:proof},"none","Ανάκτηση WebView — επιβεβαίωση κατάστασης");
@@ -211,4 +215,4 @@ function decide(s,p,now,cfg){
   if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση σταθερής κατάστασης");
   return out({...s,queueInitialSubmission:false,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",recoverySawBusy:false,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,sentDocument:p.documentStamp||"",receiptCandidateTurn:"",receiptCandidateRevision:"",receiptCandidateAt:0,sentDynamic:cfg.dynamic===true,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
 }
-if(typeof module!=='undefined')module.exports=decide;
+if(typeof module!=='undefined'){module.exports=decide;module.exports.unsubmittedReservation=unsubmittedReservation;}
