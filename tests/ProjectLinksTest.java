@@ -58,6 +58,11 @@ public final class ProjectLinksTest {
   check(ProjectLinks.link(m,"Α",b).equals(promoted));
   check(!ProjectLinks.candidate(a,"/c/aaa",false));
   check(!ProjectLinks.candidate(b,"/c/aaa",false));
+  check(ProjectLinks.retire(m,"Α","/c/bbb","/c/aaa").equals(Arrays.asList("/c/aaa")));
+  check(ProjectLinks.retire(m,"Α","/c/aaa","/c/aaa")==null);
+  check(ProjectLinks.retire(m,"Α","/c/x0","/c/aaa")==null);
+  check(ProjectLinks.retire(m,"Α","/c/bbb","/c/other")==null);
+  check(m.get("Α").size()==2);
   System.out.println("PASS: "+n+" project link ownership, history and candidate checks");
  }
 }

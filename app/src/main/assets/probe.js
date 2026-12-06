@@ -434,3 +434,64 @@ function sampleActivity(snapshot,follow){
 function lightActivity(follow){
  try{return window.__loopchatActivity?.sample(follow)||{valid:false};}catch(_){return {valid:false};}
 }
+
+// Cleanup only after verified replacement and with an exact sidebar route.
+function cleanupRoute(s){const m=/^(?:https:\/\/chatgpt\.com)?(\/c\/[A-Za-z0-9_-]+)\/?$/.exec(String(s||""));return m?m[1]:"";}
+function cleanupReady(p,oldRoute,newRoute){
+ return !!(oldRoute&&newRoute&&cleanupRoute(oldRoute)===oldRoute&&cleanupRoute(newRoute)===newRoute&&oldRoute!==newRoute&&p.ok&&p.route===newRoute&&p.documentReady&&p.documentStamp&&p.complete&&!p.busy&&!p.draft&&!p.error&&!p.alertUnconfirmed&&p.latestUserMatches===true&&p.commandMatches===1&&p.user&&p.turn&&p.revision&&!String(p.turn).startsWith("mounted:")&&!String(p.user).startsWith("mounted:")&&(p.marker==="TB_COMPLETE"||(p.marker==="TB_CONTINUE"&&p.nextPrompt)));
+}
+function cleanupVisible(e){return !!(e&&e.isConnected&&e.getClientRects().length&&getComputedStyle(e).visibility==="visible"&&!e.disabled&&e.getAttribute("aria-disabled")!=="true");}
+function cleanupLabel(e){return comparableText(e.getAttribute("aria-label")||e.innerText||e.textContent||"").toLowerCase();}
+function cleanupOne(list,filter){const a=Array.from(list).filter(filter);return a.length===1?a[0]:null;}
+function cleanupDelete(e){return /^(delete|διαγραφή|elimina)$/.test(cleanupLabel(e));}
+function cleanupCancel(e){return /^(cancel|ακύρωση|annulla)$/.test(cleanupLabel(e));}
+function cleanupVisibleAll(q){return Array.from(document.querySelectorAll(q)).filter(cleanupVisible);}
+function cleanupDialogs(){return cleanupVisibleAll('[role="alertdialog"],[role="dialog"]');}
+function cleanupMenus(){return cleanupVisibleAll('[role="menu"]');}
+function cleanupAnchor(old){return cleanupOne(document.querySelectorAll('nav a[href],aside a[href]'),e=>cleanupVisible(e)&&cleanupRoute(e.getAttribute("href"))===old);}
+function cleanupStart(oldRoute,newRoute,command){
+ const snap=inspect(command,false),p=snap.p;p.nextPrompt=snap.nextPrompt();
+ if(!cleanupReady(p,oldRoute,newRoute)||cleanupDialogs().length||cleanupMenus().length)return {status:"skip"};
+ const anchor=cleanupAnchor(oldRoute);if(!anchor)return {status:"skip"};
+ const title=comparableText(anchor.innerText||anchor.textContent||"");
+ if(!title||title.length<3||title.length>300)return {status:"skip"};
+ const row=anchor.closest('li,[data-testid="history-item"],[data-testid^="conversation-item"]')||anchor.parentElement;
+ if(!row||Array.from(row.querySelectorAll('a[href]')).filter(a=>cleanupRoute(a.getAttribute("href"))).length!==1)return {status:"skip"};
+ const button=cleanupOne(row.querySelectorAll('button[aria-haspopup="menu"]'),cleanupVisible);
+ if(!button||!button.getAttribute("aria-controls"))return {status:"skip"};
+ window.__loopchatCleanup={oldRoute,newRoute,document:p.documentStamp,turn:p.turn,revision:p.revision,title,button,menuId:button.getAttribute("aria-controls"),stage:"menu",started:Date.now()};
+ button.click();return {status:"menu"};
+}
+function cleanupAbort(){
+ const tx=window.__loopchatCleanup;window.__loopchatCleanup=null;if(!tx)return;
+ const ds=cleanupDialogs(),d=ds.length===1?ds[0]:null;
+ if(tx.stage==="dialog"&&d&&comparableText(d.innerText).includes(tx.title)){
+  const cancel=cleanupOne(d.querySelectorAll('button'),e=>cleanupVisible(e)&&cleanupCancel(e));if(cancel)cancel.click();
+ }else if(tx.stage==="menu"&&cleanupVisible(tx.button)&&tx.button.getAttribute("aria-expanded")==="true")tx.button.click();
+}
+function cleanupStep(command){
+ const tx=window.__loopchatCleanup;if(!tx)return {status:"skip"};
+ if(cleanupRoute(location.href)!==tx.newRoute||Date.now()-tx.started>10000){cleanupAbort();return {status:"skip"};}
+ if(tx.stage==="clicked"){
+  const receipt=cleanupVisibleAll('[role="status"],[role="alert"]').some(e=>!tx.before.has(comparableText(e.innerText||""))&&/^(chat deleted|conversation deleted|η συνομιλία διαγράφηκε|chat eliminata|conversazione eliminata)[.!]?$/i.test(comparableText(e.innerText||"")));
+  if(receipt&&!cleanupAnchor(tx.oldRoute)&&!cleanupDialogs().length){window.__loopchatCleanup=null;return {status:"deleted"};}return {status:"wait"};
+ }
+ const snap=inspect(command,false),p=snap.p;p.nextPrompt=snap.nextPrompt();
+ if(!cleanupReady(p,tx.oldRoute,tx.newRoute)||p.documentStamp!==tx.document||p.turn!==tx.turn||p.revision!==tx.revision){cleanupAbort();return {status:"skip"};}
+ if(tx.stage==="menu"){
+  const menus=cleanupMenus(),menu=document.getElementById(tx.menuId);
+  if(!menu||menus.length!==1||menus[0]!==menu||tx.button.getAttribute("aria-expanded")!=="true")return {status:"wait"};
+  if(cleanupDialogs().length){cleanupAbort();return {status:"skip"};}
+  const item=cleanupOne(menu.querySelectorAll('[role="menuitem"]'),e=>cleanupVisible(e)&&cleanupDelete(e));
+  if(!item){cleanupAbort();return {status:"skip"};}tx.stage="dialog";item.click();return {status:"wait"};
+ }
+ if(tx.stage==="dialog"){
+  const ds=cleanupDialogs();if(ds.length!==1)return {status:"wait"};const d=ds[0];
+  if(!comparableText(d.innerText||"").includes(tx.title)){cleanupAbort();return {status:"skip"};}
+  const del=cleanupOne(d.querySelectorAll("button"),e=>cleanupVisible(e)&&cleanupDelete(e));
+  const cancel=cleanupOne(d.querySelectorAll("button"),e=>cleanupVisible(e)&&cleanupCancel(e));
+  if(!del||!cancel){cleanupAbort();return {status:"skip"};}
+  tx.stage="clicked";tx.started=Date.now();tx.before=new Set(cleanupVisibleAll('[role="status"],[role="alert"]').map(e=>comparableText(e.innerText||"")));del.click();return {status:"clicked"};
+ }
+ return {status:"skip"};
+}

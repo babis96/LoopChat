@@ -109,3 +109,9 @@ let revised=decide(s,ip,100,ic);revised=decide(revised.state,{...ip,revision:'ne
 eq(decide({...s,count:1,confirmed:0},ip,120100,ic).action,'none');
 eq(decide(s,ip,100,{...ic,max:0,rollover:false}).action,'none');
 console.log(n+' dynamic assertions including idle rollover PASS');
+
+const cp={...hp,route:'/c/new',user:'u-new',turn:'a-new',latestUserMatches:true,commandMatches:1,marker:'TB_CONTINUE',nextPrompt:'Continue'};
+eq(ctx.cleanupReady(cp,'/c/old','/c/new'),true);
+for(const ob of [{busy:true},{draft:true},{error:true},{alertUnconfirmed:true},{latestUserMatches:false},{commandMatches:2},{complete:false},{marker:'TB_BLOCKED'},{nextPrompt:''},{route:'/c/other'}])eq(ctx.cleanupReady({...cp,...ob},'/c/old','/c/new'),false);
+for(const route of ['/c/new','https://evil.example/c/old','/c/old?x=1','/share/old',''])eq(ctx.cleanupReady(cp,route,'/c/new'),false);
+console.log(n+' dynamic, idle and cleanup guard assertions PASS');

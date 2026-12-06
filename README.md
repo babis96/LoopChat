@@ -29,3 +29,7 @@ The existing committed handoff journal event can also mirror the new route to lo
 
 ## Continuous TB / idle recovery candidate
 Classic dynamic mode on a linked project now requests alternative authorized work instead of a third terminal signal. A legacy blocked or missing continuation on a completed, unchanged, acknowledged response triggers a fresh chat after 120 seconds of stable idle when project rollover is enabled. Active generation, drafts, uncertain delivery, errors, account limits and policy restrictions remain protected. The new chat receives the original project command, bounded checkpoint and current protocol. The old chat is retained; remote deletion requires separate validated UI handling. Native mode remains user-operated.
+
+
+## Retired chat cleanup candidate
+Enable the deletion checkbox before starting a linked dynamic project; after the first completed response in the new chat, cleanup attempts the visible sidebar's uniquely route-bound menu and matching confirmation dialog. No undocumented API, no replay after destructive click, no local history pruning without a positive service receipt. If UI or receipt is not recognized, keep local history and continue. Native mode remains manual. This adapter requires live device acceptance; mock guards do not certify the current ChatGPT DOM. Existing signing certificate unchanged.
