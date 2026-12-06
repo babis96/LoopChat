@@ -1,1 +1,1 @@
-LoopChat 3.0-rc2-continuous versionCode 53; road-to-4.0; existing permanent signing certificate required.
+LoopChat 3.0-rc2-continuous versionCode 53; retry after updated two-marker checkpoint and idle editor recovery tests.

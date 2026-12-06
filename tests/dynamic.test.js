@@ -115,3 +115,9 @@ eq(ctx.cleanupReady(cp,'/c/old','/c/new'),true);
 for(const ob of [{busy:true},{draft:true},{error:true},{alertUnconfirmed:true},{latestUserMatches:false},{commandMatches:2},{complete:false},{marker:'TB_BLOCKED'},{nextPrompt:''},{route:'/c/other'}])eq(ctx.cleanupReady({...cp,...ob},'/c/old','/c/new'),false);
 for(const route of ['/c/new','https://evil.example/c/old','/c/old?x=1','/share/old',''])eq(ctx.cleanupReady(cp,route,'/c/new'),false);
 console.log(n+' dynamic, idle and cleanup guard assertions PASS');
+
+const lostEditor={...hp,conversationFull:false,editor:false,marker:'TB_CONTINUE',nextPrompt:'Continue'};
+let le=decide(s,lostEditor,100,ic);eq(le.action,'none');eq(le.state.running,true);
+le=decide(le.state,lostEditor,120100,ic);eq(le.action,'rollover');eq(le.state.handoffMode,'idle');
+let restored=decide(s,lostEditor,100,ic);restored=decide(restored.state,{...lostEditor,editor:true},120100,ic);eq(restored.action,'none');eq(restored.state.idleAt,0);
+console.log(n+' dynamic, idle and cleanup assertions including missing editor PASS');

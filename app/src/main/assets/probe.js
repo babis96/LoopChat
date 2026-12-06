@@ -455,11 +455,11 @@ function cleanupStart(oldRoute,newRoute,command){
  const anchor=cleanupAnchor(oldRoute);if(!anchor)return {status:"skip"};
  const title=comparableText(anchor.innerText||anchor.textContent||"");
  if(!title||title.length<3||title.length>300)return {status:"skip"};
- const row=anchor.closest('li,[data-testid="history-item"],[data-testid^="conversation-item"]')||anchor.parentElement;
- if(!row||Array.from(row.querySelectorAll('a[href]')).filter(a=>cleanupRoute(a.getAttribute("href"))).length!==1)return {status:"skip"};
+ const row=[anchor,anchor.parentElement,anchor.closest('li,[data-testid="history-item"],[data-testid^="conversation-item"]')].find(r=>r&&[...(r.matches('a[href]')?[r]:[]),...r.querySelectorAll('a[href]')].filter(a=>cleanupRoute(a.getAttribute("href"))).length===1&&cleanupOne(r.querySelectorAll('button[aria-haspopup="menu"]'),cleanupVisible));
+ if(!row)return {status:"skip"};
  const button=cleanupOne(row.querySelectorAll('button[aria-haspopup="menu"]'),cleanupVisible);
- if(!button||!button.getAttribute("aria-controls"))return {status:"skip"};
- window.__loopchatCleanup={oldRoute,newRoute,document:p.documentStamp,turn:p.turn,revision:p.revision,title,button,menuId:button.getAttribute("aria-controls"),stage:"menu",started:Date.now()};
+ if(!button||button.getAttribute("aria-expanded")==="true")return {status:"skip"};
+ window.__loopchatCleanup={oldRoute,newRoute,document:p.documentStamp,turn:p.turn,revision:p.revision,title,button,row,stage:"menu",started:Date.now()};
  button.click();return {status:"menu"};
 }
 function cleanupAbort(){
@@ -479,7 +479,8 @@ function cleanupStep(command){
  const snap=inspect(command,false),p=snap.p;p.nextPrompt=snap.nextPrompt();
  if(!cleanupReady(p,tx.oldRoute,tx.newRoute)||p.documentStamp!==tx.document||p.turn!==tx.turn||p.revision!==tx.revision){cleanupAbort();return {status:"skip"};}
  if(tx.stage==="menu"){
-  const menus=cleanupMenus(),menu=document.getElementById(tx.menuId);
+  const anchor=cleanupAnchor(tx.oldRoute);if(!anchor||!tx.row.isConnected||!tx.row.contains(anchor)||!tx.row.contains(tx.button)){cleanupAbort();return {status:"skip"};}
+  const menus=cleanupMenus(),menu=document.getElementById(tx.button.getAttribute("aria-controls")||"");
   if(!menu||menus.length!==1||menus[0]!==menu||tx.button.getAttribute("aria-expanded")!=="true")return {status:"wait"};
   if(cleanupDialogs().length){cleanupAbort();return {status:"skip"};}
   const item=cleanupOne(menu.querySelectorAll('[role="menuitem"]'),e=>cleanupVisible(e)&&cleanupDelete(e));

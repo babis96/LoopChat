@@ -16,7 +16,7 @@ function decide(s,p,now,cfg){
   if(!p.ok||!p.route||p.route!==s.route)return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας ή μη έγκυρη διεύθυνση");
   if(s.queueStartTurn&&s.count===0&&!s.queueInitial&&(p.turn!==s.queueStartTurn||p.revision!==s.queueStartRevision||p.documentStamp!==s.queueStartDocument||p.busy||!p.complete||!p.editor||p.draft||p.marker!=="TB_CONTINUE"))return out({...s,running:false},"none","Παύση: άλλαξε η αρχική απάντηση εργασίας");
   if(s.handoffAt&&(!p.conversationFull||p.busy||p.draft||p.error||p.alertUnconfirmed))s={...s,handoffAt:0};
-  if(p.busy||p.draft||p.error||p.alertUnconfirmed||!p.complete||!p.documentReady||!p.documentStamp||p.marker==="TB_COMPLETE"||(p.marker==="TB_CONTINUE"&&typeof p.nextPrompt==="string"&&p.nextPrompt.trim()&&p.nextPrompt.length<=8000))s={...s,idleAt:0,handoffMode:""};
+  if(p.busy||p.draft||p.error||p.alertUnconfirmed||!p.complete||!p.documentReady||!p.documentStamp||p.marker==="TB_COMPLETE"||(p.marker==="TB_CONTINUE"&&typeof p.nextPrompt==="string"&&p.nextPrompt.trim()&&p.nextPrompt.length<=8000&&(p.editor||p.conversationFull)))s={...s,idleAt:0,handoffMode:""};
   if(s.fullHandoffReview&&!p.conversationFull)s={...s,fullHandoffReview:false};
   if(p.error)return out({...s,running:false},"none","Παύση: επιβεβαιωμένο σφάλμα ιστοσελίδας");
   if(p.hidden&&cfg.allowHidden!==true)return out({...s,running:false},"none","Παύση: μη επιτρεπόμενη λειτουργία στο παρασκήνιο");
@@ -68,7 +68,7 @@ function decide(s,p,now,cfg){
   // Idle recovery only for a settled, positively identified response and an authorized linked project.
   const idleFallback=()=>{
     const validPrompt=p.marker==="TB_CONTINUE"&&typeof p.nextPrompt==="string"&&!!p.nextPrompt.trim()&&p.nextPrompt.length<=8000;
-    if(cfg.idleRollover!==true||cfg.dynamic!==true||cfg.rollover!==true||cfg.dynamicRollover!==true||s.queueId||s.recoveryGuard||s.pending||p.busy||p.draft||p.error||p.alertUnconfirmed||!p.complete||!p.documentReady||!p.documentStamp||!p.turn||!p.revision||String(p.turn).startsWith("mounted:")||p.marker==="TB_COMPLETE"||validPrompt||s.count!==(s.confirmed||0)||(s.count>0&&s.lastConfirmedAttempt!==s.count)||(s.waitingNew&&(p.turn===s.sentTurn||p.revision===s.sentRevision))||(!p.editor&&!p.conversationFull))return null;
+    if(cfg.idleRollover!==true||cfg.dynamic!==true||cfg.rollover!==true||cfg.dynamicRollover!==true||s.queueId||s.recoveryGuard||s.pending||p.busy||p.draft||p.error||p.alertUnconfirmed||!p.complete||!p.documentReady||!p.documentStamp||!p.turn||!p.revision||String(p.turn).startsWith("mounted:")||p.marker==="TB_COMPLETE"||(validPrompt&&(p.editor||p.conversationFull))||s.count!==(s.confirmed||0)||(s.count>0&&s.lastConfirmedAttempt!==s.count)||(s.waitingNew&&(p.turn===s.sentTurn||p.revision===s.sentRevision)))return null;
     if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
     const same=s.idleAt>0&&now>=s.idleAt&&s.idleTurn===p.turn&&s.idleRevision===p.revision&&s.idleDocument===p.documentStamp;
     if(!same)return out({...s,idleAt:now,idleTurn:p.turn,idleRevision:p.revision,idleDocument:p.documentStamp},"none","Αδράνεια — αναμονή ασφαλούς συνέχειας");
@@ -139,6 +139,7 @@ function decide(s,p,now,cfg){
   s={...s,busySince:0};
   // A full composer may disappear. Only a fresh, acknowledged answer may authorize handoff.
   if(cfg.dynamic===true&&p.conversationFull&&(!s.waitingNew||((s.lastConfirmedAttempt||0)===s.count&&s.confirmed===s.count&&!!p.turn&&p.turn!==s.sentTurn&&!!p.revision&&p.revision!==s.sentRevision)))return fullDynamic();
+  if(p.complete&&p.turn&&!p.editor){const idle=idleFallback();if(idle)return idle;}
   if(!p.complete||!p.turn||!p.editor){
     const unknownSince=s.unknownSince||now;
     if(now-unknownSince>=900000)return cfg.timeoutRecovery===true?out({...s,unknownSince},"recover","Έλεγχος ανάκτησης μη αναγνωρίσιμης προβολής"):out({...s,running:false},"none","Μη αναγνωρίσιμη κατάσταση — πάτησε Διαγνωστικά");

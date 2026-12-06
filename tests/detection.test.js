@@ -126,7 +126,8 @@ const handoff=ctx.rolloverCheckpoint("classic command","/c/abc","latest prompt")
 eq(handoff.startsWith("classic command"),true);
 eq(handoff.includes("https://chatgpt.com/c/abc"),true);
 eq(handoff.endsWith("latest prompt"),true);
-eq(ctx.rolloverCheckpoint("classic","/c/abc","").includes("TB_BLOCKED"),true);
+eq(ctx.rolloverCheckpoint("classic","/c/abc","").includes("TB_BLOCKED"),false);
+eq(ctx.rolloverCheckpoint("classic","/c/abc","").includes("μην μαντέψεις"),true);
 eq(ctx.rolloverCheckpoint("classic","/c/abc","x".repeat(15000)).endsWith("x".repeat(12000)),true);
 eq(ctx.rolloverCheckpoint("classic","/c/abc","x".repeat(15000)).includes("x".repeat(12001)),false);
 eq(ctx.alertKind("Message sent."),"status");
