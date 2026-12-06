@@ -1,4 +1,1 @@
-LoopChat 3.0 RC1 (52)
-Certified source 95354ac423ba99891c45110adb050a83cc4d3529
-Android QA 47269705077: 181/181 PASS; JavaScript 116/116 PASS.
-Permanent signing key required.
+LoopChat 3.0-rc2-continuous versionCode 53; road-to-4.0; existing permanent signing certificate required.
