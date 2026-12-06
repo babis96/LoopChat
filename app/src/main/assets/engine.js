@@ -1,7 +1,7 @@
 function decide(s,p,now,cfg){
   const out=(state,action,reason)=>{
     let phase="VALIDATING";
-    if(!state.running)phase=reason==="TB_COMPLETE"?"COMPLETED":reason==="TB_BLOCKED"?"NEEDS_USER":"PAUSED";
+    if(!state.running)phase=reason==="TB_COMPLETE"?"COMPLETED":"PAUSED";
     else if(action==="rollover")phase="HANDOFF";
     else if(action==="recover")phase="RECOVERING";
     else if(action==="send")phase="SUBMITTING";
@@ -80,7 +80,7 @@ function decide(s,p,now,cfg){
     if(!p.complete||!p.turn||!p.revision||!p.documentReady)return out({...s,running:false},"none","Όριο συνομιλίας — έλεγξε και πάτησε Συνέχεια σε νέο chat");
     if(p.marker==="TB_COMPLETE")return out({...s,running:false},"none","TB_COMPLETE");
     const idle=idleFallback();if(idle)return idle;
-    if(p.marker==="TB_BLOCKED")return out({...s,running:false,fullHandoffReview:true},"none","TB_BLOCKED");
+
     if(!cfg.rollover||!cfg.dynamicRollover||s.queueId||s.recoveryGuard||s.pending||p.draft||s.count!==(s.confirmed||0)||(s.count>0&&s.lastConfirmedAttempt!==s.count)||!p.documentStamp||String(p.turn).startsWith("mounted:")||p.marker!=="TB_CONTINUE"||typeof p.nextPrompt!=="string"||!p.nextPrompt.trim()||p.nextPrompt.length>8000)
       return out({...s,running:false},"none","Όριο συνομιλίας — πάτησε Συνέχεια σε νέο chat");
     if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
@@ -92,7 +92,8 @@ function decide(s,p,now,cfg){
   // Resolve outstanding dynamic receipts before trusting any terminal marker in a full chat.
   if(p.conversationFull&&!p.busy&&!(s.sentDynamic===true&&(s.pending||s.waitingNew))){
     if(cfg.dynamic===true)return fullDynamic();
-    if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
+    if(p.marker==="TB_COMPLETE")return out({...s,running:false},"none",p.marker);
+    if(p.marker==="TB_BLOCKED")return out({...s,running:false},"none","Λείπει έγκυρη συνέχεια");
     if(cfg.rollover!==true)return out({...s,running:false},"none","Η συνομιλία έφτασε στο μέγιστο μήκος");
     if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
     if(p.draft&&!p.ownDraft)return out({...s,running:false},"none","Παύση: υπάρχει μη αναγνωρισμένο κείμενο στο πεδίο");
@@ -156,7 +157,7 @@ function decide(s,p,now,cfg){
   }
   if(p.marker==="TB_COMPLETE")return out({...s,running:false},"none",p.marker);
   const idle=idleFallback();if(idle)return idle;
-  if(p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
+  if(p.marker==="TB_BLOCKED"&&cfg.dynamic!==true)return out({...s,running:false},"none","Λείπει έγκυρη συνέχεια");
   if(cfg.dynamic===true&&p.conversationFull)return fullDynamic();
   if((cfg.strict||cfg.dynamic===true)&&p.marker!=="TB_CONTINUE")return out({...s,running:false},"none","Δεν υπάρχει τελικό σήμα TB_CONTINUE");
   if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");

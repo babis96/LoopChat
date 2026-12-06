@@ -29,7 +29,7 @@ final class NativeChatScreen {
   LinearLayout b=new LinearLayout(a);b.setOrientation(1);int p=(int)(16*a.getResources().getDisplayMetrics().density);b.setPadding(p,p,p,p);
   TextView info=new TextView(a);info.setText("Έλεγξε ότι η απάντηση ολοκληρώθηκε στη σωστή συνομιλία. Επίλεξε το πραγματικό τελευταίο σήμα. Δεν γίνεται αυτόματη αναγνώριση.");b.addView(info);
   RadioGroup choices=new RadioGroup(a);
-  for(String s:new String[]{"TB_CONTINUE","TB_COMPLETE","TB_BLOCKED","Άγνωστο / γράφει ακόμη"}){RadioButton radio=new RadioButton(a);radio.setId(android.view.View.generateViewId());radio.setText(s);choices.addView(radio);}b.addView(choices);
+  for(String s:new String[]{"TB_CONTINUE","TB_COMPLETE","Άγνωστο / γράφει ακόμη"}){RadioButton radio=new RadioButton(a);radio.setId(android.view.View.generateViewId());radio.setText(s);choices.addView(radio);}b.addView(choices);
   CheckBox confirmed=new CheckBox(a);confirmed.setText("Επιβεβαιώνω τη σωστή συνομιλία και ότι δεν εκκρεμεί προηγούμενη αποστολή");b.addView(confirmed);
   AlertDialog d=new AlertDialog.Builder(a).setTitle("Συνέχεια ΤΒ").setView(b).setPositiveButton("Αντιγραφή συνέχειας",null).setNegativeButton("Άκυρο",null).create();
   d.setOnShowListener(v->{

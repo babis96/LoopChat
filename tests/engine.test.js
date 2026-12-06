@@ -126,7 +126,7 @@ const tests=function(decide){
  assert(first.state.phase==="SUBMITTING","submission phase");
  assert(pending.state.phase==="GENERATING","generation phase");
  assert(decide(s,{...p,marker:"TB_COMPLETE"},100,unlimited).state.phase==="COMPLETED","completion phase");
- assert(decide(s,{...p,marker:"TB_BLOCKED"},100,unlimited).state.phase==="NEEDS_USER","blocked phase");
+ assert(decide(s,{...p,marker:"TB_BLOCKED"},100,unlimited).state.phase==="PAUSED","legacy marker without recovery authorization");
  assert(decide(s,{...p,alertUnconfirmed:true},100,unlimited).state.phase==="RECOVERING","recovering phase");
  assert(decide(s,{...p,conversationFull:true},100,{...unlimited,rollover:true}).state.phase==="HANDOFF","handoff phase");
  assert(first.state.sentRevision==="r1","expected revision carried to submission");

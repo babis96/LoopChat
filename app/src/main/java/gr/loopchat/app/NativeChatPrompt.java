@@ -2,14 +2,13 @@ package gr.loopchat.app;
 
 /** Pure prompt preparation for a user-operated ordinary chat. Never submits or reads a chat. */
 final class NativeChatPrompt {
- enum Marker { CONTINUE, COMPLETE, BLOCKED, UNKNOWN }
+ enum Marker { CONTINUE, COMPLETE, UNKNOWN }
  private NativeChatPrompt() {}
  static Marker marker(String line) {
   if(line==null)return Marker.UNKNOWN;
   switch(line.trim()) {
    case "TB_CONTINUE": return Marker.CONTINUE;
    case "TB_COMPLETE": return Marker.COMPLETE;
-   case "TB_BLOCKED": return Marker.BLOCKED;
    default: return Marker.UNKNOWN;
   }
  }

@@ -41,7 +41,7 @@ public class NativeHandoffTest {
  @Test public void ordinaryChatMarkers(){
   assertEquals(NativeChatPrompt.Marker.CONTINUE,NativeChatPrompt.marker(" TB_CONTINUE "));
   assertEquals(NativeChatPrompt.Marker.COMPLETE,NativeChatPrompt.marker("TB_COMPLETE"));
-  assertEquals(NativeChatPrompt.Marker.BLOCKED,NativeChatPrompt.marker("TB_BLOCKED"));
+  assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeChatPrompt.marker("TB_BLOCKED"));
   for(String x:new String[]{null,"","TB_CONTINUE extra","text\nTB_CONTINUE","\u0060TB_CONTINUE\u0060","tb_continue"})assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeChatPrompt.marker(x));
  }
  @Test public void ordinaryChatScope(){
@@ -58,7 +58,7 @@ public class NativeHandoffTest {
   for(String action:new String[]{android.content.Intent.ACTION_SEND,android.content.Intent.ACTION_PROCESS_TEXT}){
    assertEquals(NativeChatPrompt.Marker.CONTINUE,NativeMarkerShare.received(action,"text/plain"," TB_CONTINUE "));
    assertEquals(NativeChatPrompt.Marker.COMPLETE,NativeMarkerShare.received(action,"text/plain","TB_COMPLETE"));
-   assertEquals(NativeChatPrompt.Marker.BLOCKED,NativeMarkerShare.received(action,"text/plain","TB_BLOCKED"));
+   assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(action,"text/plain","TB_BLOCKED"));
   }
  }
  @Test public void rejectsNonMarkerContent(){

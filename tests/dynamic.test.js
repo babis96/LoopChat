@@ -18,7 +18,7 @@ let b=decide(a.state,{...p,busy:true,turn:'a2',user:'u2',revision:'r2',latestUse
 b=decide(b.state,{...p,busy:true,turn:'a2',user:'u2',revision:'r2',latestUserMatches:true,commandMatches:1},8400,cfg);eq(b.state.confirmed,1);
 b=decide(b.state,{...p,turn:'a2',user:'u2',revision:'r2',latestUserMatches:true,commandMatches:1,nextPrompt:'Different task'},8500,cfg);eq(b.action,'none');b=decide(b.state,{...p,turn:'a2',user:'u2',revision:'r2',latestUserMatches:true,commandMatches:1,nextPrompt:'Different task'},17000,cfg);eq(b.action,'send');eq(b.state.count,2);
 eq(decide(s,{...p,marker:'TB_COMPLETE'},100,cfg).state.phase,'COMPLETED');
-eq(decide(s,{...p,marker:'TB_BLOCKED'},100,cfg).state.phase,'NEEDS_USER');
+eq(decide(s,{...p,marker:'TB_BLOCKED'},100,cfg).state.phase,'PAUSED');
 let clicks=0;const editor={value:'Next task',blur:()=>{}};
 ctx.inspect=()=>({p:{...p,send:true},editor,send:{click:()=>clicks++},nextPrompt:()=> 'Changed'});
 eq(ctx.clickFilled('Next task','a1',false,false,false,'r1','Next task').ok,false);eq(clicks,0);
@@ -79,14 +79,14 @@ let h=decide(s,hp,100,hc);eq(h.state.running,true);eq(h.action,'none');
 h=decide(h.state,hp,8099,hc);eq(h.action,'none');
 h=decide(h.state,hp,8100,hc);eq(h.action,'rollover');eq(h.state.phase,'HANDOFF');
 for(const ob of [{marker:'TB_BLOCKED'},{marker:'TB_COMPLETE'},{nextPrompt:''},{draft:true},{documentReady:false},{turn:'mounted:1'},{error:true},{alertUnconfirmed:true}]){let z=decide(s,{...hp,...ob},100,hc);eq(z.action,'none');}
-eq(decide(s,{...hp,marker:'TB_BLOCKED'},100,hc).state.fullHandoffReview,true);
+eq(decide(s,{...hp,marker:'TB_BLOCKED'},100,hc).state.fullHandoffReview,undefined);
 eq(decide(s,{...hp,marker:'TB_COMPLETE'},100,hc).state.phase,'COMPLETED');
 for(const c of [{rollover:false},{dynamicRollover:false}])eq(decide(s,hp,100,{...hc,...c}).state.running,false);
 eq(decide({...s,queueId:'reserved'},hp,100,hc).state.running,false);
 eq(decide({...s,count:1,confirmed:0},hp,100,hc).action,'none');
 eq(decide({...s,count:1,confirmed:1,lastConfirmedAttempt:1},hp,100,{...hc,max:1}).state.running,false);
 let changedFull=decide(s,hp,100,hc);changedFull=decide(changedFull.state,{...hp,revision:'changed'},8100,hc);eq(changedFull.action,'none');
-let noNotice=decide(s,{...hp,conversationFull:false,marker:'TB_BLOCKED'},100,hc);eq(noNotice.state.phase,'NEEDS_USER');eq(noNotice.state.fullHandoffReview,undefined);
+let noNotice=decide(s,{...hp,conversationFull:false,marker:'TB_BLOCKED'},100,hc);eq(noNotice.state.phase,'PAUSED');eq(noNotice.state.fullHandoffReview,undefined);
 let receipt={...hp,route:'/c/new',user:'dom:user-new',latestUserMatches:true,commandMatches:1};
 eq(ctx.dynamicHandoffReceipt(receipt,'/c/new'),true);
 for(const ob of [{latestUserMatches:false},{commandMatches:2},{user:'mounted:1'},{draft:true},{documentReady:false},{route:'/c/other'}])eq(ctx.dynamicHandoffReceipt({...receipt,...ob},'/c/new'),false);

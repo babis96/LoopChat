@@ -42,7 +42,7 @@ public final class NativeMarkerShare extends Activity {
     .setPositiveButton("Επιβεβαίωση και αντιγραφή",(x,w)->{if(!busy()){ClipboardManager cm=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("LoopChat Native TB",NativeChatPrompt.continuation("TB_CONTINUE")));Toast.makeText(this,"Αντιγράφηκε — επικόλληση από εσένα",Toast.LENGTH_SHORT).show();}finish();})
     .setNegativeButton("Άκυρο",(x,w)->finish());
   }else{
-   d.setMessage(result==NativeChatPrompt.Marker.COMPLETE?"Το επιλεγμένο σήμα είναι TB_COMPLETE. Δεν προετοιμάζεται νέα εντολή.":result==NativeChatPrompt.Marker.BLOCKED?"Το επιλεγμένο σήμα είναι TB_BLOCKED. Έλεγξε το εμπόδιο.":"Επίλεξε και κοινοποίησε μόνο το τελευταίο σήμα (όχι σύνδεσμο ή ολόκληρη απάντηση). Δεν έγινε αποστολή.")
+   d.setMessage(result==NativeChatPrompt.Marker.COMPLETE?"Το επιλεγμένο σήμα είναι TB_COMPLETE. Δεν προετοιμάζεται νέα εντολή.":"Επίλεξε και κοινοποίησε μόνο το τελευταίο σήμα (όχι σύνδεσμο ή ολόκληρη απάντηση). Δεν έγινε αποστολή.")
     .setPositiveButton("Κλείσιμο",(x,w)->finish());
   }
   d.show();
