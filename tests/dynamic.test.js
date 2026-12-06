@@ -134,3 +134,11 @@ console.log(n+' dynamic assertions including interrupted capacity PASS');
 let limitCap=decide({...outstanding,retiredUnconfirmed:1},cap,100,{...ic,max:2});
 eq(limitCap.state.running,false);eq(limitCap.action,'none');
 console.log(n+' dynamic assertions including retained uncertain attempt limit PASS');
+
+const noCta={...cap,pairedCapacity:false,directCapacity:true};let nc=decide(outstanding,noCta,100,ic);nc=decide(nc.state,noCta,8100,ic);eq(nc.action,'rollover');eq(nc.state.handoffMode,'capacity-reconcile');
+const rec={...outstanding,recoveryGuard:true,projectRendererRecovery:true,recoveryDocument:'old-doc',sentMatches:0,sentUser:'old-user',sentTurn:'old-turn',sentRevision:'old-rev'};
+const recoveredView={...hp,conversationFull:false,documentStamp:'new-doc',turn:'new-turn',revision:'new-rev',user:'new-user',latestUserMatches:true,commandMatches:1,complete:true};
+let rr2=decide(rec,recoveredView,100,ic);eq(rr2.action,'none');rr2=decide(rr2.state,recoveredView,8100,ic);eq(rr2.state.recoveryGuard,false);eq(rr2.state.confirmed,1);eq(rr2.action,'none');
+const uncertainView={...recoveredView,latestUserMatches:false,commandMatches:0};let rv=decide(rec,uncertainView,100,ic);rv=decide(rv.state,uncertainView,120100,ic);eq(rv.action,'rollover');eq(rv.state.handoffMode,'recovery-reconcile');eq(rv.state.confirmed,0);
+for(const ob of [{busy:true},{draft:true},{error:true},{alertUnconfirmed:true},{documentReady:false}]){let z=decide(rec,{...uncertainView,...ob},100,ic);z=decide(z.state,{...uncertainView,...ob},120100,ic);eq(z.action==='rollover',false);}
+console.log(n+' dynamic assertions including renderer loss and no-CTA capacity PASS');

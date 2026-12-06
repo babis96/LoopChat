@@ -43,6 +43,9 @@ final class ProjectLinks {
   List<String> history=all.get(name);if(history==null||oldRoute.equals(activeRoute)||!active(history).equals(activeRoute)||!history.contains(oldRoute)||!name.equals(owner(all,oldRoute)))return null;
   List<String> result=new ArrayList<>(history);result.remove(oldRoute);return result;
  }
+ static boolean startBindingNeeded(Map<String,List<String>> all,String name,String route){
+  return validName(name)&&!ClassicBrowser.reopenUrl(route).isEmpty()&&allowedForProject(all,name,route)&&!active(all.getOrDefault(name,Collections.emptyList())).equals(route);
+ }
  static boolean freshHandoffTarget(Map<String,List<String>> all,String route,String previous){
   return !ClassicBrowser.reopenUrl(route).isEmpty()&&!route.equals(previous)&&owner(all,route).isEmpty();
  }

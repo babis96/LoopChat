@@ -68,6 +68,11 @@ public final class ProjectLinksTest {
   check(!ProjectLinks.freshHandoffTarget(m,"/c/bbb","/c/aaa"));
   check(!ProjectLinks.freshHandoffTarget(m,"/c/x0","/c/aaa"));
   check(!ProjectLinks.freshHandoffTarget(m,"/share/abc","/c/aaa"));
+  check(ProjectLinks.startBindingNeeded(m,"Α","/c/fresh"));
+  check(ProjectLinks.startBindingNeeded(m,"Α","/c/bbb"));
+  check(!ProjectLinks.startBindingNeeded(m,"Α","/c/aaa"));
+  check(!ProjectLinks.startBindingNeeded(m,"Α","/c/x0"));
+  check(!ProjectLinks.startBindingNeeded(m,"Α","/share/abc"));
   System.out.println("PASS: "+n+" project link ownership, history and candidate checks");
  }
 }

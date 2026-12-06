@@ -35,7 +35,7 @@ function decide(s,p,now,cfg){
   }
   // A full-chat banner can replace the next assistant turn after submission.
   // Never claim an uncertain old receipt, replay it, or delete its chat.
-  const interruptedCapacity=cfg.dynamic===true&&cfg.rollover===true&&cfg.dynamicRollover===true&&cfg.idleRollover===true&&!s.queueId&&!s.recoveryGuard&&p.conversationFull&&p.pairedCapacity===true&&p.documentReady&&p.documentStamp&&!p.busy&&!p.draft&&!p.error&&!p.alertUnconfirmed&&(s.pending||s.waitingNew||!p.complete);
+  const interruptedCapacity=cfg.dynamic===true&&cfg.rollover===true&&cfg.dynamicRollover===true&&cfg.idleRollover===true&&!s.queueId&&!s.recoveryGuard&&p.conversationFull&&(p.pairedCapacity===true||p.directCapacity===true)&&p.documentReady&&p.documentStamp&&!p.busy&&!p.draft&&!p.error&&!p.alertUnconfirmed&&(s.pending||s.waitingNew||!p.complete);
   if(!interruptedCapacity&&s.capacityAt)s={...s,capacityAt:0};
   if(interruptedCapacity){
     if(cfg.max>0&&s.count+(s.retiredUnconfirmed||0)>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
@@ -43,6 +43,32 @@ function decide(s,p,now,cfg){
     if(!same)return out({...s,capacityAt:now,capacityDocument:p.documentStamp,capacityTurn:p.turn||"",capacityRevision:p.revision||"",capacityUser:p.user||""},"none","Όριο μήκους — επιβεβαίωση διακοπής");
     if(now-s.capacityAt<8000)return out(s,"none","Όριο μήκους — επιβεβαίωση διακοπής");
     return out({...s,handoffMode:"capacity-reconcile",handoffDocument:p.documentStamp,handoffTurn:p.turn||"",handoffRevision:p.revision||"",handoffUser:p.user||"",stableSince:0},"rollover","Όριο μήκους χωρίς νέα απάντηση — ασφαλής συνέχεια σε νέο chat");
+  }
+  // A recreated renderer may have died between fill and click. Never replay that attempt.
+  if(s.recoveryGuard&&s.projectRendererRecovery){
+    if(!p.documentReady||!p.documentStamp||p.documentStamp===s.recoveryDocument||p.busy||p.draft||p.error||p.alertUnconfirmed)return out({...s,recoveryAt:0,stableSince:0},"none","Ανάκτηση WebView — αναμονή ασφαλούς προβολής");
+    const authorized=cfg.dynamic===true&&cfg.rollover===true&&cfg.dynamicRollover===true&&cfg.idleRollover===true&&!s.queueId;
+    const validTurn=!!p.turn&&!String(p.turn).startsWith("mounted:")&&!!p.revision;
+    const distinctAnswer=validTurn&&p.turn!==s.sentTurn&&(!s.sentRevision||p.revision!==s.sentRevision);
+    const exact=p.latestUserMatches===true&&!!p.user&&!String(p.user).startsWith("mounted:")&&Number.isInteger(p.commandMatches)&&p.commandMatches>0;
+    const acked=!s.pending&&s.count>0&&s.confirmed===s.count&&s.lastConfirmedAttempt===s.count;
+    const newReceipt=s.count>0&&s.confirmed===s.count-1&&["CLICK_OBSERVED","CLICK_REQUESTED"].includes(s.operationStage)&&exact&&p.user!==s.sentUser&&p.commandMatches>(s.sentMatches||0);
+    const initial=s.count===0&&!s.pending&&!s.waitingNew&&validTurn&&!!s.recoveryUser&&p.user===s.recoveryUser&&!String(p.user).startsWith("mounted:");
+    const proof=p.complete&&distinctAnswer&&(initial||(acked&&exact)||(newReceipt));
+    const same=s.recoveryAt>0&&now>=s.recoveryAt&&s.recoveryCandidateDoc===p.documentStamp&&s.recoveryCandidateTurn===(p.turn||"")&&s.recoveryCandidateRev===(p.revision||"")&&s.recoveryCandidateUser===(p.user||"")&&s.recoveryCandidateProof===proof;
+    if(!same)return out({...s,recoveryAt:now,recoveryCandidateDoc:p.documentStamp,recoveryCandidateTurn:p.turn||"",recoveryCandidateRev:p.revision||"",recoveryCandidateUser:p.user||"",recoveryCandidateProof:proof},"none","Ανάκτηση WebView — επιβεβαίωση κατάστασης");
+    if(proof&&now-s.recoveryAt>=8000){
+     s={...s,recoveryGuard:false,projectRendererRecovery:false,initialRecovery:false,stableSince:0,pending:false,waitingNew:false};
+     if(newReceipt)s={...s,confirmed:s.count,lastConfirmedAttempt:s.count,operationStage:"ACK_OBSERVED",receiptEvidence:"renderer_exact_user"};
+     return out(s,"none","Ανάκτηση WebView — επιβεβαιώθηκε νέα απάντηση");
+    }
+    const settled=(validTurn&&p.complete)||(p.conversationFull&&(p.pairedCapacity||p.directCapacity));
+    if(authorized&&settled&&now-s.recoveryAt>=(p.conversationFull?8000:120000)){
+     if(cfg.max>0&&s.count+(s.retiredUnconfirmed||0)>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
+     if(p.complete&&p.marker==="TB_COMPLETE"&&proof)return out({...s,running:false},"none","TB_COMPLETE");
+     return out({...s,handoffMode:"recovery-reconcile",handoffDocument:p.documentStamp,handoffTurn:p.turn||"",handoffRevision:p.revision||"",handoffUser:p.user||"",stableSince:0},"rollover","Ανάκτηση WebView — συνέχιση σε νέο chat με έλεγχο εκκρεμοτήτων");
+    }
+    return out(s,"none","Ανάκτηση WebView — αναμονή ασφαλούς παραλαβής");
   }
   // A reloaded document may remount the previously submitted answer with a different DOM key.
   // Recovery never authorizes a send based on that old text, incomplete hydration or an uncertain receipt.
