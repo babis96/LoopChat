@@ -44,6 +44,7 @@ final class ProjectLinks {
   List<String> history=all.get(name);
   if(history==null||previous.equals(next)||ClassicBrowser.reopenUrl(previous).isEmpty()||ClassicBrowser.reopenUrl(next).isEmpty())return null;
   if(active(history).equals(next)&&history.contains(previous)&&name.equals(owner(all,next)))return new ArrayList<>(history);
+  if(!owner(all,next).isEmpty())return null;
   return transition(all,name,previous,next);
  }
  /** Pending candidate is navigation only. Never assign a route owned by another project. */
@@ -53,6 +54,11 @@ final class ProjectLinks {
   String active=active(history);
   if(active.equals(candidate)&&name.equals(owner(all,candidate)))return candidate;
   if(!active.equals(previous)||!owner(all,candidate).isEmpty())return "";
+  return candidate;
+ }
+ static String legacyVerifiedDestination(Map<String,List<String>> all,String name,String candidate){
+  List<String> history=all.get(name);
+  if(history==null||history.isEmpty()||ClassicBrowser.reopenUrl(candidate).isEmpty()||!owner(all,candidate).isEmpty())return "";
   return candidate;
  }
  static List<String> retire(Map<String,List<String>> all,String name,String oldRoute,String activeRoute){

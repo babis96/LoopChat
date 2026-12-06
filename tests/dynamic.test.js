@@ -142,3 +142,11 @@ let rr2=decide(rec,recoveredView,100,ic);eq(rr2.action,'none');rr2=decide(rr2.st
 const uncertainView={...recoveredView,latestUserMatches:false,commandMatches:0};let rv=decide(rec,uncertainView,100,ic);rv=decide(rv.state,uncertainView,120100,ic);eq(rv.action,'rollover');eq(rv.state.handoffMode,'recovery-reconcile');eq(rv.state.confirmed,0);
 for(const ob of [{busy:true},{draft:true},{error:true},{alertUnconfirmed:true},{documentReady:false}]){let z=decide(rec,{...uncertainView,...ob},100,ic);z=decide(z.state,{...uncertainView,...ob},120100,ic);eq(z.action==='rollover',false);}
 console.log(n+' dynamic assertions including renderer loss and no-CTA capacity PASS');
+
+// A stale, positively identified answer after a click must not trigger the same prompt again.
+const staleAttempt={...outstanding,sentTurn:'old-answer',sentRevision:'old-revision',sentDocument:'doc',operationStage:'CLICK_OBSERVED'};
+const staleView={...hp,conversationFull:false,pairedCapacity:false,documentStamp:'doc',turn:'old-answer',revision:'old-revision',user:'old-user',latestUserMatches:false,commandMatches:0,complete:true,marker:'TB_CONTINUE',nextPrompt:'Continue'};
+let sta=decide(staleAttempt,staleView,100,ic);eq(sta.action,'none');sta=decide(sta.state,staleView,120100,ic);eq(sta.action,'rollover');eq(sta.state.handoffMode,'recovery-reconcile');eq(sta.state.confirmed,0);
+for(const ob of [{busy:true},{draft:true},{error:true},{alertUnconfirmed:true},{documentReady:false}]){let z=decide(staleAttempt,{...staleView,...ob},100,ic);z=decide(z.state,{...staleView,...ob},120100,ic);eq(z.action==='rollover',false);}
+let changed=decide(staleAttempt,staleView,100,ic);changed=decide(changed.state,{...staleView,documentStamp:'other'},120100,ic);eq(changed.action,'none');
+console.log(n+' dynamic assertions including stale-send reconciliation PASS');

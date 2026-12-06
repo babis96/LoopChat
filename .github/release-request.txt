@@ -1,1 +1,1 @@
-LoopChat 3.0-rc6-project-pointer versionCode 57; journal-first verified handoff, idempotent project pointer and candidate navigation; permanent certificate unchanged.
+LoopChat 3.0-rc6-project-pointer versionCode 57 final QA revision; legacy journal migration and stable stale-send recovery; permanent certificate unchanged.

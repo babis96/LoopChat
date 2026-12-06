@@ -83,7 +83,7 @@ function decide(s,p,now,cfg){
         !String(p.turn).startsWith("mounted:")&&!!s.recoveryRevision&&!!p.revision&&p.revision!==s.recoveryRevision;
       if(s.count!==0||s.pending||s.waitingNew||(!sameUser&&!sameBusyAssistant)||!answerChanged||!p.complete||!p.editor||p.busy)
         return out({...s,stableSince:0},"none","Ανάκτηση πρώτης απάντησης: αναμονή ασφαλούς ολοκλήρωσης");
-      if(p.conversationFull)return out({...s,running:false},"none","Ανάκτηση: όριο συνομιλίας — ασφαλής παύση");
+      if(p.conversationFull){if(cfg.dynamic===true&&cfg.rollover===true&&cfg.dynamicRollover===true&&cfg.idleRollover===true&&!s.queueId)return out({...s,recoveryGuard:false,initialRecovery:false,stableSince:0,pending:false,waitingNew:false},"none","Ανάκτηση: επιβεβαιωμένη απάντηση — έλεγχος μετάβασης");return out({...s,running:false},"none","Ανάκτηση: όριο συνομιλίας — ασφαλής παύση");}
     }else{
     // A changed assistant node alone is not delivery evidence after a page reload.
     const exactReceipt=p.latestUserMatches===true&&!!p.user&&!String(p.user).startsWith("mounted:")&&
@@ -99,7 +99,7 @@ function decide(s,p,now,cfg){
       const changed=s.busyRevision!==(p.revision||"");
       return out({...s,stableSince:0,busySince:p.busy?(changed||!s.busySince?now:s.busySince):0,busyRevision:p.revision||""},"none","Ανάκτηση: αναμονή ασφαλούς παραλαβής και νέας ολοκληρωμένης απάντησης");
     }
-    if(p.conversationFull)return out({...s,running:false},"none","Ανάκτηση: όριο συνομιλίας — ασφαλής παύση");
+    if(p.conversationFull){if(cfg.dynamic===true&&cfg.rollover===true&&cfg.dynamicRollover===true&&cfg.idleRollover===true&&!s.queueId)return out({...s,recoveryGuard:false,initialRecovery:false,stableSince:0,pending:false,waitingNew:false},"none","Ανάκτηση: επιβεβαιωμένη απάντηση — έλεγχος μετάβασης");return out({...s,running:false},"none","Ανάκτηση: όριο συνομιλίας — ασφαλής παύση");}
     }
   }
   // Idle recovery only for a settled, positively identified response and an authorized linked project.
@@ -161,6 +161,13 @@ function decide(s,p,now,cfg){
   if((s.pending||s.waitingNew)&&!p.draft&&newEvidence&&(s.lastConfirmedAttempt||0)<s.count){
     s={...s,confirmed:(s.confirmed||0)+1,lastConfirmedAttempt:s.count,operationStage:"ACK_OBSERVED",receiptEvidence:s.sentDynamic===true?(exactDynamic?"exact_user":"same_document_response"):"legacy"};
   }
+  const staleSettled=cfg.dynamic===true&&cfg.rollover===true&&cfg.dynamicRollover===true&&cfg.idleRollover===true&&!s.queueId&&!s.recoveryGuard&&s.sentDynamic===true&&(s.pending||s.waitingNew)&&["CLICK_OBSERVED","CLICK_REQUESTED","ACK_OBSERVED","ACK_REVIEWED"].includes(s.operationStage)&&p.complete&&!p.busy&&!p.draft&&!p.error&&!p.alertUnconfirmed&&p.documentReady&&!!p.documentStamp&&!!p.turn&&!String(p.turn).startsWith("mounted:")&&!!p.revision&&p.marker!=="TB_COMPLETE"&&(p.turn===s.sentTurn||!p.revision||p.revision===s.sentRevision||(s.lastConfirmedAttempt||0)<s.count);
+  if(staleSettled){
+    if(cfg.max>0&&s.count+(s.retiredUnconfirmed||0)>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
+    const same=s.staleHandoffAt>0&&now>=s.staleHandoffAt&&s.staleHandoffDoc===p.documentStamp&&s.staleHandoffTurn===p.turn&&s.staleHandoffRev===p.revision&&s.staleHandoffUser===(p.user||"");
+    if(!same)s={...s,staleHandoffAt:now,staleHandoffDoc:p.documentStamp,staleHandoffTurn:p.turn,staleHandoffRev:p.revision,staleHandoffUser:p.user||""};
+    else if(now-s.staleHandoffAt>=120000)return out({...s,handoffMode:"recovery-reconcile",handoffDocument:p.documentStamp,handoffTurn:p.turn,handoffRevision:p.revision,handoffUser:p.user||"",stableSince:0},"rollover","Αδράνεια μετά από αποστολή — νέο chat με έλεγχο εκκρεμοτήτων");
+  }else if(s.staleHandoffAt)s={...s,staleHandoffAt:0};
   if(s.pending){
     if(!p.draft&&(p.busy||newEvidence)) s={...s,pending:false,waitingNew:true,stableSince:0};
     else if(now-s.sentAt>900000)return cfg.timeoutRecovery===true?out(s,"recover","Έλεγχος ανάκτησης αμφίβολης παραλαβής"):out({...s,running:false},"none","Δεν επιβεβαιώθηκε αποστολή. Δεν γίνεται επανάληψη.");
@@ -183,7 +190,7 @@ function decide(s,p,now,cfg){
     return out({...s,stableSince:0,unknownSince},"none",p.complete&&!p.editor?"Αναμονή αναγνώρισης πεδίου εισαγωγής":"Αναμονή επιβεβαίωσης ολοκλήρωσης");
   }
   s={...s,unknownSince:0};
-  if(s.waitingNew&&(p.turn===s.sentTurn||(s.count>0&&(s.lastConfirmedAttempt||0)<s.count))){
+  if(s.waitingNew&&(p.turn===s.sentTurn||(cfg.dynamic===true&&!!s.sentRevision&&p.revision===s.sentRevision)||(s.count>0&&(s.lastConfirmedAttempt||0)<s.count))){
     const staleSince=s.staleSince||now;
     if(now-staleSince>=900000)return cfg.timeoutRecovery===true?out({...s,staleSince},"recover","Έλεγχος ανάκτησης παλιάς απάντησης"):out({...s,running:false},"none","Δεν αναγνωρίστηκε νέα απάντηση — πάτησε Διαγνωστικά");
     return out({...s,stableSince:0,staleSince},"none","Αναμονή νέας απάντησης");

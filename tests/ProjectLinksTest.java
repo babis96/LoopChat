@@ -88,6 +88,13 @@ public final class ProjectLinksTest {
   check(ProjectLinks.confirmedTransition(crash,"P","/c/old","/c/new")==null);
   check(ProjectLinks.recoveryDestination(crash,"P","/c/old","/c/new").isEmpty());
   check(ProjectLinks.recoveryDestination(crash,"Q","/c/old","/c/new").isEmpty());
+  Map<String,List<String>> legacy=new LinkedHashMap<>();
+  legacy.put("P",Arrays.asList("/c/old","/c/historic"));legacy.put("Q",Arrays.asList("/c/foreign"));
+  check(ProjectLinks.confirmedTransition(legacy,"P","/c/historic","/c/old")==null);
+  check(ProjectLinks.legacyVerifiedDestination(legacy,"P","/c/latest").equals("/c/latest"));
+  check(ProjectLinks.legacyVerifiedDestination(legacy,"P","/c/foreign").isEmpty());
+  check(ProjectLinks.legacyVerifiedDestination(legacy,"P","/c/old").isEmpty());
+  check(ProjectLinks.legacyVerifiedDestination(legacy,"missing","/c/latest").isEmpty());
   System.out.println("PASS: "+n+" project link ownership, history and candidate checks");
  }
 }

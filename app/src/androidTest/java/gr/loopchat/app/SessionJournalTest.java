@@ -103,6 +103,27 @@ public class SessionJournalTest {
   assertFalse(SessionJournal.handoffReviewable(journal.load(),"/c/qa-new"));
  }
 
+ @Test public void projectCandidateSurvivesProcessRestartWithoutClaimingReceipt()throws Exception{
+  String id=SessionJournal.newId();
+  JSONObject old=state(4,false).put("configDynamic",true).put("handoffClickRequested",true).put("handoffCandidate","/c/new").put("handoffMode","capacity-reconcile").put("handoffPromptDigest",SessionJournal.digest("private fixture"));
+  assertTrue(journal.save(id,"/c/old",old,1,3,"HANDOFF_NAVIGATION_HINT",false));
+  JSONObject read=new SessionJournal(getContext()).latestForProject("QA");
+  assertEquals("/c/new",SessionJournal.handoffNavigation(read,"QA"));
+  assertEquals("",SessionJournal.handoffNavigation(read,"other"));
+  assertTrue(SessionJournal.handoffReviewable(read,"/c/new"));
+  assertFalse(SessionJournal.handoffReviewable(read,"/c/old"));
+  assertTrue(SessionJournal.ambiguous(read));
+  assertFalse(read.getJSONObject("state").optBoolean("handoffReceiptVerified"));
+  JSONObject recovered=SessionJournal.reconciledHandoffState(read,"/c/new");
+  assertEquals(4,recovered.optInt("count"));assertEquals(4,recovered.optInt("confirmed"));
+  assertEquals(1,recovered.optInt("retiredUnconfirmed"));assertFalse(recovered.optBoolean("pending"));
+  assertEquals("/c/old",recovered.optString("handoffCommittedSource"));
+  assertFalse(recovered.toString().contains("private fixture"));
+  old.put("handoffClickRequested",false);assertTrue(journal.save(id,"/c/old",old,1,3,"NO_CLICK",false));
+  assertEquals("",SessionJournal.handoffNavigation(journal.load(),"QA"));
+  old.put("handoffTarget","/c/verified").put("handoffReceiptVerified",true);assertTrue(journal.save(id,"/c/old",old,1,3,"HANDOFF_RECEIPT_VERIFIED",false));
+  assertEquals("/c/verified",SessionJournal.handoffNavigation(journal.load(),"QA"));
+ }
  @Test public void recreationRestoresNavigationOnlyForMatchingNonterminalSession()throws Exception{
   String id=SessionJournal.newId(),route="/c/qa-reopen";
   JSONObject pending=state(1,true).put("phase","PAUSED");

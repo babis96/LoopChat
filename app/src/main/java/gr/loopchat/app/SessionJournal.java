@@ -60,7 +60,7 @@ final class SessionJournal {
  static boolean handoffReviewable(JSONObject snapshot,String route){
   if(snapshot==null||route==null||!route.matches("/c/[A-Za-z0-9_-]+/?"))return false;
   JSONObject st=snapshot.optJSONObject("state");
-  return snapshot.optInt("schema")==1&&snapshot.optInt("phase")>=2&&st!=null&&!snapshot.optString("id").isEmpty()&&route.equals(handoffNavigation(snapshot,st.optString("project")))&&!route.equals(snapshot.optString("route"));
+  return snapshot.optInt("schema")==1&&snapshot.optInt("phase")>=2&&st!=null&&!snapshot.optString("id").isEmpty()&&(route.equals(handoffNavigation(snapshot,st.optString("project")))||(!st.optBoolean("configDynamic")&&route.equals(st.optString("handoffTarget"))))&&!route.equals(snapshot.optString("route"));
  }
  static JSONObject reconciledHandoffState(JSONObject snapshot,String route){
   if(!handoffReviewable(snapshot,route))throw new IllegalArgumentException("Unverified handoff target");
