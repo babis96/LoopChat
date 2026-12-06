@@ -16,6 +16,7 @@ function decide(s,p,now,cfg){
   if(!p.ok||!p.route||p.route!==s.route)return out({...s,running:false},"none","Παύση: αλλαγή συνομιλίας ή μη έγκυρη διεύθυνση");
   if(s.queueStartTurn&&s.count===0&&!s.queueInitial&&(p.turn!==s.queueStartTurn||p.revision!==s.queueStartRevision||p.documentStamp!==s.queueStartDocument||p.busy||!p.complete||!p.editor||p.draft||p.marker!=="TB_CONTINUE"))return out({...s,running:false},"none","Παύση: άλλαξε η αρχική απάντηση εργασίας");
   if(s.handoffAt&&(!p.conversationFull||p.busy||p.draft||p.error||p.alertUnconfirmed))s={...s,handoffAt:0};
+  if(p.busy||p.draft||p.error||p.alertUnconfirmed||!p.complete||!p.documentReady||!p.documentStamp||p.marker==="TB_COMPLETE"||(p.marker==="TB_CONTINUE"&&typeof p.nextPrompt==="string"&&p.nextPrompt.trim()&&p.nextPrompt.length<=8000))s={...s,idleAt:0,handoffMode:""};
   if(s.fullHandoffReview&&!p.conversationFull)s={...s,fullHandoffReview:false};
   if(p.error)return out({...s,running:false},"none","Παύση: επιβεβαιωμένο σφάλμα ιστοσελίδας");
   if(p.hidden&&cfg.allowHidden!==true)return out({...s,running:false},"none","Παύση: μη επιτρεπόμενη λειτουργία στο παρασκήνιο");
@@ -64,10 +65,21 @@ function decide(s,p,now,cfg){
     if(p.conversationFull)return out({...s,running:false},"none","Ανάκτηση: όριο συνομιλίας — ασφαλής παύση");
     }
   }
+  // Idle recovery only for a settled, positively identified response and an authorized linked project.
+  const idleFallback=()=>{
+    const validPrompt=p.marker==="TB_CONTINUE"&&typeof p.nextPrompt==="string"&&!!p.nextPrompt.trim()&&p.nextPrompt.length<=8000;
+    if(cfg.idleRollover!==true||cfg.dynamic!==true||cfg.rollover!==true||cfg.dynamicRollover!==true||s.queueId||s.recoveryGuard||s.pending||p.busy||p.draft||p.error||p.alertUnconfirmed||!p.complete||!p.documentReady||!p.documentStamp||!p.turn||!p.revision||String(p.turn).startsWith("mounted:")||p.marker==="TB_COMPLETE"||validPrompt||s.count!==(s.confirmed||0)||(s.count>0&&s.lastConfirmedAttempt!==s.count)||(s.waitingNew&&(p.turn===s.sentTurn||p.revision===s.sentRevision))||(!p.editor&&!p.conversationFull))return null;
+    if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
+    const same=s.idleAt>0&&now>=s.idleAt&&s.idleTurn===p.turn&&s.idleRevision===p.revision&&s.idleDocument===p.documentStamp;
+    if(!same)return out({...s,idleAt:now,idleTurn:p.turn,idleRevision:p.revision,idleDocument:p.documentStamp},"none","Αδράνεια — αναμονή ασφαλούς συνέχειας");
+    if(now-s.idleAt<120000)return out(s,"none","Αδράνεια — αναμονή ασφαλούς συνέχειας");
+    return out({...s,handoffMode:"idle",handoffTurn:p.turn,handoffRevision:p.revision,handoffDocument:p.documentStamp,pending:false,waitingNew:false,stableSince:0},"rollover","Αδράνεια 2 λεπτών — συνέχεια σε νέο chat");
+  };
   // A full-chat notice alone never authorizes a dynamic continuation.
   const fullDynamic=()=>{
     if(!p.complete||!p.turn||!p.revision||!p.documentReady)return out({...s,running:false},"none","Όριο συνομιλίας — έλεγξε και πάτησε Συνέχεια σε νέο chat");
     if(p.marker==="TB_COMPLETE")return out({...s,running:false},"none","TB_COMPLETE");
+    const idle=idleFallback();if(idle)return idle;
     if(p.marker==="TB_BLOCKED")return out({...s,running:false,fullHandoffReview:true},"none","TB_BLOCKED");
     if(!cfg.rollover||!cfg.dynamicRollover||s.queueId||s.recoveryGuard||s.pending||p.draft||s.count!==(s.confirmed||0)||(s.count>0&&s.lastConfirmedAttempt!==s.count)||!p.documentStamp||String(p.turn).startsWith("mounted:")||p.marker!=="TB_CONTINUE"||typeof p.nextPrompt!=="string"||!p.nextPrompt.trim()||p.nextPrompt.length>8000)
       return out({...s,running:false},"none","Όριο συνομιλίας — πάτησε Συνέχεια σε νέο chat");
@@ -142,7 +154,9 @@ function decide(s,p,now,cfg){
     const same=p.revision===s.progressRevision;
     s={...s,progressTurn:p.turn,progressRevision:p.revision,identicalReplies:same?(s.identicalReplies||1)+1:1,observedCompleted:(s.observedCompleted||0)+1};
   }
-  if(p.marker==="TB_COMPLETE"||p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
+  if(p.marker==="TB_COMPLETE")return out({...s,running:false},"none",p.marker);
+  const idle=idleFallback();if(idle)return idle;
+  if(p.marker==="TB_BLOCKED")return out({...s,running:false},"none",p.marker);
   if(cfg.dynamic===true&&p.conversationFull)return fullDynamic();
   if((cfg.strict||cfg.dynamic===true)&&p.marker!=="TB_CONTINUE")return out({...s,running:false},"none","Δεν υπάρχει τελικό σήμα TB_CONTINUE");
   if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");

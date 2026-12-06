@@ -96,3 +96,16 @@ console.log(n+' total dynamic and handoff assertions PASS');
 
 let broken=decide(s,hp,100,hc);broken=decide(broken.state,{...hp,busy:true},9000,hc);broken=decide(broken.state,hp,10000,hc);eq(broken.action,'none');eq(broken.state.handoffAt,10000);broken=decide(broken.state,hp,18000,hc);eq(broken.action,'rollover');
 console.log(n+' dynamic assertions including interrupted handoff PASS');
+
+// Idle rollover requires stable, settled evidence; no rollover during generation or errors.
+const ic={...hc,idleRollover:true};
+const ip={...hp,conversationFull:false,marker:'TB_BLOCKED',nextPrompt:''};
+let it=decide(s,ip,100,ic);eq(it.state.running,true);eq(it.action,'none');
+it=decide(it.state,ip,120099,ic);eq(it.action,'none');
+it=decide(it.state,ip,120100,ic);eq(it.action,'rollover');eq(it.state.handoffMode,'idle');
+for(const ob of [{busy:true},{draft:true},{error:true},{alertUnconfirmed:true},{documentReady:false},{turn:'mounted:1'},{marker:'TB_COMPLETE'},{marker:'TB_CONTINUE',nextPrompt:'Next'}]){let z=decide(s,{...ip,...ob},100,ic);z=decide(z.state,{...ip,...ob},120100,ic);eq(z.action==='rollover',false);}
+let restarted=decide(s,ip,100,ic);restarted=decide(restarted.state,{...ip,busy:true},120100,ic);restarted=decide(restarted.state,ip,120200,ic);eq(restarted.action,'none');eq(restarted.state.idleAt,120200);
+let revised=decide(s,ip,100,ic);revised=decide(revised.state,{...ip,revision:'new'},120100,ic);eq(revised.action,'none');
+eq(decide({...s,count:1,confirmed:0},ip,120100,ic).action,'none');
+eq(decide(s,ip,100,{...ic,max:0,rollover:false}).action,'none');
+console.log(n+' dynamic assertions including idle rollover PASS');

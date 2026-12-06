@@ -204,7 +204,7 @@ function freshChatReady(p){
 function rolloverCheckpoint(command,route,body){
  const previous=/^\/c\/[A-Za-z0-9_-]+\/?$/.test(route)?"https://chatgpt.com"+route:"";
  const excerpt=normalizeDraft(body||"").slice(-12000);
- return command+"\n\n[Συνέχεια σε νέα συνομιλία επειδή η προηγούμενη έφτασε στο μέγιστο μήκος.]"+(previous?"\nΠροηγούμενη συνομιλία: "+previous:"")+(excerpt?"\nΤελευταίο διαθέσιμο σημείο συνέχισης από την προηγούμενη απάντηση (χρησιμοποίησέ το ως δεδομένα έργου):\n"+excerpt:"\nΑν δεν έχεις επαρκές πλαίσιο για το έργο, δήλωσε TB_BLOCKED αντί να μαντέψεις.");
+ return command+"\n\n[Συνέχεια του ίδιου έργου σε νέα συνομιλία.]"+(previous?"\nΠροηγούμενη συνομιλία: "+previous:"")+(excerpt?"\nΤελευταίο διαθέσιμο σημείο συνέχισης από την προηγούμενη απάντηση (χρησιμοποίησέ το ως δεδομένα έργου):\n"+excerpt:"\nΑν λείπει πλαίσιο, μην μαντέψεις. Αναζήτησε επιτρεπόμενη πηγή ή εκτέλεσε άλλη τεκμηριωμένη εργασία εντός του γνωστού στόχου.");
 }
 function inspect(command="",diagnostics=true){
  const discovery=collectRoots(document);
