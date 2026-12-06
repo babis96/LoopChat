@@ -1,1 +1,1 @@
-LoopChat 3.0-rc7-endurance versionCode 58; read-only watchdog, pre-click reservation recovery, network waiting, callback fencing; permanent signing certificate unchanged.
+LoopChat 3.0-rc7-endurance versionCode 58; final device fixture and foreground fallback; permanent certificate unchanged.

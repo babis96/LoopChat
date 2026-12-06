@@ -11,6 +11,9 @@ final class RuntimeState {
   final boolean active,evaluating;final int handoff;
   Phase(boolean active,boolean evaluating,int handoff){this.active=active;this.evaluating=evaluating;this.handoff=handoff;}
  }
+ static boolean canRollbackReservation(boolean dynamic,boolean queue,boolean initial,String stage,int count,int confirmed){
+  return dynamic&&!queue&&!initial&&"PREPARED".equals(stage)&&confirmed>=0&&count==confirmed+1;
+ }
  private Phase phase=Phase.IDLE;
  Phase phase(){return phase;}
  boolean active(){return phase.active;}

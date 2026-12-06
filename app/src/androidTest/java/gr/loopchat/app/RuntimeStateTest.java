@@ -37,6 +37,12 @@ public class RuntimeStateTest {
   s.move(HANDOFF_HOME_INSPECT);s.move(HANDOFF_FILL);s.move(HANDOFF_ACK);s.move(HANDOFF_ACK_INSPECT);s.move(HANDOFF_ACK);
   assertTrue(ViewHealth.readWatchdog(1000,46000));assertFalse(ViewHealth.readWatchdog(1000,45999));
   assertTrue(s.active());assertFalse(s.evaluating());
+  assertTrue(RuntimeState.canRollbackReservation(true,false,false,"PREPARED",3,2));
+  assertFalse(RuntimeState.canRollbackReservation(true,false,false,"CLICK_REQUESTED",3,2));
+  assertFalse(RuntimeState.canRollbackReservation(true,true,false,"PREPARED",3,2));
+  assertFalse(RuntimeState.canRollbackReservation(true,false,true,"PREPARED",3,2));
+  assertFalse(RuntimeState.canRollbackReservation(false,false,false,"PREPARED",3,2));
+  assertFalse(RuntimeState.canRollbackReservation(true,false,false,"PREPARED",3,1));
  }
  @Test public void resourcePolicyIsConservative(){
   assertEquals(1500L,ResourcePolicy.polling(ResourcePolicy.Profile.NORMAL,true,false,false));
