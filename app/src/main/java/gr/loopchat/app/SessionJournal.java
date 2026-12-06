@@ -44,21 +44,35 @@ final class SessionJournal {
   if("COMPLETED".equals(phase)||"STOPPED".equals(phase)||"NEEDS_USER".equals(phase))return "";
   return savedRoute;
  }
+ /** New candidate routes are kept separate from proven receipts, even across a process crash. */
+ static String handoffNavigation(JSONObject snapshot,String project){
+  if(snapshot==null||snapshot.optInt("schema")!=1||snapshot.optInt("phase")<2)return "";
+  JSONObject s=snapshot.optJSONObject("state");
+  if(s==null||!project.equals(s.optString("project"))||!s.optBoolean("configDynamic")||s.has("queueId"))return "";
+  String route=s.optString("handoffTarget");
+  if(route.isEmpty()&&s.optBoolean("handoffClickRequested"))route=s.optString("handoffCandidate");
+  return !ClassicBrowser.reopenUrl(route).isEmpty()&&!route.equals(snapshot.optString("route"))?route:"";
+ }
+ JSONObject latestForProject(String project){
+  JSONArray a=archive();for(int i=a.length()-1;i>=0;i--){JSONObject x=a.optJSONObject(i),s=x==null?null:x.optJSONObject("state");if(s!=null&&project.equals(s.optString("project")))return x;}
+  JSONObject x=load(),s=x.optJSONObject("state");return s!=null&&project.equals(s.optString("project"))?x:new JSONObject();
+ }
  static boolean handoffReviewable(JSONObject snapshot,String route){
   if(snapshot==null||route==null||!route.matches("/c/[A-Za-z0-9_-]+/?"))return false;
   JSONObject st=snapshot.optJSONObject("state");
-  return snapshot.optInt("schema")==1&&snapshot.optInt("phase")>=2&&st!=null&&!snapshot.optString("id").isEmpty()&&route.equals(st.optString("handoffTarget"))&&!route.equals(snapshot.optString("route"));
+  return snapshot.optInt("schema")==1&&snapshot.optInt("phase")>=2&&st!=null&&!snapshot.optString("id").isEmpty()&&route.equals(handoffNavigation(snapshot,st.optString("project")))&&!route.equals(snapshot.optString("route"));
  }
  static JSONObject reconciledHandoffState(JSONObject snapshot,String route){
   if(!handoffReviewable(snapshot,route))throw new IllegalArgumentException("Unverified handoff target");
   JSONObject old=snapshot.optJSONObject("state"),st=new JSONObject();
   for(String k:new String[]{"project","commandDigest","policyFingerprint","configMax","configStrict","configRollover","observedCompleted"})if(old.has(k))put(st,k,old.opt(k));
-  RuntimeHealth.carry(old,st);put(st,"count",old.optInt("count")+1);put(st,"confirmed",old.optInt("confirmed"));put(st,"lastConfirmedAttempt",old.optInt("lastConfirmedAttempt"));
+  boolean interrupted="capacity-reconcile".equals(old.optString("handoffMode"))||"recovery-reconcile".equals(old.optString("handoffMode"));
+  RuntimeHealth.carry(old,st);put(st,"retiredUnconfirmed",old.optInt("retiredUnconfirmed")+(interrupted?Math.max(0,old.optInt("count")-old.optInt("confirmed")):0));put(st,"count",(interrupted?old.optInt("confirmed"):old.optInt("count"))+1);put(st,"confirmed",old.optInt("confirmed"));put(st,"lastConfirmedAttempt",old.optInt("lastConfirmedAttempt"));
   put(st,"running",false);put(st,"route",route);put(st,"phase","PAUSED");put(st,"pending",true);put(st,"sentTurn","");put(st,"sentUser","");put(st,"sentMatches",0);put(st,"sentAt",0);put(st,"operationStage","HANDOFF_REVIEWED");
   if(old.optBoolean("configDynamic")){
    String digest=old.optString("handoffPromptDigest");
-   if(!digest.matches("[0-9a-f]{64}")||old.optInt("confirmed")!=old.optInt("count"))throw new IllegalArgumentException("Unverified dynamic handoff");
-   put(st,"configDynamic",true);put(st,"confirmed",st.optInt("count"));put(st,"lastConfirmedAttempt",st.optInt("count"));put(st,"pending",false);put(st,"waitingNew",true);put(st,"sentDynamic",true);put(st,"sentPromptDigest",digest);put(st,"receiptEvidence","user_reviewed_handoff");put(st,"operationStage","ACK_REVIEWED");
+   if(!digest.matches("[0-9a-f]{64}")||(!interrupted&&old.optInt("confirmed")!=old.optInt("count")))throw new IllegalArgumentException("Unverified dynamic handoff");
+   put(st,"configDynamic",true);put(st,"confirmed",st.optInt("count"));put(st,"lastConfirmedAttempt",st.optInt("count"));put(st,"pending",false);put(st,"waitingNew",true);put(st,"sentDynamic",true);put(st,"sentPromptDigest",digest);put(st,"receiptEvidence","user_reviewed_handoff");put(st,"operationStage","ACK_REVIEWED");put(st,"handoffCommittedSource",snapshot.optString("route"));
   }
   return st;
  }
@@ -86,7 +100,7 @@ final class SessionJournal {
    !p.optBoolean("alertUnconfirmed")&&!p.optBoolean("conversationFull")&&
    !turn.isEmpty()&&!turn.startsWith("mounted:")&&!turn.equals(s.optString("sentTurn"))&&
    !rev.isEmpty()&&!rev.equals(s.optString("sentRevision"))&&
-   ("TB_COMPLETE".equals(marker)||"TB_BLOCKED".equals(marker)||("TB_CONTINUE".equals(marker)&&p.optBoolean("validNextPrompt")));
+   ("TB_COMPLETE".equals(marker)||("TB_CONTINUE".equals(marker)&&p.optBoolean("validNextPrompt")));
  }
  static boolean sameDynamicReview(JSONObject a,JSONObject b){
   if(a==null||b==null)return false;

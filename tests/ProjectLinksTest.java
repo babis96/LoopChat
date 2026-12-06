@@ -73,6 +73,21 @@ public final class ProjectLinksTest {
   check(!ProjectLinks.startBindingNeeded(m,"Α","/c/aaa"));
   check(!ProjectLinks.startBindingNeeded(m,"Α","/c/x0"));
   check(!ProjectLinks.startBindingNeeded(m,"Α","/share/abc"));
+  Map<String,List<String>> crash=new LinkedHashMap<>();
+  crash.put("P",Arrays.asList("/c/old"));crash.put("Q",Arrays.asList("/c/foreign"));
+  check(ProjectLinks.recoveryDestination(crash,"P","/c/old","/c/new").equals("/c/new"));
+  check(ProjectLinks.recoveryDestination(crash,"P","/c/old","/c/foreign").isEmpty());
+  check(ProjectLinks.recoveryDestination(crash,"P","/c/old","/c/old").isEmpty());
+  check(ProjectLinks.recoveryDestination(crash,"P","/c/missing","/c/new").isEmpty());
+  check(ProjectLinks.recoveryDestination(crash,"P","/c/old","/share/new").isEmpty());
+  check(ProjectLinks.confirmedTransition(crash,"P","/c/old","/c/new").equals(Arrays.asList("/c/old","/c/new")));
+  crash.put("P",ProjectLinks.confirmedTransition(crash,"P","/c/old","/c/new"));
+  check(ProjectLinks.confirmedTransition(crash,"P","/c/old","/c/new").equals(crash.get("P")));
+  check(ProjectLinks.recoveryDestination(crash,"P","/c/old","/c/new").equals("/c/new"));
+  crash.put("P",ProjectLinks.link(crash,"P","https://chatgpt.com/c/later"));
+  check(ProjectLinks.confirmedTransition(crash,"P","/c/old","/c/new")==null);
+  check(ProjectLinks.recoveryDestination(crash,"P","/c/old","/c/new").isEmpty());
+  check(ProjectLinks.recoveryDestination(crash,"Q","/c/old","/c/new").isEmpty());
   System.out.println("PASS: "+n+" project link ownership, history and candidate checks");
  }
 }

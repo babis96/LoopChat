@@ -33,3 +33,6 @@ Classic dynamic mode on a linked project now requests alternative authorized wor
 
 ## Retired chat cleanup candidate
 Enable the deletion checkbox before starting a linked dynamic project; after the first completed response in the new chat, cleanup attempts the visible sidebar's uniquely route-bound menu and matching confirmation dialog. No undocumented API, no replay after destructive click, no local history pruning without a positive service receipt. If UI or receipt is not recognized, keep local history and continue. Native mode remains manual. This adapter requires live device acceptance; mock guards do not certify the current ChatGPT DOM. Existing signing certificate unchanged.
+
+## Project pointer recovery (RC6)
+The project button, launch and Last chat use the project-specific active pointer or a journaled candidate requiring review. An exact two-sample handoff receipt is journaled before updating the project registry; repeating the transition is idempotent and cannot override a newer active route. A candidate observed after a click is a navigation hint only. Interrupted handoffs retain the old chat; no automatic replay or cross-project relinking. Older installs without a recorded candidate may require manually opening the correct recent conversation and accepting the Start binding prompt once.

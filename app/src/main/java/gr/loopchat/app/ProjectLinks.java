@@ -39,6 +39,22 @@ final class ProjectLinks {
   if(!owner(all,next).isEmpty()&&!owner(all,next).equals(name))return null;
   return link(all,name,ClassicBrowser.reopenUrl(next));
  }
+ /** A durable receipt can be applied twice, but never override a later explicit selection. */
+ static List<String> confirmedTransition(Map<String,List<String>> all,String name,String previous,String next){
+  List<String> history=all.get(name);
+  if(history==null||previous.equals(next)||ClassicBrowser.reopenUrl(previous).isEmpty()||ClassicBrowser.reopenUrl(next).isEmpty())return null;
+  if(active(history).equals(next)&&history.contains(previous)&&name.equals(owner(all,next)))return new ArrayList<>(history);
+  return transition(all,name,previous,next);
+ }
+ /** Pending candidate is navigation only. Never assign a route owned by another project. */
+ static String recoveryDestination(Map<String,List<String>> all,String name,String previous,String candidate){
+  List<String> history=all.get(name);
+  if(history==null||ClassicBrowser.reopenUrl(candidate).isEmpty()||candidate.equals(previous)||!history.contains(previous))return "";
+  String active=active(history);
+  if(active.equals(candidate)&&name.equals(owner(all,candidate)))return candidate;
+  if(!active.equals(previous)||!owner(all,candidate).isEmpty())return "";
+  return candidate;
+ }
  static List<String> retire(Map<String,List<String>> all,String name,String oldRoute,String activeRoute){
   List<String> history=all.get(name);if(history==null||oldRoute.equals(activeRoute)||!active(history).equals(activeRoute)||!history.contains(oldRoute)||!name.equals(owner(all,oldRoute)))return null;
   List<String> result=new ArrayList<>(history);result.remove(oldRoute);return result;

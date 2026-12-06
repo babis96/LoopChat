@@ -67,7 +67,7 @@ final class ProjectNotes {
  }
  /** Mirror an already recorded transition into local history only. No navigation or message action. */
  static synchronized boolean recordClassicTransition(Context c,String name,String previous,String next){
-  java.util.List<String> history=ProjectLinks.transition(links(c),name,previous,next);
+  java.util.List<String> history=ProjectLinks.confirmedTransition(links(c),name,previous,next);
   if(history==null)return false;
   return prefs(c).edit().putString("chatlinks:"+name,new JSONArray(history).toString()).commit();
  }

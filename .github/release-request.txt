@@ -1,1 +1,1 @@
-LoopChat 3.0-rc5-resilient versionCode 56; explicit project repair, renderer recovery, plain capacity banner; permanent certificate unchanged.
+LoopChat 3.0-rc6-project-pointer versionCode 57; journal-first verified handoff, idempotent project pointer and candidate navigation; permanent certificate unchanged.
