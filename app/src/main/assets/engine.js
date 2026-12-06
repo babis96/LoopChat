@@ -33,6 +33,17 @@ function decide(s,p,now,cfg){
     if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση αρχικής εργασίας");
     return out({...s,queueInitial:false,queueInitialSubmission:true,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision,sentUser:p.user,sentMatches:0,sentDocument:p.documentStamp,sentDynamic:true,modernSent:!!p.structure?.modernResponses,count:1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εγκεκριμένης αρχικής εργασίας");
   }
+  // A full-chat banner can replace the next assistant turn after submission.
+  // Never claim an uncertain old receipt, replay it, or delete its chat.
+  const interruptedCapacity=cfg.dynamic===true&&cfg.rollover===true&&cfg.dynamicRollover===true&&cfg.idleRollover===true&&!s.queueId&&!s.recoveryGuard&&p.conversationFull&&p.pairedCapacity===true&&p.documentReady&&p.documentStamp&&!p.busy&&!p.draft&&!p.error&&!p.alertUnconfirmed&&(s.pending||s.waitingNew||!p.complete);
+  if(!interruptedCapacity&&s.capacityAt)s={...s,capacityAt:0};
+  if(interruptedCapacity){
+    if(cfg.max>0&&s.count>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
+    const same=s.capacityAt>0&&now>=s.capacityAt&&s.capacityDocument===p.documentStamp&&s.capacityTurn===(p.turn||"")&&s.capacityRevision===(p.revision||"")&&s.capacityUser===(p.user||"");
+    if(!same)return out({...s,capacityAt:now,capacityDocument:p.documentStamp,capacityTurn:p.turn||"",capacityRevision:p.revision||"",capacityUser:p.user||""},"none","Όριο μήκους — επιβεβαίωση διακοπής");
+    if(now-s.capacityAt<8000)return out(s,"none","Όριο μήκους — επιβεβαίωση διακοπής");
+    return out({...s,handoffMode:"capacity-reconcile",handoffDocument:p.documentStamp,handoffTurn:p.turn||"",handoffRevision:p.revision||"",handoffUser:p.user||"",stableSince:0},"rollover","Όριο μήκους χωρίς νέα απάντηση — ασφαλής συνέχεια σε νέο chat");
+  }
   // A reloaded document may remount the previously submitted answer with a different DOM key.
   // Recovery never authorizes a send based on that old text, incomplete hydration or an uncertain receipt.
   if(s.recoveryGuard){

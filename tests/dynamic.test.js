@@ -121,3 +121,12 @@ let le=decide(s,lostEditor,100,ic);eq(le.action,'none');eq(le.state.running,true
 le=decide(le.state,lostEditor,120100,ic);eq(le.action,'rollover');eq(le.state.handoffMode,'idle');
 let restored=decide(s,lostEditor,100,ic);restored=decide(restored.state,{...lostEditor,editor:true},120100,ic);eq(restored.action,'none');eq(restored.state.idleAt,0);
 console.log(n+' dynamic, idle and cleanup assertions including missing editor PASS');
+
+// Device recording: capacity notice replaces the answer after a click. No fabricated receipt.
+const cap={...hp,pairedCapacity:true,complete:false,marker:'',nextPrompt:'',user:'u2'};
+const outstanding={...s,count:1,confirmed:0,lastConfirmedAttempt:0,waitingNew:true,pending:false,sentDynamic:true,operationStage:'CLICK_OBSERVED',sentTurn:cap.turn,sentRevision:cap.revision};
+let cr=decide(outstanding,cap,100,ic);eq(cr.action,'none');eq(cr.state.confirmed,0);
+cr=decide(cr.state,cap,8100,ic);eq(cr.action,'rollover');eq(cr.state.handoffMode,'capacity-reconcile');eq(cr.state.confirmed,0);eq(cr.state.count,1);
+for(const ob of [{busy:true},{draft:true},{error:true},{alertUnconfirmed:true},{pairedCapacity:false},{conversationFull:false},{documentReady:false}]){let z=decide(outstanding,{...cap,...ob},100,ic);z=decide(z.state,{...cap,...ob},8100,ic);eq(z.action==='rollover',false);}
+let cc=decide(outstanding,cap,100,ic);cc=decide(cc.state,{...cap,user:'u3'},8100,ic);eq(cc.action,'none');
+console.log(n+' dynamic assertions including interrupted capacity PASS');

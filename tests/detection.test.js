@@ -173,3 +173,7 @@ eq(ctx.sameAnswerForClick(revisionProbe,"id","r2"),false);
 eq(ctx.classify({id:"",testid:"send-button",label:"",title:"",type:"button"},false),0);
 eq(ctx.classify({id:"",testid:"send-button",label:"",title:"",type:"button"},true),4);
 console.log(n+" detection assertions PASS");
+
+eq(ctx.capacityBannerPair("You've reached the maximum length for this conversation, but you can keep talking by starting a new chat. Start new chat","Start new chat"),true);
+eq(ctx.capacityBannerPair("You've reached your usage limit. Try again tomorrow.","Start new chat"),false);
+eq(ctx.capacityBannerPair("You've reached the maximum length for this conversation.","Delete"),false);
