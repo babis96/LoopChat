@@ -148,5 +148,5 @@ const staleAttempt={...outstanding,sentTurn:'old-answer',sentRevision:'old-revis
 const staleView={...hp,conversationFull:false,pairedCapacity:false,documentStamp:'doc',turn:'old-answer',revision:'old-revision',user:'old-user',latestUserMatches:false,commandMatches:0,complete:true,marker:'TB_CONTINUE',nextPrompt:'Continue'};
 let sta=decide(staleAttempt,staleView,100,ic);eq(sta.action,'none');sta=decide(sta.state,staleView,120100,ic);eq(sta.action,'rollover');eq(sta.state.handoffMode,'recovery-reconcile');eq(sta.state.confirmed,0);
 for(const ob of [{busy:true},{draft:true},{error:true},{alertUnconfirmed:true},{documentReady:false}]){let z=decide(staleAttempt,{...staleView,...ob},100,ic);z=decide(z.state,{...staleView,...ob},120100,ic);eq(z.action==='rollover',false);}
-let changed=decide(staleAttempt,staleView,100,ic);changed=decide(changed.state,{...staleView,documentStamp:'other'},120100,ic);eq(changed.action,'none');
+let changedStale=decide(staleAttempt,staleView,100,ic);changedStale=decide(changedStale.state,{...staleView,documentStamp:'other'},120100,ic);eq(changedStale.action,'none');
 console.log(n+' dynamic assertions including stale-send reconciliation PASS');
