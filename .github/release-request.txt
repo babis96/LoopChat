@@ -1,1 +1,1 @@
-LoopChat 3.1.1 versionCode 62: repeated renderer backoff and two real renderer termination regression, unchanged certificate.
+LoopChat 3.1.2 versionCode 63: exact conversation-bound handoff receipt, safe read-only reveal, fresh-observation checks, paced renderer recovery; retain existing signing configuration.
