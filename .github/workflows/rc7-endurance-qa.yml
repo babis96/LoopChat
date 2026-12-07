@@ -1,4 +1,4 @@
-name: LoopChat RC9 endurance device QA
+name: LoopChat 3.1 Core device QA
 on:
   push:
     branches: [road-to-4.0]

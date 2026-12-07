@@ -1,1 +1,1 @@
-LoopChat RC9 versionCode 60: first-response evidence for fresh handoffs without recognized user bubble, recover renderer during ACK, permanent certificate unchanged.
+LoopChat 3.1 Core versionCode 61: reduced daily UI, authorized durable restart supervisor, no replay, permanent signing key unchanged.

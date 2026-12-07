@@ -69,6 +69,22 @@ public class SessionJournalTest {
   try{SessionJournal.reconciledDynamicState(saved,route,p,new JSONObject(p.toString()).put("turn","message:changed"));fail("Changed answer");}catch(IllegalArgumentException expected){}
   saved.getJSONObject("state").put("operationStage","PREPARED");assertFalse(SessionJournal.dynamicReviewable(saved,route));
  }
+ @Test public void supervisorRestartsOnlyAuthorizedActiveSameProject()throws Exception{
+  JSONObject s=state(0,false).put("resumeAuthorized",true).put("configDynamic",true).put("configRollover",true).put("configDuration",0);
+  assertTrue(journal.save("supervisor","/c/qa",s,0,0,"SESSION_START",true));JSONObject saved=journal.load();long now=saved.optLong("updated");
+  assertTrue(SessionSupervisor.authorized(saved,"QA",now));assertFalse(SessionSupervisor.authorized(saved,"other",now));assertFalse(SessionSupervisor.authorized(saved,"QA",now+SessionSupervisor.MAX_REOPEN_AGE+1));
+  assertTrue(journal.save("supervisor","/c/qa",s,0,0,"STOP: manual",false));assertFalse(SessionSupervisor.authorized(journal.load(),"QA",System.currentTimeMillis()));
+  for(String key:new String[]{"resumeAuthorized","configDynamic","configRollover"}){JSONObject off=new JSONObject(s.toString()).put(key,false);assertTrue(journal.save("supervisor","/c/qa",off,0,0,"START",true));assertFalse(SessionSupervisor.authorized(journal.load(),"QA",System.currentTimeMillis()));}
+  assertTrue(journal.save("supervisor","/c/qa",s.put("configDuration",30),0,0,"START",true));assertFalse(SessionSupervisor.authorized(journal.load(),"QA",System.currentTimeMillis()));
+ }
+ @Test public void supervisorHandoffRequiresDurableAnchorAndStableReply()throws Exception{
+  JSONObject s=state(4,false).put("configDynamic",true).put("handoffClickRequested",true).put("handoffClickObserved",true).put("handoffCandidate","/c/qa-new").put("handoffAnchorRoute","/c/qa-new").put("handoffAnchorTurn","message:new");
+  assertTrue(journal.save("handoff","/c/qa-old",s,0,3,"HANDOFF_RESPONSE_ANCHOR",true));JSONObject saved=journal.load();
+  JSONObject p=completedReview().put("route","/c/qa-new").put("lastAssistant",true).put("assistantCount",1).put("turnCount",1);
+  assertTrue(SessionSupervisor.handoffProof(saved,"/c/qa-new",p));assertFalse(SessionSupervisor.handoffProof(saved,"/c/qa-new",new JSONObject(p.toString()).put("turn","message:foreign")));assertFalse(SessionSupervisor.handoffProof(saved,"/c/qa-new",new JSONObject(p.toString()).put("turnCount",3)));assertFalse(SessionSupervisor.handoffProof(saved,"/c/qa-new",new JSONObject(p.toString()).put("draft",true)));
+  assertTrue(SessionSupervisor.same(p,new JSONObject(p.toString())));assertFalse(SessionSupervisor.same(p,new JSONObject(p.toString()).put("revision","other")));
+  assertFalse(SessionSupervisor.mayRetryDriver(RuntimeState.Phase.AUTO_CLICK));assertFalse(SessionSupervisor.mayRetryDriver(RuntimeState.Phase.HANDOFF_FILL));assertTrue(SessionSupervisor.mayRetryDriver(RuntimeState.Phase.HANDOFF_ACK_INSPECT));
+ }
  @Test public void testCommandFingerprint(){assertEquals(SessionJournal.digest("test"),SessionJournal.digest("test"));assertFalse(SessionJournal.digest("test").equals(SessionJournal.digest("other")));}
 
  @Test public void testQueueDueAndDone()throws Exception{

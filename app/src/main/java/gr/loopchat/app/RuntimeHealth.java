@@ -3,7 +3,7 @@ import org.json.JSONObject;
 
 /** Bounded, local session metrics. No text, URLs, credentials or execution authority. */
 final class RuntimeHealth {
- enum Event { DRIVER_GAP, NETWORK_WAIT, NETWORK_RESTORED, MEMORY_PRESSURE, READ_RETRY, RECOVERY, RENDERER_LOSS }
+ enum Event { DRIVER_GAP, NETWORK_WAIT, NETWORK_RESTORED, MEMORY_PRESSURE, READ_RETRY, RECOVERY, RENDERER_LOSS, DRIVER_EXCEPTION }
  static final String KEY="runtimeHealth";
  static void record(JSONObject state,Event event){
   JSONObject h=state.optJSONObject(KEY);

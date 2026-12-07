@@ -16,7 +16,7 @@ public class LoopService extends Service {
   MainActivity a=owner.get();
   if(a==null||!a.serviceWork()||a.epoch!=session||!a.backgroundRequested||!runningFor(session)){stopSelf();return;}
   if(!ensureLease(a))return;
-  try{a.driveTick();}catch(RuntimeException e){a.stop("Σφάλμα παρακολούθησης — ασφαλής παύση χωρίς επανάληψη");stopSelf();return;}
+  try{a.driveTick();}catch(RuntimeException e){a.driverFault();if(!a.active()){stopSelf();return;}}
   leaseHandler.removeCallbacks(this);
   if(a.serviceWork()&&a.epoch==session&&runningFor(session)){if(!a.active()&&a.batchActive())updateNotice("Σειρά ΤΒ — μετάβαση έργου χωρίς αποστολή");else if(a.recoveryLoading)updateNotice("Ανάκτηση προβολής — χωρίς επανάληψη αποστολής");else if(a.state.optBoolean("recoveryGuard"))updateNotice("Αναμονή επιβεβαίωσης μετά την ανάκτηση");else if(a.idleBlocksNetwork())updateNotice("Doze — αναμονή διαθέσιμου δικτύου");else if(a.connectivity.offline())updateNotice("Χωρίς δίκτυο — αναμονή");else if(!a.memoryGate.waiting()&&a.rendererUnresponsiveAt<0)updateNotice("Επιβεβαιωμένες αποστολές: "+a.state.optInt("confirmed")+" / "+a.state.optInt("count"));leaseHandler.postDelayed(this,a.driverInterval());}
  }};

@@ -58,14 +58,16 @@ function decide(s,p,now,cfg){
     const acked=!s.pending&&s.count>0&&s.confirmed===s.count&&s.lastConfirmedAttempt===s.count;
     const newReceipt=s.count>0&&s.confirmed===s.count-1&&["CLICK_OBSERVED","CLICK_REQUESTED"].includes(s.operationStage)&&exact&&p.user!==s.sentUser&&p.commandMatches>(s.sentMatches||0);
     const initial=s.count===0&&!s.pending&&!s.waitingNew&&validTurn&&!!s.recoveryUser&&p.user===s.recoveryUser&&!String(p.user).startsWith("mounted:")&&((p.turn!==s.recoveryTurn||p.revision!==s.recoveryRevision)||s.recoverySawBusy!==true);
-    const proof=p.complete&&distinctAnswer&&(initial||(acked&&exact)||(newReceipt));
+    const priorObserved=!!s.receiptCandidateTurn&&s.receiptCandidateTurn===p.turn&&!!s.receiptCandidateRevision&&s.receiptCandidateRevision===p.revision&&s.operationStage==="CLICK_OBSERVED"&&!p.user&&!p.commandMatches&&s.count>0&&s.confirmed===s.count-1;
+    const proof=p.complete&&distinctAnswer&&(initial||(acked&&exact)||(newReceipt)||priorObserved);
     const same=s.recoveryAt>0&&now>=s.recoveryAt&&s.recoveryCandidateDoc===p.documentStamp&&s.recoveryCandidateTurn===(p.turn||"")&&s.recoveryCandidateRev===(p.revision||"")&&s.recoveryCandidateUser===(p.user||"")&&s.recoveryCandidateProof===proof;
     if(!same)return out({...s,recoveryAt:now,recoveryCandidateDoc:p.documentStamp,recoveryCandidateTurn:p.turn||"",recoveryCandidateRev:p.revision||"",recoveryCandidateUser:p.user||"",recoveryCandidateProof:proof},"none","Ανάκτηση WebView — επιβεβαίωση κατάστασης");
     if(proof&&now-s.recoveryAt>=8000){
      s={...s,recoveryGuard:false,projectRendererRecovery:false,initialRecovery:false,stableSince:0,pending:false,waitingNew:false};
-     if(newReceipt)s={...s,confirmed:s.count,lastConfirmedAttempt:s.count,operationStage:"ACK_OBSERVED",receiptEvidence:"renderer_exact_user"};
+     if(newReceipt||priorObserved)s={...s,confirmed:s.count,lastConfirmedAttempt:s.count,operationStage:"ACK_OBSERVED",receiptEvidence:newReceipt?"renderer_exact_user":"renderer_anchored_response"};
      return out(s,"none","Ανάκτηση WebView — επιβεβαιώθηκε νέα απάντηση");
     }
+    if(p.complete&&p.marker==="TB_COMPLETE"&&!proof&&now-s.recoveryAt>=8000)return out({...s,running:false},"none","Ανάκτηση: ολοκλήρωση χωρίς ασφαλή παραλαβή — έλεγξε τη συνεδρία");
     const settled=(validTurn&&p.complete)||(p.conversationFull&&(p.pairedCapacity||p.directCapacity));
     if(authorized&&settled&&now-s.recoveryAt>=(p.conversationFull?8000:120000)){
      if(cfg.max>0&&s.count+(s.retiredUnconfirmed||0)>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");
