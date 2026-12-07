@@ -212,6 +212,47 @@ public class ScreenOffTest {
   }
  }
 
+ @Test public void testSupervisorRestoresActiveActivityAfterRecreation()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   final String name="QA Core "+SessionJournal.newId(),route="/c/qa-core-recreate",url="https://chatgpt.com"+route;
+   final String page=FIXTURE.replace("data-chatgpt-selection-message-id=\'qa-first\'","style=\'white-space:pre-wrap\' data-chatgpt-selection-message-id=\'qa-first\'").replace("TB_CONTINUE</p>","Result\nTB_NEXT_PROMPT_BEGIN\nVerify restored project.\nTB_NEXT_PROMPT_END\nTB_CONTINUE</p>");
+   final String busyPage=page.replace("</body>","<button data-testid='stop-button'>Stop generating</button></body>");
+   android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE);
+   String oldProject=projects.getString("current","LoopChat");
+   AtomicReference<String> id=new AtomicReference<>("");
+   try{
+    ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();
+     assertTrue(ProjectNotes.createLinkedClassic(activity,name,url));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
+     activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.autoRecover.setChecked(true);activity.autoRollover.setChecked(true);activity.durationMinutes=0;
+     installSupervisorFixture(url,busyPage);
+    });
+    waitFor("Original view ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+    assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    ui(()->activity.begin());waitFor("Authorized session running",15000,()->activity.active()&&activity.backgroundAllowed()&&activity.resumeIntent);
+    ui(()->{id.set(activity.sessionId);assertTrue(activity.journal.load().optBoolean("active"));assertTrue(activity.journal.load().optJSONObject("state").optBoolean("resumeAuthorized"));});
+    assertEquals("0",eval("window.qaSends"));
+    scenario.recreate();scenario.onActivity(a->{activity=a;assertEquals(id.get(),activity.launchResumeId);installSupervisorFixture(url,page);});
+    waitFor("Restored view ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+    assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    // The test does not call Start again.
+    waitFor("Supervisor restored and completed exactly one send",100000,()->!activity.active()&&id.get().equals(activity.journal.load().optString("id"))&&activity.journal.load().optJSONObject("state").optInt("confirmed")==1);
+    assertEquals("1",eval("window.qaSends"));
+    ui(()->{assertTrue(activity.journal.history().contains("SUPERVISOR_RESUME"));assertEquals("COMPLETED",activity.state.optString("phase"));assertFalse(activity.journal.load().optBoolean("active"));assertFalse(activity.journal.load().optJSONObject("state").optBoolean("resumeAuthorized"));});
+    android.util.Log.i("LoopChatQA","SUPERVISOR_ACTIVITY_RECREATION_PASS");
+   }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
+  }
+ }
+ private void installSupervisorFixture(String url,String page){
+  activity.web.stopLoading();android.webkit.WebViewClient production=activity.web.getWebViewClient();
+  activity.web.setWebViewClient(new android.webkit.WebViewClient(){
+   @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView v,android.webkit.WebResourceRequest r){byte[] bytes=(r.isForMainFrame()&&url.equals(r.getUrl().toString())?page:"").getBytes(java.nio.charset.StandardCharsets.UTF_8);return new android.webkit.WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream(bytes));}
+   @Override public void onPageStarted(android.webkit.WebView v,String u,android.graphics.Bitmap icon){production.onPageStarted(v,u,icon);}
+   @Override public void onPageFinished(android.webkit.WebView v,String u){production.onPageFinished(v,u);}
+   @Override public void doUpdateVisitedHistory(android.webkit.WebView v,String u,boolean reload){production.doUpdateVisitedHistory(v,u,reload);}
+   @Override public void onReceivedError(android.webkit.WebView v,android.webkit.WebResourceRequest r,android.webkit.WebResourceError e){production.onReceivedError(v,r,e);}
+  });activity.web.loadUrl(url);
+ }
  @Test public void testDynamicFullChatHandoffUpdatesProjectLink()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);

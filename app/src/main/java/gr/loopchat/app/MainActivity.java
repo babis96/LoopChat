@@ -893,7 +893,7 @@ public class MainActivity extends Activity {
     }
     launchResumeId="";launchObservation=null;supervisorStarting=true;supervisorProven=proven;try{startSession(ready);}finally{supervisorStarting=false;supervisorProven=false;}
     if(!active())status.setText("Η συνεδρία διατηρήθηκε — πάτησε Έναρξη μετά τον έλεγχο");
-   }catch(RuntimeException ex){abandonLaunch("Αδυναμία ασφαλούς ανάκτησης — καμία νέα αποστολή");}
+   }catch(Exception ex){abandonLaunch("Αδυναμία ασφαλούς ανάκτησης — καμία νέα αποστολή");}
   });
  }
  final Runnable supervisorTicker=new Runnable(){public void run(){if(destroying)return;try{supervise();}catch(RuntimeException e){abandonLaunch("Αδυναμία εποπτείας ανάκτησης");}if(!destroying)h.postDelayed(this,10000);}};
