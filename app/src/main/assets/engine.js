@@ -48,6 +48,9 @@ function decide(s,p,now,cfg){
     if(now-s.capacityAt<8000)return out(s,"none","Όριο μήκους — επιβεβαίωση διακοπής");
     return out({...s,handoffMode:"capacity-reconcile",handoffDocument:p.documentStamp,handoffTurn:p.turn||"",handoffRevision:p.revision||"",handoffUser:p.user||"",stableSince:0},"rollover","Όριο μήκους χωρίς νέα απάντηση — ασφαλής συνέχεια σε νέο chat");
   }
+  // A live new assistant identity can survive renderer recreation even if the user bubble is absent.
+  const liveAnchor=!s.recoveryGuard&&s.sentDynamic===true&&(s.pending||s.waitingNew)&&s.operationStage==="CLICK_OBSERVED"&&s.count>0&&s.confirmed===s.count-1&&!!s.sentDocument&&p.documentStamp===s.sentDocument&&p.documentReady===true&&!!s.sentTurn&&!!s.sentRevision&&!!p.turn&&!String(p.turn).startsWith("mounted:")&&p.turn!==s.sentTurn&&!!p.revision&&p.revision!==s.sentRevision&&!p.user&&!p.commandMatches&&!p.draft&&!!p.structure?.modernResponses&&p.structure?.lastRole==="assistant"&&(p.busy||p.complete);
+  if(liveAnchor&&!s.liveResponseTurn)s={...s,liveResponseTurn:p.turn,liveResponseDocument:p.documentStamp};
   // A recreated renderer may have died between fill and click. Never replay that attempt.
   if(s.recoveryGuard&&s.projectRendererRecovery){
     if(!p.documentReady||!p.documentStamp||p.documentStamp===s.recoveryDocument||p.busy||p.draft||p.error||p.alertUnconfirmed)return out({...s,recoveryAt:0,stableSince:0},"none","Ανάκτηση WebView — αναμονή ασφαλούς προβολής");
@@ -59,12 +62,13 @@ function decide(s,p,now,cfg){
     const newReceipt=s.count>0&&s.confirmed===s.count-1&&["CLICK_OBSERVED","CLICK_REQUESTED"].includes(s.operationStage)&&exact&&p.user!==s.sentUser&&p.commandMatches>(s.sentMatches||0);
     const initial=s.count===0&&!s.pending&&!s.waitingNew&&validTurn&&!!s.recoveryUser&&p.user===s.recoveryUser&&!String(p.user).startsWith("mounted:")&&((p.turn!==s.recoveryTurn||p.revision!==s.recoveryRevision)||s.recoverySawBusy!==true);
     const priorObserved=!!s.receiptCandidateTurn&&s.receiptCandidateTurn===p.turn&&!!s.receiptCandidateRevision&&s.receiptCandidateRevision===p.revision&&s.operationStage==="CLICK_OBSERVED"&&!p.user&&!p.commandMatches&&s.count>0&&s.confirmed===s.count-1;
-    const proof=p.complete&&distinctAnswer&&(initial||(acked&&exact)||(newReceipt)||priorObserved);
+    const liveObserved=!!s.liveResponseTurn&&s.liveResponseTurn===p.turn&&!!s.liveResponseDocument&&s.liveResponseDocument===s.sentDocument&&s.operationStage==="CLICK_OBSERVED"&&!p.user&&!p.commandMatches&&s.count>0&&s.confirmed===s.count-1&&!!p.structure?.modernResponses&&p.structure?.lastRole==="assistant";
+    const proof=p.complete&&distinctAnswer&&(initial||(acked&&exact)||(newReceipt)||priorObserved||liveObserved);
     const same=s.recoveryAt>0&&now>=s.recoveryAt&&s.recoveryCandidateDoc===p.documentStamp&&s.recoveryCandidateTurn===(p.turn||"")&&s.recoveryCandidateRev===(p.revision||"")&&s.recoveryCandidateUser===(p.user||"")&&s.recoveryCandidateProof===proof;
     if(!same)return out({...s,recoveryAt:now,recoveryCandidateDoc:p.documentStamp,recoveryCandidateTurn:p.turn||"",recoveryCandidateRev:p.revision||"",recoveryCandidateUser:p.user||"",recoveryCandidateProof:proof},"none","Ανάκτηση WebView — επιβεβαίωση κατάστασης");
     if(proof&&now-s.recoveryAt>=8000){
      s={...s,recoveryGuard:false,projectRendererRecovery:false,initialRecovery:false,stableSince:0,pending:false,waitingNew:false};
-     if(newReceipt||priorObserved)s={...s,confirmed:s.count,lastConfirmedAttempt:s.count,operationStage:"ACK_OBSERVED",receiptEvidence:newReceipt?"renderer_exact_user":"renderer_anchored_response"};
+     if(newReceipt||priorObserved||liveObserved)s={...s,confirmed:s.count,lastConfirmedAttempt:s.count,operationStage:"ACK_OBSERVED",receiptEvidence:newReceipt?"renderer_exact_user":"renderer_anchored_response"};
      return out(s,"none","Ανάκτηση WebView — επιβεβαιώθηκε νέα απάντηση");
     }
     if(p.complete&&p.marker==="TB_COMPLETE"&&!proof&&now-s.recoveryAt>=8000)return out({...s,running:false},"none","Ανάκτηση: ολοκλήρωση χωρίς ασφαλή παραλαβή — έλεγξε τη συνεδρία");
@@ -215,6 +219,6 @@ function decide(s,p,now,cfg){
   if(cfg.dynamic===true&&(typeof p.nextPrompt!=="string"||!p.nextPrompt.trim()||p.nextPrompt.length>8000))return out({...s,running:false},"none","Δυναμικός ΤΒ: λείπει έγκυρο επόμενο prompt");
   if(s.lastKey!==p.turn||s.lastRevision!==(p.revision||"")||!s.stableSince)return out({...s,lastKey:p.turn,lastRevision:p.revision||"",stableSince:now},"none","Επιβεβαίωση σταθερής κατάστασης");
   if(now-s.stableSince<cfg.delay)return out(s,"none","Επιβεβαίωση σταθερής κατάστασης");
-  return out({...s,queueInitialSubmission:false,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",recoverySawBusy:false,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,sentDocument:p.documentStamp||"",receiptCandidateTurn:"",receiptCandidateRevision:"",receiptCandidateAt:0,sentDynamic:cfg.dynamic===true,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
+  return out({...s,queueInitialSubmission:false,recoveryGuard:false,initialRecovery:false,recoveryDocument:"",recoveryUser:"",recoveryTurn:"",recoveryRevision:"",recoverySawBusy:false,pending:true,waitingNew:false,sentAt:now,sentTurn:p.turn,sentRevision:p.revision||"",sentUser:p.user,sentMatches:p.commandMatches??0,sentDocument:p.documentStamp||"",receiptCandidateTurn:"",receiptCandidateRevision:"",receiptCandidateAt:0,liveResponseTurn:"",liveResponseDocument:"",sentDynamic:cfg.dynamic===true,modernSent:!!p.structure?.modernResponses,count:s.count+1,operationStage:"PREPARED",stableSince:0},"send","Αποστολή εντολής");
 }
 if(typeof module!=='undefined'){module.exports=decide;module.exports.unsubmittedReservation=unsubmittedReservation;}

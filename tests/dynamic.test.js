@@ -155,3 +155,14 @@ const reserve={...outstanding,operationStage:'PREPARED',count:3,confirmed:2,pend
 const rolled=decide.unsubmittedReservation(reserve);eq(rolled.count,2);eq(rolled.confirmed,2);eq(rolled.pending,false);eq(rolled.operationStage,'NOT_SUBMITTED');eq(rolled.stableSince,0);
 for(const ob of [{operationStage:'CLICK_REQUESTED'},{operationStage:'CLICK_OBSERVED'},{queueId:'q'},{queueInitialSubmission:true},{count:4}])eq(decide.unsubmittedReservation({...reserve,...ob}),null);
 console.log(n+' dynamic assertions including pre-click reservations PASS');
+
+// A second renderer death while reconciliation is pending must preserve the original live identity.
+const liveState={...outstanding,sentTurn:'old-answer',sentRevision:'old-rev',sentDocument:'original-doc',sentUser:'',sentMatches:0};
+const livePage={...hp,conversationFull:false,documentStamp:'original-doc',turn:'message:live-new',revision:'partial',user:'',commandMatches:0,latestUserMatches:false,complete:false,busy:true,structure:{modernResponses:2,lastRole:'assistant'}};
+let anchored=decide(liveState,livePage,100,ic);eq(anchored.state.liveResponseTurn,'message:live-new');eq(anchored.state.confirmed,0);eq(anchored.action,'none');
+let again={...anchored.state,recoveryGuard:true,projectRendererRecovery:true,recoveryDocument:'second-doc',recoveryAt:0};
+const finalPage={...livePage,documentStamp:'third-doc',revision:'finished',busy:false,complete:true,marker:'TB_CONTINUE',nextPrompt:'Continue'};
+let done=decide(again,finalPage,1000,ic);eq(done.action,'none');done=decide(done.state,finalPage,9000,ic);eq(done.state.confirmed,1);eq(done.state.recoveryGuard,false);eq(done.state.receiptEvidence,'renderer_anchored_response');eq(done.action,'none');
+for(const ob of [{turn:'message:other'},{user:'message:foreign',commandMatches:0},{structure:{modernResponses:2,lastRole:'user'}},{busy:true,complete:false},{draft:true}]){let z=decide(again,{...finalPage,...ob},1000,ic);z=decide(z.state,{...finalPage,...ob},9000,ic);eq(z.state.confirmed,0);eq(z.action==='send',false);}
+for(const ob of [{documentStamp:'other-doc'},{turn:'mounted:2'},{user:'message:foreign'},{structure:{modernResponses:0,lastRole:'assistant'}}])eq(!!decide(liveState,{...livePage,...ob},100,ic).state.liveResponseTurn,false);
+console.log(n+' dynamic assertions including repeated renderer recovery PASS');

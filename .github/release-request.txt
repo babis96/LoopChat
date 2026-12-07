@@ -1,1 +1,1 @@
-LoopChat 3.1 Core versionCode 61: compile correction and real Activity recreation regression; same permanent signature.
+LoopChat 3.1.1 versionCode 62; repeated dead renderer recovery with backoff and stable response anchor; same permanent certificate.

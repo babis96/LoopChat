@@ -5,8 +5,15 @@ import java.util.ArrayDeque;
 final class NightRecovery {
  static final long STALE_MS=15*60*1000L, HUNG_MS=180000L, WINDOW_MS=60*60*1000L, COOLDOWN_MS=5*60*1000L, LOAD_TIMEOUT_MS=120000L;
  private final ArrayDeque<Long> reloads=new ArrayDeque<>(), recreates=new ArrayDeque<>();
- private int lastReloadAttempt=-1;
- void reset(){reloads.clear();recreates.clear();lastReloadAttempt=-1;}
+ private int lastReloadAttempt=-1,deadStreak=0;private long lastDeadAt=-1;
+ void reset(){reloads.clear();recreates.clear();lastReloadAttempt=-1;deadStreak=0;lastDeadAt=-1;}
+ /** A dead renderer cannot be kept alive by a voluntary-reload cooldown. Pace read-only recreation instead. */
+ long deadRendererDelay(long now){
+  if(lastDeadAt<0||now<lastDeadAt||now-lastDeadAt>=COOLDOWN_MS)deadStreak=0;
+  lastDeadAt=now;deadStreak=Math.min(8,deadStreak+1);
+  return Math.min(120000L,1000L<<(deadStreak-1));
+ }
+ int deadRendererStreak(){return deadStreak;}
  private boolean room(ArrayDeque<Long> q,long now,int cap){
   while(!q.isEmpty()&&now-q.peekFirst()>=WINDOW_MS)q.removeFirst();
   return q.size()<cap&&(q.isEmpty()||now-q.peekLast()>=COOLDOWN_MS);

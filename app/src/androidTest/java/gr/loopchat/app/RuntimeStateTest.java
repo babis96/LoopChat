@@ -200,6 +200,13 @@ public class RuntimeStateTest {
   assertFalse(NightRecovery.safe(true,true,true,false,0,1,1,0));
   assertFalse(NightRecovery.safe(true,true,true,false,0,0,0,0));
  }
+ @Test public void deadRendererRecoveryIsIndependentOfVoluntaryCooldown(){
+  NightRecovery n=new NightRecovery();long t=1000000;
+  assertTrue(n.recreate(t));assertFalse(n.recreate(t+1));
+  assertEquals(1000L,n.deadRendererDelay(t));assertEquals(2000L,n.deadRendererDelay(t+10000));assertEquals(4000L,n.deadRendererDelay(t+20000));
+  for(int i=0;i<20;i++)assertTrue(n.deadRendererDelay(t+21000+i*1000)<=120000L);
+  assertEquals(120000L,n.deadRendererDelay(t+50000));assertEquals(1000L,n.deadRendererDelay(t+350000));assertEquals(1,n.deadRendererStreak());
+ }
  @Test public void nightRecoveryBudget(){
   NightRecovery n=new NightRecovery();long t=1000000;
   assertFalse(n.reload(1,899999,t));assertTrue(n.reload(1,900000,t));
