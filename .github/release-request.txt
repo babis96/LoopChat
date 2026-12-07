@@ -1,1 +1,1 @@
-LoopChat 3.1.1 versionCode 62; repeated dead renderer recovery with backoff and stable response anchor; same permanent certificate.
+LoopChat 3.1.1 versionCode 62: repeated renderer backoff and two real renderer termination regression, unchanged certificate.

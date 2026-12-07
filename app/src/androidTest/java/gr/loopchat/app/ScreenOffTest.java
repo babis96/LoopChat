@@ -212,6 +212,39 @@ public class ScreenOffTest {
   }
  }
 
+ @Test public void testLinkedSessionSurvivesTwoRendererDeathsWithoutReplay()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   final String name="QA Repeat Renderer "+SessionJournal.newId(),route="/c/qa-repeat-renderer",url="https://chatgpt.com"+route;
+   final String page=FIXTURE.replace("data-chatgpt-selection-message-id='qa-first'","style='white-space:pre-wrap' data-chatgpt-selection-message-id='qa-first'").replace("TB_CONTINUE</p>","Result\nTB_NEXT_PROMPT_BEGIN\nVerify one task.\nTB_NEXT_PROMPT_END\nTB_CONTINUE</p>").replace("p.innerText='TB_COMPLETE';","p.innerText='Working';const b=document.createElement('button');b.setAttribute('data-testid','stop-button');b.innerText='Stop generating';document.body.appendChild(b);");
+   final String busyPage=FIXTURE.replace("qa-first","qa-next").replace("TB_CONTINUE</p>","Working</p>").replace("</body>","<button data-testid='stop-button'>Stop generating</button></body>");
+   android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE);
+   String oldProject=projects.getString("current","LoopChat");
+   try{
+    ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();
+     assertTrue(ProjectNotes.createLinkedClassic(activity,name,url));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
+     activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(false);activity.autoRecover.setChecked(true);activity.autoRollover.setChecked(true);activity.durationMinutes=0;
+     installSupervisorFixture(url,page);
+    });
+    waitFor("Original view ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+    assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    ui(()->activity.begin());
+    waitFor("One observed click and live response anchor",45000,()->activity.active()&&activity.state.optInt("count")==1&&"CLICK_OBSERVED".equals(activity.state.optString("operationStage"))&&!activity.state.optString("liveResponseTurn").isEmpty());
+    assertEquals("1",eval("window.qaSends"));
+    shell("svc wifi disable");shell("svc data disable");waitFor("Offline fixture",30000,()->!activity.networkAvailable());
+    for(int i=1;i<=2;i++){
+     final int expected=i;android.webkit.WebView old=activity.web;
+     ui(()->{android.webkit.WebViewRenderProcess process=old.getWebViewRenderProcess();assertNotNull(process);assertTrue(process.terminate());});
+     waitFor("Replacement renderer "+i,35000,()->activity.web!=null&&activity.web!=old&&activity.active()&&activity.recoveryCount==expected&&activity.state.optBoolean("recoveryGuard"));
+     ui(()->{assertEquals(1,activity.state.optInt("count"));assertEquals(0,activity.state.optInt("confirmed"));assertFalse(activity.state.optString("liveResponseTurn").isEmpty());assertEquals(expected,RuntimeHealth.count(activity.state,RuntimeHealth.Event.RENDERER_LOSS));installSupervisorFixture(url,busyPage);});
+     waitFor("Offline replacement route "+i,30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+     assertEquals("0",eval("window.qaSends"));
+    }
+    ui(()->{assertTrue(activity.active());assertTrue(activity.journal.history().contains("RENDERER_RECREATE_WAIT"));activity.stop("QA ended");activity.web.stopLoading();});
+    android.util.Log.i("LoopChatQA","REPEATED_RENDERER_NO_REPLAY_PASS");
+   }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);activity.background.setChecked(true);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});shell("svc wifi enable");shell("svc data enable");}
+  }
+ }
  @Test public void testSupervisorRestoresActiveActivityAfterRecreation()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);
@@ -251,6 +284,7 @@ public class ScreenOffTest {
    @Override public void onPageFinished(android.webkit.WebView v,String u){production.onPageFinished(v,u);}
    @Override public void doUpdateVisitedHistory(android.webkit.WebView v,String u,boolean reload){production.doUpdateVisitedHistory(v,u,reload);}
    @Override public void onReceivedError(android.webkit.WebView v,android.webkit.WebResourceRequest r,android.webkit.WebResourceError e){production.onReceivedError(v,r,e);}
+   @Override public boolean onRenderProcessGone(android.webkit.WebView v,android.webkit.RenderProcessGoneDetail d){return production.onRenderProcessGone(v,d);}
   });activity.web.loadUrl(url);
  }
  @Test public void testDynamicFullChatHandoffUpdatesProjectLink()throws Exception{
