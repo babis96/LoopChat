@@ -54,6 +54,24 @@ public final class ClassicBrowserTest {
   for(int i=0;i<6;i++)check(t.observe("/c/new"+i,"/c/old",true)==ClassicBrowser.HandoffTarget.Observation.NEW);
   check(t.observe("/c/overflow","/c/old",true)==ClassicBrowser.HandoffTarget.Observation.REJECT);
   t.reset();check(t.observe("/c/final","/c/old",true)==ClassicBrowser.HandoffTarget.Observation.NEW);
+  String old="/c/source";
+  check(ClassicBrowser.ackRoute("https://chatgpt.com/c/source",old,false)==ClassicBrowser.AckRoute.SOURCE);
+  check(ClassicBrowser.ackRoute("https://chatgpt.com/",old,false)==ClassicBrowser.AckRoute.HOME);
+  check(ClassicBrowser.ackRoute("https://chatgpt.com/c/final",old,true)==ClassicBrowser.AckRoute.FRESH);
+  check(ClassicBrowser.ackRoute("https://chatgpt.com/c/other",old,false)==ClassicBrowser.AckRoute.OWNED);
+  check(ClassicBrowser.ackRoute("https://chatgpt.com/g/temporary",old,false)==ClassicBrowser.AckRoute.UNRESOLVED);
+  check(ClassicBrowser.ackRoute("https://chatgpt.com/share/example",old,false)==ClassicBrowser.AckRoute.UNSAFE);
+  check(ClassicBrowser.ackRoute("https://chatgpt.com/auth/login",old,false)==ClassicBrowser.AckRoute.UNSAFE);
+  check(ClassicBrowser.ackRoute("https://evil.test/c/final",old,true)==ClassicBrowser.AckRoute.UNSAFE);
+  check(ClassicBrowser.ackRoute("https://x@chatgpt.com/c/final",old,true)==ClassicBrowser.AckRoute.UNSAFE);
+  check(ClassicBrowser.ackRoute("about:blank",old,false)==ClassicBrowser.AckRoute.UNRESOLVED);
+  check(ClassicBrowser.ackRoute(null,old,false)==ClassicBrowser.AckRoute.UNRESOLVED);
+  check(ClassicBrowser.ackWaitOnly(ClassicBrowser.AckRoute.SOURCE));
+  check(ClassicBrowser.ackWaitOnly(ClassicBrowser.AckRoute.UNRESOLVED));
+  check(ClassicBrowser.ackWaitOnly(ClassicBrowser.AckRoute.HOME));
+  check(!ClassicBrowser.ackWaitOnly(ClassicBrowser.AckRoute.FRESH));
+  check(!ClassicBrowser.ackWaitOnly(ClassicBrowser.AckRoute.OWNED));
+  check(!ClassicBrowser.ackWaitOnly(ClassicBrowser.AckRoute.UNSAFE));
   System.out.println("PASS: "+n+" classic browser navigation, manual reset and compact controls checks");
  }
 }

@@ -20,6 +20,24 @@ final class ClassicBrowser {
   if(url==null||url.length()>2048)return "";
   try{URI u=new URI(url);return "https".equals(u.getScheme())&&"chatgpt.com".equals(u.getRawAuthority())&&(u.getRawPath().isEmpty()||"/".equals(u.getRawPath()))?"/":"";}catch(URISyntaxException ex){return "";}
  }
+ /** A post-click route may be unsettled; only a fresh canonical chat can supply a receipt.
+  * Unknown same-origin paths are wait-only, never navigation or send authorization.
+  */
+ enum AckRoute { HOME, SOURCE, FRESH, OWNED, UNRESOLVED, UNSAFE }
+ static AckRoute ackRoute(String url,String source,boolean fresh){
+  String route=pageRoute(url);
+  if("/".equals(route))return AckRoute.HOME;
+  if(!route.isEmpty())return route.equals(source)?AckRoute.SOURCE:fresh?AckRoute.FRESH:AckRoute.OWNED;
+  if(url==null||url.isEmpty()||"about:blank".equals(url))return AckRoute.UNRESOLVED;
+  if(url.length()>2048)return AckRoute.UNSAFE;
+  try{
+   URI u=new URI(url);if(!"https".equals(u.getScheme())||!"chatgpt.com".equals(u.getRawAuthority()))return AckRoute.UNSAFE;
+   String p=u.getRawPath();if(p==null)return AckRoute.UNSAFE;
+   if(p.matches("(?i)/(?:auth|login|logout|signup|share|settings|account|api)(?:/.*)?"))return AckRoute.UNSAFE;
+   return AckRoute.UNRESOLVED;
+  }catch(URISyntaxException ex){return AckRoute.UNSAFE;}
+ }
+ static boolean ackWaitOnly(AckRoute route){return route==AckRoute.HOME||route==AckRoute.SOURCE||route==AckRoute.UNRESOLVED;}
  /** SPA provisional IDs are navigation hints, not delivery evidence. */
  static final class HandoffTarget {
   enum Observation { NEW, SAME, HOME, REJECT }

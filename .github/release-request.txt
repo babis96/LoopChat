@@ -1,1 +1,1 @@
-LoopChat 3.0-rc7-endurance versionCode 58; final device fixture and foreground fallback; permanent certificate unchanged.
+LoopChat 3.0-rc8-ack-wait versionCode 59; device log regression: wait after handoff click on source or unresolved route; no replay; permanent certificate unchanged.
