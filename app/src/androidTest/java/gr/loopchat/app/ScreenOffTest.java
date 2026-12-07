@@ -325,6 +325,16 @@ public class ScreenOffTest {
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
   }
  }
+ @Test public void testHandoffReceiptRevealNeverAuthorizesUnanchoredResponse()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   ui(()->{activity.stop("Fixture");activity.web.stopLoading();activity.web.loadDataWithBaseURL("https://chatgpt.com/c/qa-receipt-reveal","<html><body><div id='scroll' style='height:100px;overflow:auto'><div style='height:1000px'><span id='answer'>answer</span></div></div></body></html>","text/html","UTF-8",null);});
+   waitFor("Receipt fixture loaded",30000,()->activity.web.getProgress()==100);
+   final String code="(function(){"+activity.probe+"\n"+"var s=document.getElementById('scroll'),a=document.getElementById('answer');if(!s||!a)return false;s.scrollTop=300;var p={ok:true,documentReady:true,route:'/c/qa-receipt-reveal',documentStamp:'new',complete:true,busy:false,draft:false,error:false,alertUnconfirmed:false,user:'',commandMatches:0,turnCount:1,structure:{modernResponses:1,lastRole:'assistant'},turn:'answer-id',revision:'rev',marker:'TB_CONTINUE',nextPrompt:'Continue'};var snap={p:p,followTarget:a};var unproven=!handoffResponseProof(p,p.route,'old','','',true).ready;var wrong=!revealHandoffUser(snap,'/c/wrong',true);var notClicked=!revealHandoffUser(snap,p.route,false);var revealed=revealHandoffUser(snap,p.route,true);var once=!revealHandoffUser(snap,p.route,true);var reason=handoffProofReason(p,p.route,'old','','',true);return unproven&&wrong&&notClicked&&revealed&&once&&s.scrollTop===0&&reason==='response_anchor_missing'&&!handoffResponseProof(p,p.route,'old','','',true).ready;})()";
+   assertEquals("true",eval(code));
+   android.util.Log.i("LoopChatQA","HANDOFF_READ_ONLY_REVEAL_PASS");
+  }
+ }
  @Test public void testHandoffWithoutRecognizedUserBubble()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);

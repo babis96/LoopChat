@@ -208,6 +208,30 @@ function handoffResponseProof(p,expected,clickDocument,anchorRoute,anchorTurn,cl
  const terminal=p.marker==="TB_COMPLETE"||(p.marker==="TB_CONTINUE"&&typeof p.nextPrompt==="string"&&!!p.nextPrompt.trim());
  return {anchor,ready:!!(base&&p.complete&&!p.busy&&terminal&&(same||anchored)),evidence:same?"same_document_handoff_response":"anchored_handoff_response_after_reload"};
 }
+// Reveal a possibly virtualized user turn without changing any receipt requirement.
+function revealHandoffUser(snap,expected,clickRequested){
+ const p=snap?.p;
+ if(!clickRequested||!p||!p.ok||!p.documentReady||p.route!==expected||!p.documentStamp||!p.complete||p.busy||p.draft||p.error||p.alertUnconfirmed||p.user||p.commandMatches!==0||p.turnCount!==1||p.structure?.modernResponses!==1||p.structure?.lastRole!=="assistant"||!p.turn||!p.revision)return false;
+ const key=expected+":"+p.documentStamp+":"+p.turn;
+ if(window.__loopchatHandoffReveal===key)return false;
+ const scroller=conversationScroller(snap.followTarget);
+ if(!scroller||scroller.scrollTop<=0)return false;
+ window.__loopchatHandoffReveal=key;
+ if(typeof scroller.scrollTo==="function")scroller.scrollTo({top:0,behavior:"instant"});
+ else scroller.scrollTop=0;
+ return true;
+}
+function handoffProofReason(p,expected,clickDocument,anchorRoute,anchorTurn,clickObserved){
+ if(!p||p.route!==expected)return "route_mismatch";
+ if(!p.ok||!p.documentReady||!p.documentStamp)return "document_not_ready";
+ if(p.error||p.alertUnconfirmed||p.draft)return "blocked";
+ if(p.busy||!p.complete)return "awaiting_completion";
+ if(p.user)return p.latestUserMatches&&p.commandMatches===1?"user_not_ready":"user_mismatch";
+ if(!clickObserved||!clickDocument)return "click_receipt_missing";
+ if(p.marker==="TB_CONTINUE"&&!p.nextPrompt)return "next_prompt_missing";
+ if(p.documentStamp!==clickDocument&&(anchorRoute!==expected||!anchorTurn||p.turn!==anchorTurn))return "response_anchor_missing";
+ return "proof_incomplete";
+}
 function handoffSource(p,expectedRoute,turn,revision,documentStamp){
  return !!(p.ok&&p.route===expectedRoute&&p.documentReady===true&&p.documentStamp&&p.documentStamp===documentStamp&&p.complete&&p.turn===turn&&p.revision===revision&&turn&&revision&&!p.busy&&!p.error&&!p.alertUnconfirmed&&!p.draft);
 }
