@@ -197,6 +197,17 @@ function rolloverReady(p,expectedRoute){
 function dynamicHandoffReceipt(p,expectedRoute){
  return !!(rolloverReady(p,expectedRoute)&&p.documentReady===true&&p.documentStamp&&p.user&&!String(p.user).startsWith("mounted:")&&p.latestUserMatches===true&&p.commandMatches===1);
 }
+// Fresh, empty home -> known click -> first modern assistant response in a fresh route.
+ // No fallback if a recognized user exists but does not match the command.
+function handoffResponseProof(p,expected,clickDocument,anchorRoute,anchorTurn,clickObserved){
+ const noUser=p.user===""&&p.commandMatches===0&&p.latestUserMatches!==true;
+ const base=clickObserved===true&&!!clickDocument&&p.ok&&p.route===expected&&p.documentReady===true&&!!p.documentStamp&&!p.error&&!p.alertUnconfirmed&&!p.draft&&noUser&&p.turnCount===1&&p.structure?.modernResponses===1&&p.structure?.lastRole==="assistant"&&!!p.turn&&!String(p.turn).startsWith("mounted:")&&!!p.revision;
+ const same=base&&p.documentStamp===clickDocument;
+ const anchor=!!(same&&(p.busy||p.complete));
+ const anchored=base&&anchorRoute===expected&&!!anchorTurn&&p.turn===anchorTurn;
+ const terminal=p.marker==="TB_COMPLETE"||(p.marker==="TB_CONTINUE"&&typeof p.nextPrompt==="string"&&!!p.nextPrompt.trim());
+ return {anchor,ready:!!(base&&p.complete&&!p.busy&&terminal&&(same||anchored)),evidence:same?"same_document_handoff_response":"anchored_handoff_response_after_reload"};
+}
 function handoffSource(p,expectedRoute,turn,revision,documentStamp){
  return !!(p.ok&&p.route===expectedRoute&&p.documentReady===true&&p.documentStamp&&p.documentStamp===documentStamp&&p.complete&&p.turn===turn&&p.revision===revision&&turn&&revision&&!p.busy&&!p.error&&!p.alertUnconfirmed&&!p.draft);
 }
@@ -385,7 +396,7 @@ function clickFilled(text,expected,manual,allowHidden=false,fresh=false,revision
  send.click();
  // A cosmetic failure must not turn a completed click into a retry.
  blurSubmittedEditor(editor);
- return {ok:true,why:"clicked"};
+ return {ok:true,why:"clicked",freshDocument:fresh&&p.documentReady===true?p.documentStamp||"":""};
 }
 
 /** Read-only activity lane. Never supplies completion, receipt, click or send evidence. */

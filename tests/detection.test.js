@@ -188,3 +188,13 @@ eq(ctx.dynamicHandoffReceipt(rr,'/c/provisional'),false);
 eq(ctx.dynamicHandoffReceipt(rr,'/c/final'),true);
 eq(ctx.dynamicHandoffReceipt({...rr,commandMatches:2},'/c/final'),false);
 eq(ctx.dynamicHandoffReceipt({...rr,latestUserMatches:false},'/c/final'),false);
+
+const hp9={ok:true,route:'/c/new',documentReady:true,documentStamp:'fresh',error:false,alertUnconfirmed:false,draft:false,user:'',commandMatches:0,latestUserMatches:false,turnCount:1,structure:{modernResponses:1,lastRole:'assistant'},turn:'message:a1',revision:'r1',complete:true,busy:false,marker:'TB_CONTINUE',nextPrompt:'Verify next task.'};
+eq(ctx.handoffResponseProof(hp9,'/c/new','fresh','','',true).ready,true);
+eq(ctx.handoffResponseProof({...hp9,busy:true,complete:false},'/c/new','fresh','','',true).anchor,true);
+eq(ctx.handoffResponseProof({...hp9,busy:true,complete:false},'/c/new','fresh','','',true).ready,false);
+eq(ctx.handoffResponseProof({...hp9,documentStamp:'reloaded'},'/c/new','fresh','/c/new','message:a1',true).ready,true);
+for(const x of [{documentStamp:'reloaded'},{user:'message:foreign',turnCount:2},{commandMatches:1},{route:'/c/old'},{draft:true},{error:true},{alertUnconfirmed:true},{turn:'mounted:1'},{turnCount:2},{marker:'TB_CONTINUE',nextPrompt:''},{structure:{modernResponses:1,lastRole:'unknown-after-assistant'}},{complete:false}])eq(ctx.handoffResponseProof({...hp9,...x},'/c/new','fresh','','',true).ready,false);
+eq(ctx.handoffResponseProof({...hp9,documentStamp:'reloaded',turn:'message:other'},'/c/new','fresh','/c/new','message:a1',true).ready,false);
+eq(ctx.handoffResponseProof(hp9,'/c/new','fresh','','',false).ready,false);
+console.log('handoff first-response regression PASS');

@@ -250,6 +250,44 @@ public class ScreenOffTest {
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
   }
  }
+ @Test public void testHandoffWithoutRecognizedUserBubble()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   final String oldRoute="/c/qa-handoff-no-user-source",newRoute="/c/qa-handoff-no-user-target",oldUrl="https://chatgpt.com"+oldRoute,newUrl="https://chatgpt.com"+newRoute;
+   final String name="QA Handoff "+SessionJournal.newId();
+   android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE);
+   final String oldProject=projects.getString("current","LoopChat");
+   final String source=FIXTURE.replace("</body>","<div role='alert'>This conversation is too long.</div><script>sessionStorage.setItem('qaOldHandoffClicks','0');document.querySelector('[data-response-body] p').innerText='Verified result\\nTB_NEXT_PROMPT_BEGIN\\nVerify the handoff target.\\nTB_NEXT_PROMPT_END\\nTB_CONTINUE';window.sent=function(){window.qaSends++;sessionStorage.setItem('qaOldHandoffClicks',String(qaSends));};</script></body>");
+   final String home="<html><body><form><textarea id='prompt-textarea' name='prompt'></textarea><button type='button' data-testid='send-button' onclick='sent()'>Send</button></form><script>window.qaSends=0;window.qaPayload='';function sent(){window.qaSends++;const ed=document.getElementById('prompt-textarea');qaPayload=ed.value;ed.value='';history.pushState({},'',"+org.json.JSONObject.quote(newRoute)+");const u=document.createElement('article');u.innerText='Collapsed prompt';document.body.insertBefore(u,document.querySelector('form'));const a=document.createElement('article');a.setAttribute('data-chatgpt-assistant-response','');a.innerHTML=\"<div data-response-body><p data-chatgpt-selection-message-id='qa-handoff-finish'>TB_COMPLETE</p></div><div><button>A</button><button>B</button><button>C</button></div>\";document.body.insertBefore(a,document.querySelector('form'));}</script></body></html>";
+   try{
+    ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();activity.web.stopLoading();
+     assertTrue(ProjectNotes.createLinkedClassic(activity,name,oldUrl));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
+     android.webkit.WebViewClient production=activity.web.getWebViewClient();
+     activity.web.setWebViewClient(new android.webkit.WebViewClient(){
+      @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView v,android.webkit.WebResourceRequest r){
+       String u=r.getUrl().toString(),page=r.isForMainFrame()?(oldUrl.equals(u)?source:"https://chatgpt.com/".equals(u)?home:""):"";
+       return new android.webkit.WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream(page.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+      }
+      @Override public void onPageStarted(android.webkit.WebView v,String u,android.graphics.Bitmap icon){production.onPageStarted(v,u,icon);}
+      @Override public void onPageFinished(android.webkit.WebView v,String u){production.onPageFinished(v,u);}
+      @Override public void doUpdateVisitedHistory(android.webkit.WebView v,String u,boolean reload){production.doUpdateVisitedHistory(v,u,reload);}
+      @Override public void onReceivedError(android.webkit.WebView v,android.webkit.WebResourceRequest r,android.webkit.WebResourceError e){production.onReceivedError(v,r,e);}
+     });activity.web.loadUrl(oldUrl);
+    });
+    waitFor("Full source loaded",30000,()->oldUrl.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+    assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    ui(()->{activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(false);activity.autoRollover.setChecked(true);activity.strict.setChecked(true);activity.maxSends=0;activity.begin();});
+    waitFor("New chat link and terminal response",90000,()->!activity.active()&&newUrl.equals(activity.web.getUrl()));
+    assertEquals("1",eval("window.qaSends"));assertEquals("\"0\"",eval("sessionStorage.getItem('qaOldHandoffClicks')"));
+    assertEquals("true",eval("window.qaPayload.includes('Verify the handoff target.') && window.qaPayload.includes('Verified result') && window.qaPayload.includes("+org.json.JSONObject.quote(oldUrl)+")"));
+    ui(()->{
+     assertEquals(newUrl,ProjectNotes.linkedUrl(activity,name));assertEquals(java.util.Arrays.asList(oldRoute,newRoute),ProjectNotes.links(activity).get(name));
+     assertEquals(1,activity.state.optInt("count"));assertEquals(1,activity.state.optInt("confirmed"));assertEquals("COMPLETED",activity.state.optString("phase"));assertEquals("same_document_handoff_response",activity.state.optString("receiptEvidence"));assertFalse(activity.journal.load().toString().contains("Verify the handoff target."));
+    });
+    android.util.Log.i("LoopChatQA","DYNAMIC_HANDOFF_NO_USER_PASS");
+   }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
+  }
+ }
  @Test public void testTwoConsecutiveHandoffsKeepNewestProjectPointer()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);

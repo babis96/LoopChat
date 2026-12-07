@@ -1,1 +1,1 @@
-LoopChat 3.0-rc8-ack-wait versionCode 59; device log regression: wait after handoff click on source or unresolved route; no replay; permanent certificate unchanged.
+LoopChat RC9 versionCode 60: first-response evidence for fresh handoffs without recognized user bubble, recover renderer during ACK, permanent certificate unchanged.
