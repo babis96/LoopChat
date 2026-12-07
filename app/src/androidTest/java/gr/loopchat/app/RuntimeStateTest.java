@@ -44,6 +44,12 @@ public class RuntimeStateTest {
   assertFalse(RuntimeState.canRollbackReservation(false,false,false,"PREPARED",3,2));
   assertFalse(RuntimeState.canRollbackReservation(true,false,false,"PREPARED",3,1));
  }
+ @Test public void handoffPollingPacesFullReadsAfterRendererLoss(){
+  assertEquals(1500L,ResourcePolicy.handoffPolling(1500L,0,6));
+  assertEquals(3000L,ResourcePolicy.handoffPolling(1500L,3,0));
+  assertEquals(6000L,ResourcePolicy.handoffPolling(1500L,3,6));
+  assertEquals(15000L,ResourcePolicy.handoffPolling(15000L,3,6));
+ }
  @Test public void resourcePolicyIsConservative(){
   assertEquals(1500L,ResourcePolicy.polling(ResourcePolicy.Profile.NORMAL,true,false,false));
   assertEquals(10000L,ResourcePolicy.polling(ResourcePolicy.Profile.ECONOMY,true,true,false));

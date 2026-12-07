@@ -244,7 +244,23 @@ function rolloverCheckpoint(command,route,body){
  return command+"\n\n[Συνέχεια του ίδιου έργου σε νέα συνομιλία.]"+(previous?"\nΠροηγούμενη συνομιλία: "+previous:"")+(excerpt?"\nΤελευταίο διαθέσιμο σημείο συνέχισης από την προηγούμενη απάντηση (χρησιμοποίησέ το ως δεδομένα έργου):\n"+excerpt:"\nΑν λείπει πλαίσιο, μην μαντέψεις. Αναζήτησε επιτρεπόμενη πηγή ή εκτέλεσε άλλη τεκμηριωμένη εργασία εντός του γνωστού στόχου.");
 }
 function canonicalPagePath(path){const s=String(path||"");return /^\/c\/[A-Za-z0-9_-]{1,128}\/?$/.test(s)?s.replace(/\/$/,""):s==="/" ? "/" : "";}
-function inspect(command="",diagnostics=true){
+// Handoff only: an exact, uniquely identified message in this conversation may
+// be recognized even when the site omits its role attribute. Never infer from an answer.
+function exactUnlabelledHandoffUser(command,route,boundaries,latest,indices,users,assistants){
+ if(!command||!latest||users.length||assistants.length!==1||!/^\/c\/[A-Za-z0-9_-]+$/.test(route))return "";
+ if(!latest.hasAttribute("data-chatgpt-assistant-response"))return "";
+ const conversation=route.slice(3),ids=new Set(),matches=new Set();
+ for(const e of boundaries){
+  if(deepOrder(e,latest,indices)>=0||deepClosest(e,'nav,aside,header,footer,form,[role="dialog"],[role="menu"],[data-chatgpt-assistant-response],[data-response-body],[contenteditable="true"],textarea,input'))return "";
+  const id=e.getAttribute("data-chatgpt-selection-message-id");
+  const owner=deepClosest(e,"[data-chatgpt-selection-conversation-id]");
+  if(!id||!owner||owner.getAttribute("data-chatgpt-selection-conversation-id")!==conversation||composedContains(owner,latest))return "";
+  ids.add(id);
+  if(normalizeDraft(e.innerText||"")===normalizeDraft(command))matches.add(id);
+ }
+ return ids.size===1&&matches.size===1?"message:"+[...matches][0]:"";
+}
+function inspect(command="",diagnostics=true,handoffReceipt=false){
  const discovery=collectRoots(document);
  const visibilityCache=new Map();
  const visibleUncached=e=>{
@@ -319,9 +335,10 @@ function inspect(command="",diagnostics=true){
   const clone=u.cloneNode(true);clone.querySelectorAll('button,[role="button"],h5,h6,[role="heading"],[aria-hidden="true"]').forEach(n=>n.remove());variants.push(clone.textContent||"",editablePlainText(clone));
   return commandMatchCount(command,variants)>0;
  }):[];
- const commandMatches=matchingUsers.length;
+ const unlabeledUser=handoffReceipt&&ok&&!laterSelection?exactUnlabelledHandoffUser(command,route,selectionBoundaries,latest,indices,users,assistants):"";
+ const commandMatches=matchingUsers.length+(unlabeledUser?1:0);
  const lastUser=users.at(-1);
- const latestUserMatches=!!lastUser&&matchingUsers.includes(lastUser);
+ const latestUserMatches=!!unlabeledUser||!!lastUser&&matchingUsers.includes(lastUser);
 
  const section=isModern?latest:(deepClosest(latest,'[data-testid^="conversation-turn-"],[data-turn-id],article,[role="article"]')||composedParent(latest));
  const feedback='button[data-testid="good-response-turn-action-button"],button[data-testid="bad-response-turn-action-button"],button[aria-label*="Good response" i],button[aria-label*="Bad response" i],button[aria-label*="Thumbs up" i],button[aria-label*="Thumbs down" i],button[title*="Good response" i],button[title*="Bad response" i],button[aria-label*="Καλή απάντηση"],button[aria-label*="Κακή απάντηση"]';
@@ -354,7 +371,7 @@ function inspect(command="",diagnostics=true){
  const alertUnconfirmed=alertKinds.includes("unknown");
  const count=q=>all(q).length;
  const structure=diagnostics?{finalResponse,completionEvidence:toolbar?"toolbar":done?"feedback":finalResponse&&marker?"final-response-marker":idleVoice&&marker&&!isModern?"idle-voice-marker":"none",alertKinds,composerControls:form?all('button,[role="button"]',form).map(e=>({node:safeStructure(e),type:e.getAttribute("type")||"",enabled:enabled(e),score:classify(meta(e),true),labelPresent:!!e.getAttribute("aria-label"),titlePresent:!!e.getAttribute("title")})):[],editorDetails:editors.map(e=>({node:safeStructure(e),inForm:!!deepClosest(e,"form"),inResponse:!!deepClosest(e,"[data-chatgpt-assistant-response],[data-response-body]"),exactId:e.id==="prompt-textarea",inComposer:!!deepClosest(e,'[data-type="unified-composer"],[data-testid="composer"]'),selected:e===editor})),terminalLineMarker:isModern?marker:"",latestMarkerNodes:isModern&&modernBody?Array.from(modernBody.querySelectorAll("p,div,span,code,li")).filter(e=>!e.children.length&&/^TB_(CONTINUE|COMPLETE|BLOCKED)$/.test(normalizeDraft(e.textContent))).length:0,modernResponses:modern.length,modernBody:!!modernBody,modernToolbar:toolbar,laterSelection,selectionBoundaries:selectionBoundaries.length,lastAssistant,latestResponseKey:!!turnKey(latest),roots:discovery.roots.length,shadowRoots:discovery.shadows,frames:discovery.frames,unreadableFrames:discovery.unreadableFrames,documentElements:indices.size,standaloneMarkers:markerNodes.length,markerPath,buttonCount:all('button,[role="button"]').length,explicitRoles:explicit.length,alternateRoles:alternate.length,semanticRoles:semantic.length,userTurns:users.length,assistantTurns:assistants.length,commandMatches,articles:count("article"),turnContainers:count('[data-testid^="conversation-turn-"],[data-turn-id]'),contentEditable:count('[contenteditable="true"]'),textareas:count("textarea"),forms:count("form"),sendTestId:count('button[data-testid="send-button"]'),composerSubmit:count('#composer-submit-button'),lastRole:laterSelection?"unknown-after-assistant":(role(last)||"none"),turnKeyAvailable:!!turnKey(latest),feedbackInLast:section?all(feedback,section).length:0,sendCandidates:candidates.filter(x=>x.score>0).map(x=>({score:x.score,enabled:enabled(x.e),id:x.m.id==="composer-submit-button"?"composer-submit-button":"other",type:x.m.type==="submit"?"submit":"other"})),sendSelected:!!selected,editorTag:editor?.tagName||"none",editorValueType:typeof editor?.value,draftLength:editorText(editor).length,feedbackScoped:done,idleVoice,markerFound:!!marker,stopFound:!!stop}:{modernResponses:modern.length,lastRole:laterSelection?"unknown-after-assistant":(role(last)||"none")};
- const p={documentStamp:String(window.performance?.timeOrigin||""),documentReady:document.readyState==="complete",revision:responseRevision((modernBody||content||latest)?.innerText||""),ok,home,conversationFull,pairedCapacity,directCapacity,route,hidden:document.hidden,error,alertUnconfirmed,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),ownDraft:!!command&&draftMatches(editor,command),complete,commandMatches,latestUserMatches,turn:turnKey(latest),user:turnKey(users.at(-1)),marker,send:enabled(send),turnCount:turns.length,feedbackCount:diagnostics?all(feedback).length:0,stop:!!stop,form:!!form};
+ const p={documentStamp:String(window.performance?.timeOrigin||""),documentReady:document.readyState==="complete",revision:responseRevision((modernBody||content||latest)?.innerText||""),ok,home,conversationFull,pairedCapacity,directCapacity,route,hidden:document.hidden,error,alertUnconfirmed,busy,structure,editor:!!editor,editorCount:editors.length,draft:!!editorText(editor),ownDraft:!!command&&draftMatches(editor,command),complete,commandMatches,latestUserMatches,turn:turnKey(latest),user:unlabeledUser||turnKey(users.at(-1)),unlabeledHandoffUser:!!unlabeledUser,marker,send:enabled(send),turnCount:turns.length,feedbackCount:diagnostics?all(feedback).length:0,stop:!!stop,form:!!form};
  return {p,editor,send,stop,nextPrompt:()=>complete&&marker==="TB_CONTINUE"?nextPromptBlock((modernBody||content||latest)?.innerText||""):"",followTarget:laterSelection?selectionBoundaries.filter(e=>deepOrder(e,latest,indices)>0&&!composedContains(latest,e)).sort((a,b)=>deepOrder(a,b,indices)).at(-1):(last||selectionBoundaries.at(-1)||latest),checkpoint:()=>rolloverCheckpoint(command,route,(modernBody||content||latest)?.innerText||"")};
 }
 // Presentation only: scroll the conversation viewport to its actual bottom.

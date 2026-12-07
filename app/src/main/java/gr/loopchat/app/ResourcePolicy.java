@@ -9,6 +9,10 @@ final class ResourcePolicy {
   if(p==Profile.LONG_SESSION)return generating?8000:2000;
   return generating?5000:1500;
  }
+ // Expensive full DOM reads during handoff should not compete with renderer recovery.
+ static long handoffPolling(long interval,int phase,int rendererStreak){
+  return phase==3?Math.max(interval,rendererStreak>0?6000L:3000L):interval;
+ }
  static long activityPolling(Profile p,boolean foreground,long fallback){long target=p==Profile.NORMAL?(foreground?2000:4000):p==Profile.LONG_SESSION?(foreground?4000:6000):5000;return Math.min(fallback,target);}
  static String pauseReason(Profile p,int battery,boolean charging,int thermal,boolean lowMemory){
   if(lowMemory)return "Χαμηλή διαθέσιμη μνήμη — ασφαλής παύση";

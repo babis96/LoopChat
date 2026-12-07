@@ -325,6 +325,16 @@ public class ScreenOffTest {
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
   }
  }
+ @Test public void testExactUnlabelledHandoffSelectionReceipt()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   ui(()->{activity.stop("Fixture");activity.web.stopLoading();activity.web.loadDataWithBaseURL("https://chatgpt.com/c/qa-selection-receipt","<html><body><main><div id='u' data-chatgpt-selection-conversation-id='qa-selection-receipt' data-chatgpt-selection-message-id='user-1'>Exact original prompt.</div><div id='a' data-chatgpt-assistant-response data-final-response><div data-response-body><p data-chatgpt-selection-message-id='answer-1'>TB_COMPLETE</p></div></div></main><form><textarea id='prompt-textarea' name='prompt'></textarea></form></body></html>","text/html","UTF-8",null);});
+   waitFor("Selection receipt fixture loaded",30000,()->activity.web.getProgress()==100);
+   final String code="(function(){"+activity.probe+"\n"+"var route='/c/qa-selection-receipt',cmd='Exact original prompt.',u=document.getElementById('u');if(!u)return false;var p=inspect(cmd,false,true).p;var normal=inspect(cmd,false).p;var bad=inspect('Wrong prompt.',false,true).p;var positive=p.unlabeledHandoffUser&&dynamicHandoffReceipt(p,route)&&!normal.user&&!dynamicHandoffReceipt(bad,route);u.setAttribute('data-chatgpt-selection-conversation-id','wrong');var foreign=!inspect(cmd,false,true).p.unlabeledHandoffUser;u.setAttribute('data-chatgpt-selection-conversation-id','qa-selection-receipt');var duplicate=u.cloneNode(true);duplicate.setAttribute('data-chatgpt-selection-message-id','other');u.after(duplicate);var ambiguous=!inspect(cmd,false,true).p.unlabeledHandoffUser;duplicate.remove();u.setAttribute('data-message-author-role','user');u.innerText='Different prompt.';var explicitMismatch=!dynamicHandoffReceipt(inspect(cmd,false,true).p,route);return positive&&foreign&&ambiguous&&explicitMismatch;})()";
+   assertEquals("true",eval(code));
+   android.util.Log.i("LoopChatQA","HANDOFF_EXACT_SELECTION_PASS");
+  }
+ }
  @Test public void testHandoffReceiptRevealNeverAuthorizesUnanchoredResponse()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);
