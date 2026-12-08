@@ -17,7 +17,10 @@ def verify(instrumentation, logcat, mode):
     count = COUNTS[mode]
     if FAILURE.search(instrumentation) or SUMMARY.findall(instrumentation) != ['1']:
         raise ValueError('expected one passing Android test')
-    events = [m[1] for line in logcat.splitlines() if (m := LOG.fullmatch(line)) and m[1].startswith('OWNED_RECOVERY_')]
+    events = [m[1] for line in logcat.splitlines() if (m := LOG.fullmatch(line)) and m[1].startswith(('OWNED_RECOVERY_', 'RECOVERY_STARTUP_ISOLATED'))]
+    if not events or events[0] != 'RECOVERY_STARTUP_ISOLATED_PASS' or any(e.startswith('RECOVERY_STARTUP_ISOLATED') for e in events[1:]):
+        raise ValueError('missing, malformed, duplicate or late startup isolation receipt')
+    events = events[1:]
     if len(events) != count + 1 or events[-1] != 'OWNED_RECOVERY_' + mode.upper().replace('-', '_') + '_PASS':
         raise ValueError('missing or duplicate recovery receipts')
     session = None
@@ -36,7 +39,7 @@ def self_test():
     session = '12345678-1234-1234-1234-123456789abc'
     def chain(mode):
         count = COUNTS[mode]
-        return '\n'.join([prefix + f'OWNED_RECOVERY_STEP {mode} {i}/{count} {session}' for i in range(1, count+1)] + [prefix + f"OWNED_RECOVERY_{mode.upper().replace('-', '_')}_PASS"])
+        return '\n'.join([prefix + 'RECOVERY_STARTUP_ISOLATED_PASS'] + [prefix + f'OWNED_RECOVERY_STEP {mode} {i}/{count} {session}' for i in range(1, count+1)] + [prefix + f"OWNED_RECOVERY_{mode.upper().replace('-', '_')}_PASS"])
     t = 'OK (1 test)\n'
     for mode, count in COUNTS.items():
         assert verify(t, chain(mode), mode) == count
@@ -44,6 +47,17 @@ def self_test():
     resolved = chain('renderer-resolved')
     postclick = chain('network-after-click')
     cases = [(t, log, 'network'), (t, log, 'invalid'), ('OK (2 tests)', log, 'renderer'), (t+t, log, 'renderer'), (t+'FAILURES!!!', log, 'renderer'), (t+'INSTRUMENTATION_ABORTED', log, 'renderer'), (t, '\n'.join(log.splitlines()[1:]), 'renderer'), (t, log+'\n'+log.splitlines()[0], 'renderer'), (t, log.replace(' 3/20 ', ' 2/20 '), 'renderer'), (t, log.replace(session, '87654321'+session[8:], 1), 'renderer'), (t, log.replace('I LoopChatQA:', 'I OtherTag:'), 'renderer'), (t, log.replace('OWNED_RECOVERY_RENDERER_PASS', 'OWNED_RECOVERY_RENDERER_PASS_SUFFIX'), 'renderer'), (t, '\n'.join([log.splitlines()[-1]]+log.splitlines()[:-1]), 'renderer'), (t, log.replace('renderer 7/20', 'network 7/20'), 'renderer'), (t, log.replace(' 5/20 ', ' 5/19 '), 'renderer'), (t, resolved.replace('1/1', '1/20'), 'renderer-resolved'), (t, resolved.replace('RENDERER_RESOLVED_PASS', 'RENDERER_PASS'), 'renderer-resolved'), (t, postclick, 'network'), (t, postclick.replace('network-after-click 9/20', 'network 9/20'), 'network-after-click'), (t, resolved.replace(session, 'not-a-uuid'), 'renderer-resolved'), (t, postclick+'\n'+resolved, 'network-after-click')]
+    startup = log.splitlines()[0]
+    lines = log.splitlines()
+    cases += [
+        (t, '\n'.join(lines[1:] + [startup]), 'renderer'),
+        (t, log.replace('RECOVERY_STARTUP_ISOLATED_PASS', 'RECOVERY_STARTUP_ISOLATED_PASS_SUFFIX'), 'renderer'),
+        (t, log.replace(startup, startup.replace('LoopChatQA:', 'OtherTag:')), 'renderer'),
+        (t, log.replace(startup, 'echo RECOVERY_STARTUP_ISOLATED_PASS'), 'renderer'),
+        (t, '\n'.join(lines[:1] + lines[2:]), 'renderer'),
+        (t, '\n'.join(lines[:2] + lines[1:]), 'renderer'),
+        (t, '\n'.join(lines[:2] + [startup] + lines[2:]), 'renderer'),
+    ]
     for i, args in enumerate(cases, 1):
         try:
             verify(*args)
