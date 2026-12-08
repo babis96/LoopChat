@@ -397,3 +397,7 @@ Run 48179603990/job 147878703941 FAILURE. All setup, synthetic tests and compila
 
 ## TB-096–TB-100 — confirmed clock quantization failure and schema-2 wiring
 Diagnostic run 48180703208/job 147882578577 FAILURE: pairs=100 lane=light delta=0 resolution=0.09999999999854481. No valid measurements. Merge 09d8f44 preserves seven staged commits and both parents, 226 verified file entries, zero conflicts. Explicit batch-offline instrumentation emits only schema 2 with raw counts and durations; separate batch-log CLI accepts only schema 2. Identical candidate/test asset blob checked by runner, original schema-1 verifier preserved. Compile before workflow-only activation, no competing emulator. Roadmap estimate 49% pending actual evidence.
+
+
+## TB-105–109 — adaptive batch correction
+Run 48181771018/job 147886319494 failed with Performance pairs=100 JS failure: unresolved measured batch light. V2 uses 4x calibration headroom, doubles segment counts as needed, retains every measured segment, verifies exact cumulative calls/durations, and requires max(5ms,20*observed resolution*segment count) per measured group. No short samples silently discarded. Per-segment cap 8192 calls, per-group duration <=5000ms, per-case timed total <=90000ms. Strict method v2 CLI; v1 evidence preserved separately. Real result still unavailable; 49% estimated roadmap. Staged v1 summary and DOM candidate chain 8e20070 remains separate pending evidence. Compile before workflow-only activation.

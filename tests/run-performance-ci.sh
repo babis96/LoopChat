@@ -8,7 +8,7 @@ current=$(git rev-parse --verify HEAD:app/src/main/assets/probe.js)
 [[ "$commit" =~ ^[0-9a-f]{40}$ && "$baseline" =~ ^[0-9a-f]{40}$ && "$current" =~ ^[0-9a-f]{40}$ && "$baseline" != "$current" ]]
 [[ "$(git hash-object app/src/androidTest/assets/performance-baseline.js)" == "$baseline" ]]
 [[ "$(git hash-object app/src/main/assets/probe.js)" == "$current" ]]
-[[ "$(git hash-object app/src/androidTest/assets/performance-batch.js)" == "$(git rev-parse HEAD:tests/performance-batch-candidate.js)" ]]
+[[ "$(git hash-object app/src/androidTest/assets/performance-adaptive-batch.js)" == "$(git rev-parse HEAD:tests/performance-adaptive-batch.js)" ]]
 [[ -z "$(git status --porcelain --untracked-files=no)" ]]
 if [[ -n "${GITHUB_SHA:-}" ]]; then [[ "$GITHUB_SHA" == "$commit" ]]; fi
 serial=$(adb get-serialno)
@@ -53,4 +53,4 @@ fi
 stop_capture
 cat "$work/logcat.txt"
 [[ "$status" == 0 ]]
-node tests/performance-batch-log.js "$work/instrumentation.txt" "$work/logcat.txt" "$commit" "$baseline" "$current"
+node tests/performance-adaptive-log.js "$work/instrumentation.txt" "$work/logcat.txt" "$commit" "$baseline" "$current"

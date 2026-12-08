@@ -1139,7 +1139,7 @@ public class ScreenOffTest {
   assertTrue(android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone"));
   String commit=args.getString("performance_commit","");assertTrue(commit.matches("[a-f0-9]{40}"));
   String run=SessionJournal.newId(),url="https://chatgpt.com/c/qa-performance-"+run;
-  String baseline=enduranceAsset("performance-baseline.js"),harness=enduranceAsset("performance-batch.js");
+  String baseline=enduranceAsset("performance-baseline.js"),harness=enduranceAsset("performance-adaptive-batch.js");
   String page="<!doctype html><html><head><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'\"></head><body><form><textarea id='prompt-textarea' name='prompt'></textarea><button type='button' data-testid='send-button' onclick='window.qaSends++'>Send</button></form><button data-testid='stop-button'>Stop generating</button><script>window.qaSends=0</script></body></html>";
   java.util.concurrent.atomic.AtomicInteger unexpected=new java.util.concurrent.atomic.AtomicInteger();
   try{
@@ -1178,7 +1178,7 @@ public class ScreenOffTest {
      for(int pairs:new int[]{100,500,1000}){
       assertTrue(recoveryStartupOffline());assertTrue(power.isInteractive());assertTrue(onUi(()->activity.web.hasWindowFocus()));
       assertEquals("true",eval("(()=>{document.querySelectorAll('#qa-large').forEach(e=>e.remove());const v=document.createElement('div');v.id='qa-large';v.style.cssText='height:320px;overflow-y:auto';const f=document.createDocumentFragment();for(let i=0;i<"+pairs+";i++){const u=document.createElement('article');u.setAttribute('data-message-author-role','user');u.setAttribute('data-message-id','u'+i);u.textContent='continue';const a=document.createElement('article');a.setAttribute('data-message-author-role','assistant');a.setAttribute('data-message-id','a'+i);a.innerHTML='<div class=markdown><p>Example response '+i+'</p><p>TB_CONTINUE</p></div>';f.append(u,a);}v.append(f);document.body.prepend(v);return true;})()"));
-      String js="(function(){"+harness+"\nconst old=(function(){"+baseline+"\nreturn ()=>inspect('continue',false).p;})();const fresh=(function(){"+current+"\nreturn {full:()=>inspect('continue',false).p,prepare:()=>sampleActivity(inspect('continue',false),false),light:()=>lightActivity(false)};})();return measureBatchCase("+pairs+",old,fresh.full,fresh.light,fresh.prepare,()=>performance.now(),"+resolution+");})()";
+      String js="(function(){"+harness+"\nconst old=(function(){"+baseline+"\nreturn ()=>inspect('continue',false).p;})();const fresh=(function(){"+current+"\nreturn {full:()=>inspect('continue',false).p,prepare:()=>sampleActivity(inspect('continue',false),false),light:()=>lightActivity(false)};})();return measureAdaptiveBatchCase("+pairs+",old,fresh.full,fresh.light,fresh.prepare,()=>performance.now(),"+resolution+");})()";
       // Return a bounded diagnostic object for JavaScript exceptions; never turn
       // an exception into a successful measurement or weaken the verifier.
       String guarded="(function(){try{return "+js+";}catch(e){return {qaError:String(e&&e.message||e).slice(0,240)};}})()";
@@ -1191,7 +1191,7 @@ public class ScreenOffTest {
      }
      resources.put(performanceResource("after"));
      assertTrue(recoveryStartupOffline());assertEquals(0,unexpected.get());assertEquals("0",eval("window.qaSends"));
-     org.json.JSONObject report=new org.json.JSONObject().put("schema",2).put("method","bounded-batches-v1").put("scope","offline-emulator").put("run",run).put("environment",env).put("sends",0).put("externalRequests",unexpected.get()).put("warmups",3).put("cases",cases)
+     org.json.JSONObject report=new org.json.JSONObject().put("schema",2).put("method","bounded-batches-v2").put("scope","offline-emulator").put("run",run).put("environment",env).put("sends",0).put("externalRequests",unexpected.get()).put("warmups",3).put("cases",cases)
       .put("resources",new org.json.JSONObject().put("pid",android.os.Process.myPid()).put("samples",resources));
      String json=report.toString();
      // Chunk by UTF-16 code units without splitting surrogate pairs.
