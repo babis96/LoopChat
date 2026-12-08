@@ -20,7 +20,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  final int generation;final long sessionDeadline;final boolean resumeAuthorized;
  LoopBrowserHost host;boolean running=true,leased=false,loading=false;long loadingAt=-1,readyAt=0,evaluatingSince=0,offlineAt=-1,lastFullAt=-1,lastPulse=-1;
  long recoveryRetryAt=-1;int recoveryLoadRetries;boolean recoveryRebuilt;
- int invalidReads,staleReads,fullReads,lightReads;long lastFollowAt=-1,lastActivityAt=-1;String message="Παρακολούθηση",document="",user="",turn="",revision="";JSONObject sample=new JSONObject();
+ int invalidReads,staleReads,fullReads,lightReads,inspectionRetries,observedAttempt=-1;boolean observedNoDraft;long lastFollowAt=-1,lastActivityAt=-1;String message="Παρακολούθηση",document="",user="",turn="",revision="";JSONObject sample=new JSONObject();
  ServiceCoreDriver(Context context,LoopCoreSession core,LoopBrowserHost host,String engine,String probe,int epoch,long deadline,boolean resume){
   this.app=context.getApplicationContext();this.core=core;this.host=host;this.engine=engine;this.probe=probe;generation=epoch;sessionDeadline=deadline;resumeAuthorized=resume;
   journal=new SessionJournal(app);sender=new CoreSendController(core,this);handoff=new CoreHandoffController(core,this);
@@ -123,14 +123,15 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public void tick(){
   if(!canRun()||!resourceGate())return;long now=SystemClock.elapsedRealtime();
   if(!projectBound()){stop("Η πολιτική ή ο σύνδεσμος έργου άλλαξε");return;}
-  if(ViewHealth.driverGap(lastPulse,now)){resetReadTimers();invalidateActivity();if(core.runtime.phase()==RuntimeState.Phase.INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);}}lastPulse=now;
+  if(ViewHealth.driverGap(lastPulse,now)){RuntimeHealth.record(core.state,RuntimeHealth.Event.DRIVER_GAP);resetReadTimers();invalidateActivity();if(core.runtime.phase()==RuntimeState.Phase.INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);}}lastPulse=now;
   if(!networkAvailable())cancelOfflineRead();
   if(!networkGate(now)||!hasBrowser())return;
   if(loading&&!recoveryGate(now))return;
   if(evaluating()){
+   if(core.runtime.phase()==RuntimeState.Phase.INSPECT&&maybeRecoverHung(now))return;
    if(ViewHealth.readWatchdog(evaluatingSince,now)){
     switch(core.runtime.phase()){
-     case INSPECT:core.inspectSerial++;move(RuntimeState.Phase.MONITOR);resetReadTimers();if(++invalidReads>3)recover();return;
+     case INSPECT:core.inspectSerial++;move(RuntimeState.Phase.MONITOR);resetReadTimers();invalidateActivity();RuntimeHealth.record(core.state,RuntimeHealth.Event.READ_RETRY);inspectionRetries++;if(++invalidReads>3)recover();return;
      case HANDOFF_INSPECT:core.inspectSerial++;move(RuntimeState.Phase.MONITOR);resetReadTimers();return;
      case HANDOFF_HOME_INSPECT:core.inspectSerial++;move(RuntimeState.Phase.HANDOFF_HOME);return;
      case HANDOFF_ACK_INSPECT:core.inspectSerial++;move(RuntimeState.Phase.HANDOFF_ACK);core.handoff.resetEvidence();return;
@@ -146,6 +147,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   if(sessionDeadline>0&&now>=sessionDeadline){stop("Προγραμματισμένη παύση");return;}
   if(core.runtime.handoff()>0){handoff.tickRollover();return;}
   if(!projectRouteAllowed()){stop("Αλλαγή συνομιλίας — παύση");return;}
+  if(maybeRecoverStale(now))return;
   if(ViewHealth.useLightLane("GENERATING".equals(core.state.optString("phase")),core.state.optBoolean("recoveryGuard"),sample.optBoolean("valid"),lastFullAt,now))lightTick(now);else inspect(now);
  }
  void invalidateActivity(){sample=new JSONObject();lastFullAt=-1;lastActivityAt=-1;}
@@ -179,18 +181,40 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
    try{
     if(!projectRouteAllowed()){stop("Αλλαγή συνομιλίας — παύση");return;}
     document=result.optString("documentStamp");user=result.optString("user");turn=result.optString("turn");revision=result.optString("revision");
-    CoreDecision.accept(core,result);invalidReads=0;staleReads=0;observed(now);fullReads++;
+    CoreDecision.accept(core,result);observedNoDraft=result.optBoolean("noDraft");observedAttempt=core.state.optInt("count");invalidReads=0;staleReads=0;inspectionRetries=0;observed(now);fullReads++;
     JSONObject next=result.optJSONObject("activity");if(CoreMonitor.valid(core,next,document)){CoreMonitor.accept(core,sample,next,lastFullAt);sample=next;lastActivityAt=lastFullAt;}else{sample=new JSONObject();lastActivityAt=-1;}
     status(result.optString("reason"));CoreDecision.dispatch(core,result,"",SystemClock::elapsedRealtime,this);
    }catch(Exception e){stop("Αδυναμία ανάλυσης — χωρίς επανάληψη");}
   });
+ }
+ boolean safeObservedRecovery(){
+  if(!core.settings.recover||!dynamicHandoffAllowed()||!projectRouteAllowed()||document.isEmpty()||core.state.optBoolean("recoveryGuard")||observedAttempt!=core.state.optInt("count"))return false;
+  JSONObject state=core.state;int count=state.optInt("count"),confirmed=state.optInt("confirmed"),phase=core.runtime.handoff();
+  boolean pending=state.optBoolean("pending"),waiting=state.optBoolean("waitingNew");
+  if(count==0)return NightRecovery.initial(true,true,observedNoDraft,phase,count,confirmed,pending||waiting,state.optString("operationStage"),user,turn,revision,state.optBoolean("sawBusy"));
+  if(state.optString("sentRevision").isEmpty())return false;
+  return waiting&&NightRecovery.safe(true,true,observedNoDraft,pending,phase,count,confirmed,state.optInt("lastConfirmedAttempt"))||
+   NightRecovery.readOnlyUncertain(true,true,observedNoDraft,phase,count,confirmed,pending||waiting,state.optString("operationStage"));
+ }
+ boolean maybeRecoverStale(long now){
+  long age=core.viewHealth.inspectionAge(now);
+  if(loading||evaluating()||age<0||age>30000||!networkAvailable()||!safeObservedRecovery())return false;
+  String phase=core.state.optString("phase");
+  if("GENERATING".equals(phase)&&(lastFullAt<0||now-lastFullAt>10000L||(sample.optBoolean("valid")&&!ViewHealth.recentActivitySample(lastActivityAt,now))))return false;
+  long stalled="GENERATING".equals(phase)?core.state.optLong("busySince"):"ACK_PENDING".equals(phase)?core.state.optLong("sentAt"):"WAITING_NEW".equals(phase)?core.state.optLong("staleSince"):0;
+  if(!core.nightRecovery.reload(core.state.optInt("count"),ViewHealth.age(stalled,now),now))return false;
+  if(prepareRecovery("NIGHT_RELOAD"))host.view().reload();return true;
+ }
+ boolean maybeRecoverHung(long now){
+  if(loading||!networkAvailable()||!safeObservedRecovery()||!core.nightRecovery.hungReload(core.state.optInt("count"),inspectionRetries,core.viewHealth.inspectionAge(now),ViewHealth.age(evaluatingSince,now),now))return false;
+  if(prepareRecovery("NIGHT_HUNG_INSPECTION"))host.view().reload();return true;
  }
  public void recover(){
   if(!core.settings.recover||!dynamicHandoffAllowed()||!projectRouteAllowed()||core.runtime.handoff()!=0||core.state.optBoolean("recoveryGuard")||!core.nightRecovery.reload(core.state.optInt("count"),NightRecovery.STALE_MS,SystemClock.elapsedRealtime())){stop("Δεν επιβεβαιώθηκε ασφαλής ανάκτηση");return;}
   if(!prepareRecovery("NIGHT_TIMEOUT_RELOAD"))return;host.view().reload();
  }
  boolean prepareRecovery(String event){
-  core.inspectSerial++;core.runtime.reset();move(RuntimeState.Phase.MONITOR);invalidateActivity();
+  core.inspectSerial++;core.runtime.reset();move(RuntimeState.Phase.MONITOR);invalidateActivity();observedNoDraft=false;inspectionRetries=0;
   CoreRecovery.prepareEvidence(core,event,true,document,user,turn,revision);loading=true;loadingAt=SystemClock.elapsedRealtime();readyAt=0;recoveryRetryAt=-1;recoveryLoadRetries=0;recoveryRebuilt=false;RuntimeHealth.record(core.state,RuntimeHealth.Event.RECOVERY);return requireJournal(event);
  }
  boolean scheduleRecoveryRead(String target){
