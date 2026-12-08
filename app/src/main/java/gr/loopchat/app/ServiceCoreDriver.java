@@ -19,6 +19,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  final String engine,probe;final CoreSendController sender;final CoreHandoffController handoff;
  final int generation;final long sessionDeadline;final boolean resumeAuthorized;
  LoopBrowserHost host;boolean running=true,leased=false,loading=false;long loadingAt=-1,readyAt=0,evaluatingSince=0,offlineAt=-1,lastFullAt=-1,lastPulse=-1;
+ long recoveryRetryAt=-1;int recoveryLoadRetries;boolean recoveryRebuilt;
  int invalidReads,staleReads,fullReads,lightReads;long lastFollowAt=-1,lastActivityAt=-1;String message="Παρακολούθηση",document="",user="",turn="",revision="";JSONObject sample=new JSONObject();
  ServiceCoreDriver(Context context,LoopCoreSession core,LoopBrowserHost host,String engine,String probe,int epoch,long deadline,boolean resume){
   this.app=context.getApplicationContext();this.core=core;this.host=host;this.engine=engine;this.probe=probe;generation=epoch;sessionDeadline=deadline;resumeAuthorized=resume;
@@ -114,7 +115,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   if(!projectBound()){stop("Η πολιτική ή ο σύνδεσμος έργου άλλαξε");return;}
   if(ViewHealth.driverGap(lastPulse,now)){resetReadTimers();invalidateActivity();if(core.runtime.phase()==RuntimeState.Phase.INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);}}lastPulse=now;
   if(!networkGate(now)||!hasBrowser())return;
-  if(loading){if(NightRecovery.loadTimedOut(loadingAt,now)){stop("Η ανάκτηση δεν επιβεβαιώθηκε");return;}if(readyAt<=0||now<readyAt)return;loading=false;if(!requireJournal("NIGHT_PAGE_READY"))return;}
+  if(loading&&!recoveryGate(now))return;
   if(evaluating()){
    if(ViewHealth.readWatchdog(evaluatingSince,now)){
     switch(core.runtime.phase()){
@@ -179,7 +180,36 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  }
  boolean prepareRecovery(String event){
   core.inspectSerial++;core.runtime.reset();move(RuntimeState.Phase.MONITOR);invalidateActivity();
-  CoreRecovery.prepareEvidence(core,event,true,document,user,turn,revision);loading=true;loadingAt=SystemClock.elapsedRealtime();readyAt=0;RuntimeHealth.record(core.state,RuntimeHealth.Event.RECOVERY);return requireJournal(event);
+  CoreRecovery.prepareEvidence(core,event,true,document,user,turn,revision);loading=true;loadingAt=SystemClock.elapsedRealtime();readyAt=0;recoveryRetryAt=-1;recoveryLoadRetries=0;recoveryRebuilt=false;RuntimeHealth.record(core.state,RuntimeHealth.Event.RECOVERY);return requireJournal(event);
+ }
+ boolean scheduleRecoveryRead(String target){
+  if(!active()||!core.settings.recover||!dynamicHandoffAllowed()||core.runtime.handoff()!=0||!core.sessionRoute.equals(ClassicBrowser.conversationRoute(target)))return false;
+  if(!loading){
+   if(!projectRouteAllowed()||core.state.optBoolean("recoveryGuard")||!core.nightRecovery.reload(core.state.optInt("count"),NightRecovery.STALE_MS,SystemClock.elapsedRealtime())||!prepareRecovery("TRANSIENT_PAGE_ERROR"))return false;
+  }
+  if(recoveryRetryAt>=0)return true;
+  if(recoveryLoadRetries>=1)return false;
+  recoveryLoadRetries++;recoveryRetryAt=SystemClock.elapsedRealtime()+5000L;readyAt=0;
+  status("Ανάκτηση: προσωρινό σφάλμα φόρτωσης — μία ασφαλής επανάληψη ανάγνωσης");return requireJournal("RECOVERY_READ_RETRY");
+ }
+ boolean recoveryGate(long now){
+  if(NightRecovery.loadTimedOut(loadingAt,now)){
+   if(!recoveryRebuilt&&core.state.optBoolean("recoveryGuard")&&core.settings.recover&&projectBound()&&networkAvailable()&&core.nightRecovery.recreate(now)){
+    recoveryRebuilt=true;loadingAt=now;readyAt=0;recoveryRetryAt=-1;recoveryLoadRetries=0;
+    if(!requireJournal("RECOVERY_REBUILD_VIEW"))return false;
+    try{closeBrowser(false);newBrowser(core.sessionRoute);status("Ανάκτηση ίδιας συνομιλίας — χωρίς νέα αποστολή");}catch(RuntimeException e){stop("Αδυναμία επαναδημιουργίας προβολής");}
+    return false;
+   }
+   stop("Η ανάκτηση δεν επιβεβαιώθηκε");return false;
+  }
+  if(recoveryRetryAt>=0){if(now<recoveryRetryAt)return false;recoveryRetryAt=-1;readyAt=0;host.view().loadUrl(ClassicBrowser.reopenUrl(core.sessionRoute));return false;}
+  if(readyAt<=0||now<readyAt)return false;
+  if(!projectRouteAllowed()){stop("Αλλαγή διεύθυνσης στην ανάκτηση");return false;}
+  loading=false;invalidReads=0;invalidateActivity();put(core.state,"stableSince",0);return requireJournal("NIGHT_PAGE_READY");
+ }
+ void newBrowser(String route){
+  if(hasBrowser())throw new IllegalStateException("Browser already owned");
+  host=new LoopBrowserHost(app);BrowserConfiguration.configure(host.view());installClients();host.view().loadUrl(ClassicBrowser.reopenUrl(route));
  }
  boolean allowed(String target){
   if(core.runtime.handoff()==0)return core.sessionRoute.equals(ClassicBrowser.conversationRoute(target));
@@ -197,9 +227,9 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;if(allowed(r.getUrl().toString()))return false;stop("Εξωτερική ή μη εγκεκριμένη πλοήγηση — παύση");return true;}
    @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(hasBrowser()&&host.owns(v))navigation(url);}
    @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload){if(hasBrowser()&&host.owns(v))navigation(url);}
-   @Override public void onPageFinished(WebView v,String url){if(hasBrowser()&&host.owns(v)&&running){navigation(url);if(loading&&allowed(url))readyAt=SystemClock.elapsedRealtime()+5000;}}
-   @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(hasBrowser()&&host.owns(v)&&r.isForMainFrame())stop("Σφάλμα φόρτωσης — χωρίς νέα αποστολή");}
-   @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){if(hasBrowser()&&host.owns(v)&&r.isForMainFrame())stop(ConnectivityGate.httpReason(e.getStatusCode()));}
+   @Override public void onPageFinished(WebView v,String url){if(hasBrowser()&&host.owns(v)&&running){navigation(url);if(loading&&recoveryRetryAt<0&&allowed(url))readyAt=SystemClock.elapsedRealtime()+5000;}}
+   @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(hasBrowser()&&host.owns(v)&&r.isForMainFrame()){if(ViewHealth.transientLoadError(e.getErrorCode())&&scheduleRecoveryRead(r.getUrl().toString()))return;stop("Σφάλμα φόρτωσης — χωρίς νέα αποστολή");}}
+   @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){if(hasBrowser()&&host.owns(v)&&r.isForMainFrame()){if(ViewHealth.transientHttpError(e.getStatusCode())&&scheduleRecoveryRead(r.getUrl().toString()))return;stop(ConnectivityGate.httpReason(e.getStatusCode()));}}
    @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){if(hasBrowser()&&host.owns(v))rendererGone(v.getUrl(),detail);return true;}
   },new WebChromeClient(),null);
  }
@@ -215,7 +245,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   }
   if(!ok){stop("Τερματισμός renderer — χωρίς επανάληψη");return;}
   long delay=core.nightRecovery.deadRendererDelay(SystemClock.elapsedRealtime());put(core.state,"rendererRetryStreak",core.nightRecovery.deadRendererStreak());if(!requireJournal("RENDERER_RECREATE_WAIT"))return;
-  final String route=restore;final boolean handoffAck=ack;post(()->{if(!canRun()||hasBrowser())return;host=new LoopBrowserHost(app);BrowserConfiguration.configure(host.view());installClients();if(handoffAck)core.handoff.rolloverDeadline=Math.max(core.handoff.rolloverDeadline,SystemClock.elapsedRealtime()+120000L);else loadingAt=SystemClock.elapsedRealtime();host.view().loadUrl(ClassicBrowser.reopenUrl(route));},delay);
+  final String route=restore;final boolean handoffAck=ack;post(()->{if(!canRun()||hasBrowser())return;if(handoffAck)core.handoff.rolloverDeadline=Math.max(core.handoff.rolloverDeadline,SystemClock.elapsedRealtime()+120000L);else loadingAt=SystemClock.elapsedRealtime();try{newBrowser(route);}catch(RuntimeException e){stop("Αδυναμία επαναδημιουργίας προβολής");}},delay);
  }
  void closeBrowser(boolean dead){LoopBrowserHost old=host;host=null;if(old!=null){if(dead)old.rendererGone();else old.close();}}
 }
