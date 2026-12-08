@@ -677,12 +677,10 @@ public class MainActivity extends Activity {
  }
  void createWeb(){
   displayedPageProgress=-1;rendererUnresponsiveAt=-1;web=new WebView(this);rootView.addView(web,Math.min(webIndex,rootView.getChildCount()),new LinearLayout.LayoutParams(-1,0,1));web.setBackgroundColor(Color.WHITE);
-  WebSettings w=web.getSettings();w.setJavaScriptEnabled(true);w.setDomStorageEnabled(true);w.setAllowFileAccess(false);w.setAllowContentAccess(false);w.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);w.setJavaScriptCanOpenWindowsAutomatically(false);w.setSupportMultipleWindows(false);
-  CookieManager.getInstance().setAcceptCookie(true);
+  BrowserConfiguration.configure(web);
   web.setWebChromeClient(new WebChromeClient(){
    @Override public void onProgressChanged(WebView v,int progress){if(v==web&&!destroying)updatePageProgress(progress);}
   });
-  if(Build.VERSION.SDK_INT>=26)web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,false);
   if(Build.VERSION.SDK_INT>=29)web.setWebViewRenderProcessClient(new WebViewRenderProcessClient(){
    @Override public void onRenderProcessUnresponsive(WebView v,WebViewRenderProcess process){if(v==web&&rendererUnresponsiveAt<0)rendererUnresponsiveAt=SystemClock.elapsedRealtime();}
    @Override public void onRenderProcessResponsive(WebView v,WebViewRenderProcess process){if(v==web)rendererUnresponsiveAt=-1;}
