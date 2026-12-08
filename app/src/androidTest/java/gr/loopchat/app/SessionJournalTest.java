@@ -16,6 +16,26 @@ public class SessionJournalTest {
  @Before public void setUp()throws Exception{getContext().getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();journal=new SessionJournal(getContext());}
  @After public void tearDown()throws Exception{getContext().getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();}
  private JSONObject state(int count,boolean pending)throws JSONException{return new JSONObject().put("running",true).put("count",count).put("confirmed",Math.max(0,count-1)).put("pending",pending).put("project","QA");}
+ @Test public void coreHandoffEvidenceRequiresTwoMatchingNonemptyObservations()throws Exception{
+  LoopCoreSession a=new LoopCoreSession(),b=new LoopCoreSession();
+  assertFalse(a.handoff.observeReceipt("user:a","doc-a"));
+  assertFalse(a.handoff.observeReceipt("user:a","doc-b"));
+  assertTrue(a.handoff.observeReceipt("user:a","doc-b"));
+  assertFalse(a.handoff.observeReceipt("","doc-b"));
+  assertFalse(a.handoff.observeReceipt("user:a",""));
+  assertFalse(a.handoff.observeReceipt("user:b","doc-b"));
+  assertEquals(0,b.handoff.rolloverReadySamples);assertTrue(a.handoff.observeReceipt("user:b","doc-b"));
+  a.handoff.resetEvidence();assertFalse(a.handoff.observeReceipt("user:b","doc-b"));
+ }
+ @Test public void repeatedRendererLossPreservesOriginalReceiptAnchor()throws Exception{
+  LoopCoreSession c=new LoopCoreSession();c.state.put("count",1).put("confirmed",0).put("sawBusy",true);
+  CoreRecovery.prepareEvidence(c,"NIGHT_PROJECT_RENDERER_LOST",true,"doc-a","user-a","turn-a","rev-a");
+  assertTrue(c.state.optBoolean("recoveryGuard"));assertEquals("turn-a",c.state.optString("recoveryTurn"));
+  CoreRecovery.prepareEvidence(c,"NIGHT_PROJECT_RENDERER_LOST",true,"","user-b","turn-b","rev-b");
+  assertEquals("doc-a",c.state.optString("recoveryDocument"));assertEquals("turn-a",c.state.optString("recoveryTurn"));assertEquals("user-a",c.state.optString("recoveryUser"));assertEquals("rev-a",c.state.optString("recoveryRevision"));assertTrue(c.state.optBoolean("recoverySawBusy"));assertEquals(1,c.state.optInt("count"));assertEquals(0,c.state.optInt("confirmed"));
+  CoreRecovery.prepareEvidence(c,"NIGHT_PROJECT_RENDERER_LOST",true,"doc-c","","","");
+  assertEquals("doc-c",c.state.optString("recoveryDocument"));assertEquals("turn-a",c.state.optString("recoveryTurn"));
+ }
  @Test public void coreDecisionCannotDispatchBeforeJournalOrAfterDeadline()throws Exception{
   LoopCoreSession core=new LoopCoreSession();core.state=new JSONObject().put("running",true).put("sentTurn","turn-a");
   JSONObject result=new JSONObject().put("reason","test").put("action","send").put("nextPrompt","fixture");
