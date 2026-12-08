@@ -41,6 +41,7 @@ jobs:
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchiveRegressionTest
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchiveIndexTest
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchiveNavigationTest
+          python3 tests/manifest-entrypoints.py app/src/main/AndroidManifest.xml
           node --check app/src/main/assets/probe.js
           for test in engine send detection reliability dynamic; do node "tests/$test.test.js"; done
       - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest

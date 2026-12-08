@@ -59,7 +59,9 @@ public class LegacyArchiveUiTest {
      assertNull(LoopService.instance.get());
      if(activity.web!=null){activity.web.stopLoading();activity.web.getSettings().setBlockNetworkLoads(true);}
     });
-    click("Ρυθμίσεις");click("Παλαιά δεδομένα");click(store);
+    click("Ρυθμίσεις");
+    scenario.onActivity(activity->activity.classicSettings.fullScroll(android.view.View.FOCUS_DOWN));
+    click("Παλαιά δεδομένα");click(store);
     for(int p=0;p<page;p++)click("Επόμ.");
     click((page*LegacyArchiveIndex.ROWS+position+1)+". "+LegacyArchiveIndex.label(key));
     click("Τιμή · String");click("Επόμ.");visible("Ω");
