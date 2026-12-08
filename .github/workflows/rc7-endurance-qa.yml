@@ -1,4 +1,4 @@
-name: LoopChat 3.2 isolated network and optional retirement QA
+name: LoopChat 3.2 service retirement browser regression QA
 on:
   push:
     branches: [road-to-4.0]
@@ -43,7 +43,7 @@ jobs:
             adb shell pm grant gr.loopchat.app android.permission.POST_NOTIFICATIONS
             adb shell wm dismiss-keyguard
             adb logcat -c
-            adb shell am instrument -w -e class 'gr.loopchat.app.LoopBrowserHostTest,gr.loopchat.app.ServiceOwnedCoreTest,gr.loopchat.app.RuntimeStateTest,gr.loopchat.app.SessionJournalTest,gr.loopchat.app.ScreenOffTest#testLinkedSessionSurvivesTwoRendererDeathsWithoutReplay,gr.loopchat.app.ScreenOffTest#testProductionServiceCoreKeepsBrowserAcrossMainActivityRecreation,gr.loopchat.app.ScreenOffTest#testOwnedCoreTwoConsecutiveHandoffs,gr.loopchat.app.ScreenOffTest#testOwnedCoreSurvivesTwoRendererDeaths,gr.loopchat.app.ScreenOffTest#testSupervisorRestoresActiveActivityAfterRecreation,gr.loopchat.app.ScreenOffTest#testDynamicFullChatHandoffUpdatesProjectLink,gr.loopchat.app.ScreenOffTest#testHandoffWithoutRecognizedUserBubble,gr.loopchat.app.ScreenOffTest#testHandoffReceiptRevealNeverAuthorizesUnanchoredResponse,gr.loopchat.app.ScreenOffTest#testExactUnlabelledHandoffSelectionReceipt,gr.loopchat.app.ScreenOffTest#testTwoConsecutiveHandoffsKeepNewestProjectPointer,gr.loopchat.app.ScreenOffTest#testScreenOffLoopAndTerminalStop,gr.loopchat.app.ScreenOffTest#testBackgroundWhileScreenOn,gr.loopchat.app.ScreenOffTest#testForcedDozeThenResumeWithoutReplay,gr.loopchat.app.ScreenOffTest#testNetworkLossAndReturnWhileMonitoring,gr.loopchat.app.ScreenOffTest#testAndroidTrimMemoryDuringActiveLoop,gr.loopchat.app.ScreenOffTest#testRendererTerminationPausesUncertainSession' gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee rc7-qa.txt
+            adb shell am instrument -w -e class 'gr.loopchat.app.LoopBrowserHostTest,gr.loopchat.app.ServiceOwnedCoreTest,gr.loopchat.app.RuntimeStateTest,gr.loopchat.app.SessionJournalTest,gr.loopchat.app.ScreenOffTest#testLinkedSessionSurvivesTwoRendererDeathsWithoutReplay,gr.loopchat.app.ScreenOffTest#testProductionServiceCoreKeepsBrowserAcrossMainActivityRecreation,gr.loopchat.app.ScreenOffTest#testOwnedCoreTwoConsecutiveHandoffs,gr.loopchat.app.ScreenOffTest#testOwnedCoreCleanupUnavailableDoesNotBlock,gr.loopchat.app.ScreenOffTest#testOwnedCoreConfirmedCleanupPrunesOnlyRetiredRoute,gr.loopchat.app.ScreenOffTest#testOwnedCoreSurvivesTwoRendererDeaths,gr.loopchat.app.ScreenOffTest#testSupervisorRestoresActiveActivityAfterRecreation,gr.loopchat.app.ScreenOffTest#testDynamicFullChatHandoffUpdatesProjectLink,gr.loopchat.app.ScreenOffTest#testHandoffWithoutRecognizedUserBubble,gr.loopchat.app.ScreenOffTest#testHandoffReceiptRevealNeverAuthorizesUnanchoredResponse,gr.loopchat.app.ScreenOffTest#testExactUnlabelledHandoffSelectionReceipt,gr.loopchat.app.ScreenOffTest#testTwoConsecutiveHandoffsKeepNewestProjectPointer,gr.loopchat.app.ScreenOffTest#testScreenOffLoopAndTerminalStop,gr.loopchat.app.ScreenOffTest#testBackgroundWhileScreenOn,gr.loopchat.app.ScreenOffTest#testForcedDozeThenResumeWithoutReplay,gr.loopchat.app.ScreenOffTest#testNetworkLossAndReturnWhileMonitoring,gr.loopchat.app.ScreenOffTest#testAndroidTrimMemoryDuringActiveLoop,gr.loopchat.app.ScreenOffTest#testRendererTerminationPausesUncertainSession' gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee rc7-qa.txt
             adb logcat -d -s LoopChatQA:I > rc7-logcat.txt
             cat rc7-logcat.txt
             grep -Eq 'OK \([0-9]+ tests\)' rc7-qa.txt
@@ -59,6 +59,8 @@ jobs:
             grep -Fq 'PRODUCTION_SERVICE_CORE_RECREATION_PASS' rc7-logcat.txt
             grep -Fq 'PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS' rc7-logcat.txt
             grep -Fq 'PRODUCTION_SERVICE_CORE_TWO_HANDOFF_PASS' rc7-logcat.txt
+            grep -Fq 'SERVICE_CLEANUP_SKIP_PASS' rc7-logcat.txt
+            grep -Fq 'SERVICE_CLEANUP_CONFIRMED_PASS' rc7-logcat.txt
             grep -Fq 'PRODUCTION_SERVICE_CORE_REPEATED_RENDERER_PASS' rc7-logcat.txt
             grep -Fq 'REPEATED_RENDERER_NO_REPLAY_PASS' rc7-logcat.txt
             grep -Fq 'NETWORK_RESTORE_NO_REPLAY_PASS' rc7-logcat.txt
