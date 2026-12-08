@@ -1,0 +1,10 @@
+'use strict';
+const fs=require('fs');
+const s=fs.readFileSync('tests/endurance-repeat-fixture.js','utf8');
+const asset=s.slice(s.indexOf('function repeatedFixture('),s.indexOf('\nfunction selfTest('))+'\n';
+if(asset!==fs.readFileSync('app/src/androidTest/assets/endurance-repeat.js','utf8'))throw Error('repeat asset mismatch');
+const html=fs.readFileSync('app/src/androidTest/assets/endurance-repeat.html','utf8');
+for(const placeholder of ['/*__ENDURANCE_LEDGER__*/','/*__ENDURANCE_REPEAT__*/'])if(html.split(placeholder).length!==2)throw Error('fixture placeholder');
+if(!html.includes("connect-src 'none'")||!html.includes("form-action 'none'"))throw Error('fixture isolation');
+for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1]);
+console.log('PASS: exact repeat fixture asset and isolation contract');
