@@ -31,7 +31,7 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/core-qa
-          javac -encoding UTF-8 -d /tmp/core-qa app/src/main/java/gr/loopchat/app/{LoopDriverPort,DriverLease,DriverPulse,DriverStatus,ClassicBrowser,ProjectLinks}.java tests/{DriverCoreTest,ClassicBrowserTest,ProjectLinksTest}.java
+          javac -encoding UTF-8 -d /tmp/core-qa app/src/main/java/gr/loopchat/app/{LoopDriverPort,DriverLease,DriverPulse,DriverStatus,DriverTicket,ClassicBrowser,ProjectLinks}.java tests/{DriverCoreTest,ClassicBrowserTest,ProjectLinksTest}.java
           java -cp /tmp/core-qa gr.loopchat.app.DriverCoreTest
           java -cp /tmp/core-qa gr.loopchat.app.ClassicBrowserTest
           java -cp /tmp/core-qa gr.loopchat.app.ProjectLinksTest

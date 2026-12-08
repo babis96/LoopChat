@@ -40,6 +40,7 @@ public final class DriverCoreTest {
   check(DriverStatus.message(true,false,false,false,false,false,true,false,1,2)==null);
   check(DriverStatus.message(true,false,false,false,false,false,false,true,1,2)==null);
   check(DriverStatus.message(true,false,false,false,false,false,false,false,1,2).endsWith("1 / 2"));
+  DriverTicket ticket=new DriverTicket();check(!ticket.matches(""));ticket.renew();String first=ticket.token();check(ticket.matches(first));check(!ticket.matches(null));ticket.renew();check(!ticket.matches(first));check(ticket.matches(ticket.token()));ticket.clear();check(!ticket.matches(first));check(!ticket.matches(""));
   // Repeated same-epoch Activities must never adopt the previous owner's lease.
   for(int i=0;i<1000;i++){Fake old=new Fake(),next=new Fake();DriverLease one=new DriverLease();check(one.start(old,1));check(!one.current(next,1));old.epoch=2;check(one.transfer(old,1,2));check(!one.current(old,1));one.clear();check(one.start(next,1));check(!one.current(old,2));}
   System.out.println("PASS: "+n+" driver boundary, lease, pulse and notification checks");
