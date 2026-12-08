@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   installed-upgrade:
-    if: github.repository == 'babis96/LoopChat'
+    if: github.repository == 'babis96/LoopChat' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -22,6 +22,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
         with:
           gradle-version: '8.9'
+          cache-disabled: true
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
           packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
@@ -40,15 +41,8 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash tests/run-clean-upgrade-ci.sh "$RUNNER_TEMP/clean-upgrade-apks"
+      - name: Independently verify installed-upgrade evidence
+        run: python3 tests/upgrade-evidence.py --transcript clean-upgrade-qa.txt --logcat clean-upgrade-logcat.txt
       - name: Remove disposable APKs
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/clean-upgrade-apks"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: clean-upgrade-evidence
-          path: |
-            clean-upgrade-qa.txt
-            clean-upgrade-logcat.txt
-          if-no-files-found: warn
-          retention-days: 7
