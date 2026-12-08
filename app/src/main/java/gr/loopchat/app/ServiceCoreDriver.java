@@ -27,6 +27,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  }
  static boolean eligible(LoopCoreSession c){return c!=null&&c.settings!=null&&c.settings.dynamic&&c.settings.strict&&!c.settings.deleteRetired&&!c.state.has("queueId")&&!c.state.optBoolean("recoveryGuard")&&!c.state.optBoolean("pending")&&!c.state.optBoolean("waitingNew")&&c.runtime.phase()==RuntimeState.Phase.MONITOR&&!c.sessionId.isEmpty()&&!ClassicBrowser.reopenUrl(c.sessionRoute).isEmpty();}
  void adopt(){installClients();}
+ void awaitLease(){post(()->{if(!backgroundAllowed())stop("Η υπηρεσία δεν επιβεβαιώθηκε — καμία νέα αποστολή");},15000);}
  static void put(JSONObject state,String key,Object value){CoreJournalWriter.put(state,key,value);}
  public int epoch(){return generation;}
  public boolean requested(){return running;}public boolean hasWork(){return running;}public boolean active(){return running&&core.runtime.active();}public boolean evaluating(){return core.runtime.evaluating();}
@@ -71,7 +72,8 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   put(core.state,"running",false);String phase=core.state.optString("phase");
   if(!"COMPLETED".equals(phase)&&!"NEEDS_USER".equals(phase)&&!"STOPPED".equals(phase))put(core.state,"phase","PAUSED");
   if(!core.journalFault&&!persist("STOP: "+reason,false,true))message="Αδυναμία αποθήκευσης — έλεγξε τη συνεδρία";
-  core.runtime.reset();core.receiptCommand="";core.handoff.rolloverText="";leased=false;LoopService.detach(this);app.stopService(new Intent(app,LoopService.class));
+  boolean serviceOwned=LoopService.ownedCore()==this;
+  core.runtime.reset();core.receiptCommand="";core.handoff.rolloverText="";leased=false;LoopService.detach(this);if(serviceOwned)app.stopService(new Intent(app,LoopService.class));
   if(hasBrowser()&&!host.attached())closeBrowser(false);
  }
  public boolean persist(String event,boolean active,boolean force){
@@ -187,13 +189,13 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  void rendererGone(String oldUrl,RenderProcessGoneDetail detail){
   RuntimeHealth.record(core.state,RuntimeHealth.Event.RENDERER_LOSS);put(core.state,"lastRendererExit",detail.didCrash()?"CRASH":"KILLED");
   String restore=core.sessionRoute;boolean ack=false,ok=false;
+  closeBrowser(true); // A dead view must never pass through normal stopLoading teardown.
   if(running&&core.settings.recover&&projectBound()){
    if(core.runtime.handoff()>=2&&core.state.optBoolean("handoffClickRequested")){
     navigation(oldUrl);String candidate=core.state.optString("handoffCandidate");
     if(running&&freshRolloverTarget(candidate)){restore=candidate;ack=true;core.inspectSerial++;if(core.runtime.phase()==RuntimeState.Phase.HANDOFF_FILL||core.runtime.phase()==RuntimeState.Phase.HANDOFF_ACK_INSPECT)move(RuntimeState.Phase.HANDOFF_ACK);core.handoff.resetEvidence();put(core.state,"handoffTarget","");put(core.state,"handoffReceiptVerified",false);ok=requireJournal("HANDOFF_RENDERER_RECOVERY");}
    }else if(core.runtime.handoff()==0&&core.sessionRoute.equals(ClassicBrowser.conversationRoute(oldUrl)))ok=prepareRecovery("NIGHT_PROJECT_RENDERER_LOST");
   }
-  closeBrowser(true);
   if(!ok){stop("Τερματισμός renderer — χωρίς επανάληψη");return;}
   long delay=core.nightRecovery.deadRendererDelay(SystemClock.elapsedRealtime());put(core.state,"rendererRetryStreak",core.nightRecovery.deadRendererStreak());if(!requireJournal("RENDERER_RECREATE_WAIT"))return;
   final String route=restore;final boolean handoffAck=ack;post(()->{if(!canRun()||hasBrowser())return;host=new LoopBrowserHost(app);BrowserConfiguration.configure(host.view());installClients();if(handoffAck)core.handoff.rolloverDeadline=Math.max(core.handoff.rolloverDeadline,SystemClock.elapsedRealtime()+120000L);else loadingAt=SystemClock.elapsedRealtime();host.view().loadUrl(ClassicBrowser.reopenUrl(route));},delay);

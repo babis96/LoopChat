@@ -77,12 +77,12 @@ public class MainActivity extends Activity {
  boolean startOwnedCore(){
   if(!debugOwnedEnabled()||!foreground||!background.isChecked()||!resumeIntent||batchActive()||!ServiceCoreDriver.eligible(core)||!dynamicHandoffAllowed()||LoopService.instance.get()!=null)return false;
   ServiceCoreDriver next=new ServiceCoreDriver(getApplicationContext(),core,browserHost,engine,probe,epoch,sessionDeadline,resumeIntent);
-  if(!next.requireJournal("SERVICE_CORE_ADOPT_INTENT"))return true;
+  if(!next.requireJournal("SERVICE_CORE_ADOPT_INTENT")){status.setText(next.message);return true;}
   LoopService.stageCore(next);ownedDriver=next;h.removeCallbacksAndMessages(null);
   browserHost.detach();browserHost=null;web=null;next.adopt();showOwnedCore();
   try{startForegroundService(new Intent(this,LoopService.class).putExtra("session",epoch));}
   catch(RuntimeException e){next.stop("Η υπηρεσία δεν ξεκίνησε — καμία νέα αποστολή");}
-  h.postDelayed(()->{if(ownedDriver==next&&next.active()&&!next.backgroundAllowed())next.stop("Η υπηρεσία δεν επιβεβαιώθηκε");},15000);
+  next.awaitLease();
   return true;
  }
  void showOwnedCore(){

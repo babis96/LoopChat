@@ -51,11 +51,11 @@ public class LoopService extends Service {
  Runnable renewLease=new Runnable(){public void run(){LoopDriverPort a=lease.owner();if(!lease.current(a,session)){stopSelf();return;}if(ensureLease(a)){leaseHandler.removeCallbacks(this);leaseHandler.postDelayed(this,10*60*1000L);}}};
  static LoopDriverPort currentDriver(){
   LoopService service=instance.get();LoopDriverPort leased=service==null?null:service.lease.owner();
-  return leased!=null&&leased.hasWork()?leased:owner.get();
+  return leased!=null&&leased.hasWork()?leased:pendingCore!=null&&pendingCore.hasWork()?pendingCore:owner.get();
  }
  static boolean busyElsewhere(LoopDriverPort candidate){
   LoopService service=instance.get();LoopDriverPort leased=service==null?null:service.lease.owner();
-  return leased!=null&&leased!=candidate&&leased.hasWork();
+  return leased!=null&&leased!=candidate&&leased.hasWork()||pendingCore!=null&&pendingCore!=candidate&&pendingCore.hasWork();
  }
  static void attach(LoopDriverPort a){owner=new WeakReference<>(a);}
  static void detach(LoopDriverPort a){if(owner.get()==a)owner.clear();if(pendingCore==a)pendingCore=null;}
