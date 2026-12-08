@@ -51,6 +51,7 @@ jobs:
           python3 tests/recovery-chain-evidence.py --self-test
           node tests/endurance-evidence.js --self-test
           node app/src/androidTest/assets/endurance-ledger.js
+          node tests/endurance-contract.test.js
           python3 tests/manifest-entrypoints.py app/src/main/AndroidManifest.xml --retired
           node --check app/src/main/assets/probe.js
           for test in engine send detection reliability dynamic; do node "tests/$test.test.js"; done
