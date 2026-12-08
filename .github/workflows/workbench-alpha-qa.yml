@@ -32,7 +32,7 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/core-qa
-          javac -encoding UTF-8 -d /tmp/core-qa app/src/main/java/gr/loopchat/app/{LoopDriverPort,DriverLease,DriverPulse,DriverStatus,DriverTicket,ClassicBrowser,CoreHandoffState,NightRecovery,ConnectivityGate,ViewHealth,ResourcePolicy,MemoryGate,ProjectLinks,OwnedCoreSelection,LegacyArchive,LegacyArchivePage,LegacyArchiveIndex}.java tests/{DriverCoreTest,ClassicBrowserTest,ProjectLinksTest,HandoffHistoryTest,HandoffReceiptSequenceTest,RecoveryBoundaryTest,ScreenPerformancePolicyTest,OwnedCoreSelectionTest,LegacyArchiveTest,LegacyArchivePageTest,LegacyArchiveRegressionTest,LegacyArchiveIndexTest,LegacyArchiveNavigationTest,LegacyArchiveCursorTest}.java
+          javac -encoding UTF-8 -d /tmp/core-qa app/src/main/java/gr/loopchat/app/{LoopDriverPort,DriverLease,DriverPulse,DriverStatus,DriverTicket,ClassicBrowser,CoreHandoffState,NightRecovery,ConnectivityGate,ViewHealth,ResourcePolicy,MemoryGate,ProjectLinks,OwnedCoreSelection,LegacyArchive,LegacyArchivePage,LegacyArchiveIndex}.java tests/{DriverCoreTest,ClassicBrowserTest,ProjectLinksTest,HandoffHistoryTest,HandoffReceiptSequenceTest,RecoveryBoundaryTest,ScreenPerformancePolicyTest,PolicyCompositionTest,OwnedCoreSelectionTest,LegacyArchiveTest,LegacyArchivePageTest,LegacyArchiveRegressionTest,LegacyArchiveIndexTest,LegacyArchiveNavigationTest,LegacyArchiveCursorTest}.java
           java -cp /tmp/core-qa gr.loopchat.app.DriverCoreTest
           java -cp /tmp/core-qa gr.loopchat.app.ClassicBrowserTest
           java -cp /tmp/core-qa gr.loopchat.app.ProjectLinksTest
@@ -40,6 +40,7 @@ jobs:
           java -cp /tmp/core-qa gr.loopchat.app.HandoffReceiptSequenceTest
           java -cp /tmp/core-qa gr.loopchat.app.RecoveryBoundaryTest
           java -cp /tmp/core-qa gr.loopchat.app.ScreenPerformancePolicyTest
+          java -cp /tmp/core-qa gr.loopchat.app.PolicyCompositionTest
           java -cp /tmp/core-qa gr.loopchat.app.OwnedCoreSelectionTest
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchiveTest
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchivePageTest
