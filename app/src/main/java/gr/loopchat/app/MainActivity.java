@@ -13,7 +13,7 @@ import java.io.*;
 public class MainActivity extends Activity {
  ProgressBar pageProgress; ScrollView classicSettings; Button lastChatButton,projectButton; int displayedPageProgress=-1;
  String pendingProject="",pendingOldRoute="";boolean pendingNew=false,pendingHome=false,pendingRecovered=false;
- WebView web; LinearLayout rootView; int webIndex=0; final LoopCoreSession core=new LoopCoreSession(); final ConnectivityGate connectivity=core.connectivity; boolean destroying=false; TextView status; EditText command; Button limit; int maxSends=0; String lastMode="Καμία εκτέλεση"; int beforeMatches=0; CheckBox strict,background,autoRollover,attachProject,autoDeleteRetired; boolean cleanupRunning=false; long cleanupDeadline=0; String cleanupSource="",cleanupTarget=""; Button duration,powerProfile; ResourcePolicy.Profile resourceProfile=ResourcePolicy.Profile.NORMAL; int durationMinutes=0; long sessionDeadline=0;  CheckBox dynamicPrompt; boolean sessionDynamic=false; ProjectPolicy sessionPolicy=new ProjectPolicy(true,true,true,true); int rolloverCount=0; long rolloverDeadline=0; String rolloverOldRoute="",rolloverText="",rolloverNewRoute=""; int rolloverReadySamples=0; final ClassicBrowser.HandoffTarget handoffTarget=new ClassicBrowser.HandoffTarget(); String rolloverAckUser="",rolloverAckDocument=""; boolean backgroundRequested=false; long evaluatingSince=0,backgroundStartAt=-1,lastFollowAt=-1;
+ WebView web; LoopBrowserHost browserHost; LinearLayout rootView; int webIndex=0; final LoopCoreSession core=new LoopCoreSession(); final ConnectivityGate connectivity=core.connectivity; boolean destroying=false; TextView status; EditText command; Button limit; int maxSends=0; String lastMode="Καμία εκτέλεση"; int beforeMatches=0; CheckBox strict,background,autoRollover,attachProject,autoDeleteRetired; boolean cleanupRunning=false; long cleanupDeadline=0; String cleanupSource="",cleanupTarget=""; Button duration,powerProfile; ResourcePolicy.Profile resourceProfile=ResourcePolicy.Profile.NORMAL; int durationMinutes=0; long sessionDeadline=0;  CheckBox dynamicPrompt; boolean sessionDynamic=false; ProjectPolicy sessionPolicy=new ProjectPolicy(true,true,true,true); int rolloverCount=0; long rolloverDeadline=0; String rolloverOldRoute="",rolloverText="",rolloverNewRoute=""; int rolloverReadySamples=0; final ClassicBrowser.HandoffTarget handoffTarget=new ClassicBrowser.HandoffTarget(); String rolloverAckUser="",rolloverAckDocument=""; boolean backgroundRequested=false; long evaluatingSince=0,backgroundStartAt=-1,lastFollowAt=-1;
  SessionJournal journal; 
  boolean resumeIntent=false,supervisorStarting=false,supervisorProven=false,supervisorReading=false;String launchResumeId="";JSONObject launchObservation=null;long launchObservationAt=0,launchResumeAt=0,supervisorReadAt=0,supervisorLastFault=0;int supervisorSerial=0,supervisorFaults=0;
  static final int EVIDENCE_PICK=89; String evidenceProject="",evidenceLabel="",evidenceExpected=""; boolean evidenceBusy=false;
@@ -250,7 +250,7 @@ public class MainActivity extends Activity {
    if(!recoveryViewRebuilt&&core.state.optBoolean("recoveryGuard")&&recoveryEnabled()&&networkAvailable()&&nightRecovery.recreate(now)&&!ClassicBrowser.reopenUrl(ClassicBrowser.conversationRoute("https://chatgpt.com"+core.sessionRoute)).isEmpty()){
     recoveryViewRebuilt=true;recoveryStarted=now;recoveryPageFinished=false;recoveryRetryAt=-1;recoveryLoadRetries=0;
     if(!requireJournal("RECOVERY_REBUILD_VIEW"))return false;
-    try{WebView old=web;web=null;if(old!=null){ViewGroup parent=(ViewGroup)old.getParent();if(parent!=null)parent.removeView(old);old.stopLoading();old.destroy();}createWeb();web.loadUrl("https://chatgpt.com"+core.sessionRoute);status.setText("Ανάκτηση: νέα προβολή της ίδιας συνομιλίας — χωρίς αποστολή");}catch(RuntimeException e){stop("Αδυναμία επαναδημιουργίας προβολής");}return false;
+    try{releaseBrowser(false);createWeb();web.loadUrl("https://chatgpt.com"+core.sessionRoute);status.setText("Ανάκτηση: νέα προβολή της ίδιας συνομιλίας — χωρίς αποστολή");}catch(RuntimeException e){stop("Αδυναμία επαναδημιουργίας προβολής");}return false;
    }
    stop("Η ανάκτηση σελίδας δεν επιβεβαιώθηκε — χωρίς νέα αποστολή");return false;
   }
@@ -296,9 +296,7 @@ public class MainActivity extends Activity {
    .setNegativeButton("Άκυρο",null).setPositiveButton("Επαναφορά",(d,i)->{
     if(web!=expected||!java.util.Objects.equals(current,web.getUrl())||!ClassicBrowser.manualResetAllowed(active(),evaluating(),foreground,destroying,true)){status.setText("Η προβολή άλλαξε — δοκίμασε ξανά");return;}
     String destination=ClassicBrowser.resetDestination(current);
-    web=null;
-    ViewGroup parent=(ViewGroup)expected.getParent();if(parent!=null)parent.removeView(expected);
-    expected.stopLoading();expected.destroy();
+    releaseBrowser(false);
     displayedPageProgress=-1;updatePageProgress(0);createWeb();
     status.setText("Η προβολή επαναδημιουργήθηκε — έλεγξε τη συνομιλία");
     web.loadUrl(destination);
@@ -675,8 +673,16 @@ public class MainActivity extends Activity {
   super.onConfigurationChanged(config);
   if(classicSettings!=null){ViewGroup.LayoutParams lp=classicSettings.getLayoutParams();lp.height=dp(ClassicBrowser.optionsHeight(config.screenHeightDp));classicSettings.setLayoutParams(lp);}
  }
+ void releaseBrowser(boolean dead){
+  LoopBrowserHost host=browserHost;browserHost=null;web=null;
+  if(host!=null){if(dead)host.rendererGone();else host.close();}
+ }
  void createWeb(){
-  displayedPageProgress=-1;rendererUnresponsiveAt=-1;web=new WebView(this);rootView.addView(web,Math.min(webIndex,rootView.getChildCount()),new LinearLayout.LayoutParams(-1,0,1));web.setBackgroundColor(Color.WHITE);
+  if(web!=null||browserHost!=null)throw new IllegalStateException("Browser already owned");
+  displayedPageProgress=-1;rendererUnresponsiveAt=-1;
+  LoopBrowserHost host=new LoopBrowserHost(this);
+  try{host.attach(rootView,Math.min(webIndex,rootView.getChildCount()),new LinearLayout.LayoutParams(-1,0,1));web=host.view();browserHost=host;}catch(RuntimeException e){host.close();throw e;}
+  web.setBackgroundColor(Color.WHITE);
   BrowserConfiguration.configure(web);
   web.setWebChromeClient(new WebChromeClient(){
    @Override public void onProgressChanged(WebView v,int progress){if(v==web&&!destroying)updatePageProgress(progress);}
@@ -690,7 +696,7 @@ public class MainActivity extends Activity {
    @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(v==web)updatePageProgress(0);if(v==web&&batchLoading&&batchActive()&&!batchEntry().optString("route").equals(ClassicBrowser.conversationRoute(url))){stop("Άλλαξε η συνομιλία σειράς");return;}if(v==web&&(active()||evaluating())&&!allowedRolloverNavigation(url)&&!(recoveryLoading&&exactSessionUrl(url))){String host=Uri.parse(url).getHost();stop(host!=null&&(host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com"))?"Απαιτείται σύνδεση λογαριασμού — επανεκκίνησε μετά τη σύνδεση":"Φόρτωση σελίδας — παύση");}}
    @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload){super.doUpdateVisitedHistory(v,url,reload);if(v==web&&!destroying&&(foreground||active()))rememberBrowserRoute(url);}
    @Override public void onPageFinished(WebView v,String url){if(v==web){if(foreground||active())rememberBrowserRoute(url);if(recoveryLoading&&recoveryRetryAt<0&&exactSessionUrl(url)){recoveryPageFinished=true;recoveryReadyAt=SystemClock.elapsedRealtime()+5000;}}}
-   @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){if(v!=web){v.destroy();return true;}if(active()){RuntimeHealth.record(core.state,RuntimeHealth.Event.RENDERER_LOSS);put(core.state,"lastRendererExit",d.didCrash()?"CRASH":"KILLED");put(core.state,"lastRendererPriority",d.rendererPriorityAtExit());}String restore=core.sessionRoute;if(active()&&rolloverPhase()>=2&&core.state.optBoolean("handoffClickRequested")){String hint=ClassicBrowser.conversationRoute(v.getUrl());if(!hint.isEmpty()&&freshRolloverTarget(hint))rememberHandoffCandidate(hint);String pending=core.state.optString("handoffCandidate");if(!pending.isEmpty()&&freshRolloverTarget(pending))restore=pending;}boolean handoffRecovery=active()&&sessionDynamic&&recoveryEnabled()&&dynamicHandoffAllowed()&&rolloverPhase()>=2&&core.state.optBoolean("handoffClickRequested")&&!restore.equals(core.sessionRoute)&&freshRolloverTarget(restore);
+   @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){if(v!=web)return true;if(active()){RuntimeHealth.record(core.state,RuntimeHealth.Event.RENDERER_LOSS);put(core.state,"lastRendererExit",d.didCrash()?"CRASH":"KILLED");put(core.state,"lastRendererPriority",d.rendererPriorityAtExit());}String restore=core.sessionRoute;if(active()&&rolloverPhase()>=2&&core.state.optBoolean("handoffClickRequested")){String hint=ClassicBrowser.conversationRoute(v.getUrl());if(!hint.isEmpty()&&freshRolloverTarget(hint))rememberHandoffCandidate(hint);String pending=core.state.optString("handoffCandidate");if(!pending.isEmpty()&&freshRolloverTarget(pending))restore=pending;}boolean handoffRecovery=active()&&sessionDynamic&&recoveryEnabled()&&dynamicHandoffAllowed()&&rolloverPhase()>=2&&core.state.optBoolean("handoffClickRequested")&&!restore.equals(core.sessionRoute)&&freshRolloverTarget(restore);
     if(handoffRecovery){
      inspectSerial++;if(runtime.phase()==RuntimeState.Phase.HANDOFF_ACK_INSPECT||runtime.phase()==RuntimeState.Phase.HANDOFF_FILL)move(RuntimeState.Phase.HANDOFF_ACK);
      resetRolloverEvidence();put(core.state,"handoffTarget","");put(core.state,"handoffReceiptVerified",false);recoveryCount++;RuntimeHealth.record(core.state,RuntimeHealth.Event.RECOVERY);
@@ -702,7 +708,7 @@ public class MainActivity extends Activity {
     if(!resume)stop("Το WebView τερματίστηκε — ανάκτηση χωρίς νέα αποστολή");
     final long delay=resume&&(projectRecovery||handoffRecovery)?nightRecovery.deadRendererDelay(SystemClock.elapsedRealtime()):0;
     if(resume){put(core.state,"rendererRetryStreak",nightRecovery.deadRendererStreak());if(!requireJournal("RENDERER_RECREATE_WAIT"))resume=false;}
-    ViewGroup parent=(ViewGroup)v.getParent();if(parent!=null)parent.removeView(v);v.destroy();web=null;
+    releaseBrowser(true);
     final String route=restore;final boolean automatic=resume,ackRecovery=handoffRecovery;final int token=epoch;
     if(automatic)status.setText("Ανάκτηση WebView — νέα προβολή σε "+delay/1000+"″, χωρίς επανάληψη");
     h.postDelayed(()->{if(destroying||web!=null)return;createWeb();
@@ -1250,7 +1256,7 @@ public class MainActivity extends Activity {
    out.putString("loop_session_id",core.sessionId);out.putString("loop_session_route",core.sessionRoute);
   }
  }
- @Override protected void onDestroy(){destroying=true;h.removeCallbacksAndMessages(null);if(active()&&resumeIntent&&!isFinishing()&&!core.journalFault){if(persist("ACTIVITY_RECREATE",true,true))runtime.reset();}stop("Κλείσιμο");LoopService.detach(driverPort);if(web!=null){WebView old=web;web=null;ViewGroup parent=(ViewGroup)old.getParent();if(parent!=null)parent.removeView(old);old.destroy();}super.onDestroy();}
+ @Override protected void onDestroy(){destroying=true;h.removeCallbacksAndMessages(null);if(active()&&resumeIntent&&!isFinishing()&&!core.journalFault){if(persist("ACTIVITY_RECREATE",true,true))runtime.reset();}stop("Κλείσιμο");LoopService.detach(driverPort);releaseBrowser(false);super.onDestroy();}
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==42)status.setText(g.length>0&&g[0]==android.content.pm.PackageManager.PERMISSION_GRANTED?"Ειδοποιήσεις ενεργές — πάτησε Έναρξη":"Χωρίς ειδοποιήσεις: απενεργοποίησε τη συνέχεια παρασκηνίου");}
  @Override public void onBackPressed(){if(classicSettings!=null&&classicSettings.getVisibility()==View.VISIBLE){classicSettings.setVisibility(View.GONE);return;}stop("Παύση");if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
 }
