@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Independent verifier for the upgrade host transcript and Android logcat."""
+import argparse
+import re
+from pathlib import Path
+
+RECEIPT = re.compile(r'^\s*\d\d-\d\d\s+\d\d:\d\d:\d\d\.\d+\s+\d+\s+\d+\s+I\s+LoopChatQA:\s+(CLEAN_UPGRADE_SEED_PASS|CLEAN_UPGRADE_DATA_PRESERVED_PASS) ([a-f0-9]{32})\s*$')
+SUMMARY = re.compile(r'^OK \((\d+) tests?\)$')
+FINAL = re.compile(r'^PASS: installed upgrade (\d+) -> (\d+); both token-bound Android fixture receipts$')
+FAILURE = re.compile(r'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|INSTRUMENTATION_ABORTED|^FAIL:', re.M)
+
+
+def verify(transcript, logcat):
+    if FAILURE.search(transcript):
+        raise ValueError('failure in host transcript')
+    events = []
+    versions = []
+    for line in transcript.splitlines():
+        if line == 'Success':
+            events.append('install')
+        elif match := SUMMARY.fullmatch(line):
+            events.append('test:' + match[1])
+        elif match := FINAL.fullmatch(line):
+            versions.append(tuple(map(int, match.groups())))
+            events.append('final')
+    if events != ['install', 'install', 'test:1', 'install', 'test:1', 'final']:
+        raise ValueError('unexpected install/test receipt sequence')
+    if len(versions) != 1 or not 1 <= versions[0][0] < versions[0][1] <= 2100000000:
+        raise ValueError('invalid version transition')
+    receipts = [m.groups() for line in logcat.splitlines() if (m := RECEIPT.fullmatch(line))]
+    if [m[0] for m in receipts] != ['CLEAN_UPGRADE_SEED_PASS', 'CLEAN_UPGRADE_DATA_PRESERVED_PASS']:
+        raise ValueError('missing, duplicate or out-of-order Android receipts')
+    if receipts[0][1] != receipts[1][1]:
+        raise ValueError('different fixture tokens')
+    return versions[0]
+
+
+def self_test():
+    t = 'Success\nSuccess\nOK (1 test)\nSuccess\nOK (1 test)\nPASS: installed upgrade 63 -> 64; both token-bound Android fixture receipts\n'
+    p = '12-08 19:00:00.001  100  200 I LoopChatQA: '
+    token = 'a' * 32
+    seed = p + 'CLEAN_UPGRADE_SEED_PASS ' + token
+    done = p + 'CLEAN_UPGRADE_DATA_PRESERVED_PASS ' + token
+    log = seed + '\n' + done + '\n'
+    assert verify(t, log) == (63, 64)
+    assert verify(t.replace('63 -> 64', '63 -> 70'), log) == (63, 70)
+    bad = [
+        (t.replace('63 -> 64', '63 -> 63'), log),
+        (t.replace('63 -> 64', '64 -> 63'), log),
+        (t.replace('63 -> 64', '63 -> 2100000001'), log),
+        (t.replace('OK (1 test)', 'OK (2 tests)', 1), log),
+        (t.replace('Success\n', '', 1), log),
+        ('Success\n' + t, log),
+        (t + 'FAILURES!!!\n', log),
+        (t + 'INSTRUMENTATION_ABORTED\n', log),
+        (t + 'FAIL: failed install\n', log),
+        (t.replace('PASS: installed upgrade', 'echo PASS: installed upgrade'), log),
+        (t, seed),
+        (t, done + '\n' + seed),
+        (t, log + done),
+        (t, seed + '\n' + done.replace(token, 'b' * 32)),
+        (t, log.replace('I LoopChatQA:', 'I OtherTag:')),
+        (t, log.replace('CLEAN_UPGRADE_DATA_PRESERVED_PASS', 'CLEAN_UPGRADE_DATA_PRESERVED_PASS_SUFFIX')),
+        (t, 'echo ' + seed + '\n' + done),
+    ]
+    for i, args in enumerate(bad, 1):
+        try:
+            verify(*args)
+        except ValueError:
+            continue
+        raise AssertionError(f'negative case {i} accepted')
+    print(f'PASS: 2 positive and {len(bad)} negative synthetic evidence cases')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--self-test', action='store_true')
+    parser.add_argument('--transcript', type=Path)
+    parser.add_argument('--logcat', type=Path)
+    args = parser.parse_args()
+    if args.self_test:
+        self_test()
+    else:
+        if not (args.transcript and args.logcat):
+            parser.error('both raw evidence files are required')
+        old, new = verify(args.transcript.read_text(), args.logcat.read_text())
+        print(f'PASS: upgrade {old} -> {new}, two token-matched Android receipts')
