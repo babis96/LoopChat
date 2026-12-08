@@ -8,6 +8,9 @@ import java.lang.ref.WeakReference;
 public class LoopService extends Service {
  static WeakReference<LoopDriverPort> owner=new WeakReference<>(null);
  static int runningSession=-1;
+ private static ServiceCoreDriver pendingCore;
+ static void stageCore(ServiceCoreDriver core){if(core==null||pendingCore!=null||busyElsewhere(core))throw new IllegalStateException("Core already owned");pendingCore=core;attach(core);}
+ static ServiceCoreDriver ownedCore(){LoopDriverPort current=currentDriver();return current instanceof ServiceCoreDriver?(ServiceCoreDriver)current:pendingCore;}
  static final String STOP="gr.loopchat.app.STOP";
  static final int NOTICE=101;
  final DriverLease lease=new DriverLease();final DriverTicket ticket=new DriverTicket();
@@ -55,7 +58,7 @@ public class LoopService extends Service {
   return leased!=null&&leased!=candidate&&leased.hasWork();
  }
  static void attach(LoopDriverPort a){owner=new WeakReference<>(a);}
- static void detach(LoopDriverPort a){if(owner.get()==a)owner.clear();}
+ static void detach(LoopDriverPort a){if(owner.get()==a)owner.clear();if(pendingCore==a)pendingCore=null;}
  static boolean runningFor(int s){return runningSession==s;}
  static boolean runningFor(LoopDriverPort driver,int s){LoopService service=instance.get();return service!=null&&runningSession==s&&service.lease.current(driver,s);}
  @Override public IBinder onBind(Intent i){return null;}
@@ -71,6 +74,7 @@ public class LoopService extends Service {
   if(lease.current(a,requested))return START_NOT_STICKY;
   if(lease.owner()!=null){return START_NOT_STICKY;} // An unrelated start cannot replace or stop a live lease.
   if(!lease.start(a,requested)){stopSelf();return START_NOT_STICKY;}
+  if(pendingCore==a)pendingCore=null;
   session=requested;instance=new WeakReference<>(this);lastNotice="";ticket.renew();
   try{
    NotificationManager nm=getSystemService(NotificationManager.class);
