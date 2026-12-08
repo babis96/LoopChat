@@ -68,6 +68,19 @@ public class SessionJournalTest {
   assertEquals(0,ack.links);assertEquals(1,ack.clicks);assertEquals(RuntimeState.Phase.HANDOFF_ACK,ack.core.runtime.phase());
   ack.network=true;ack.controller.tickRollover();ack.respond(receipt);assertEquals(0,ack.links);ack.controller.tickRollover();ack.respond(receipt);assertEquals(1,ack.links);assertEquals(1,ack.clicks);
  }
+ @Test public void optionalRetirementRequiresExactAuthorizedCommittedSourceAndSettledReceipt()throws Exception{
+  LoopCoreSession core=new LoopCoreSession();core.settings=new CoreSettings(0,0,true,true,true,true,true,ResourcePolicy.Profile.NORMAL,new ProjectPolicy(true,true,true,true));core.runtime.move(RuntimeState.Phase.MONITOR);
+  core.sessionRoute="/c/target";core.receiptCommand="fixture command";String old="/c/source";
+  core.state.put("count",1).put("confirmed",1).put("lastConfirmedAttempt",1).put("handoffCommittedSource",old).put("cleanupOldRoute",old);
+  assertFalse(CoreCleanupPolicy.candidate(core,old,true,true,true));
+  core.state.put("cleanupExactAuthorized",true);assertTrue(CoreCleanupPolicy.candidate(core,old,true,true,true));
+  assertFalse(CoreCleanupPolicy.candidate(core,old,false,true,true));assertFalse(CoreCleanupPolicy.candidate(core,old,true,false,true));assertFalse(CoreCleanupPolicy.candidate(core,old,true,true,false));
+  assertFalse(CoreCleanupPolicy.candidate(core,"/c/other",true,true,true));
+  core.state.put("pending",true);assertFalse(CoreCleanupPolicy.candidate(core,old,true,true,true));core.state.put("pending",false);
+  core.state.put("recoveryGuard",true);assertFalse(CoreCleanupPolicy.candidate(core,old,true,true,true));core.state.put("recoveryGuard",false);
+  core.state.put("lastConfirmedAttempt",0);assertFalse(CoreCleanupPolicy.candidate(core,old,true,true,true));core.state.put("lastConfirmedAttempt",1);
+  core.state.remove("cleanupOldRoute");assertFalse(CoreCleanupPolicy.candidate(core,old,true,true,true));
+ }
  @Test public void coreHandoffEvidenceRequiresTwoMatchingNonemptyObservations()throws Exception{
   LoopCoreSession a=new LoopCoreSession(),b=new LoopCoreSession();
   assertFalse(a.handoff.observeReceipt("user:a","doc-a"));
