@@ -1,0 +1,31 @@
+'use strict';
+// Check schedule headroom for the existing offline pilot; not a runtime guarantee.
+function plan(mode){
+ const m=/^(foreground|screen-off|multitasking)-repeat-(pilot|15m|60m)$/.exec(mode);
+ if(!m)throw Error('mode');
+ const duration={pilot:180000,'15m':900000,'60m':3600000}[m[2]],limit=m[2]==='60m'?13:4,gap=m[2]==='pilot'?90000:360000;
+ const offsets=Array.from({length:limit},(_,i)=>15000+Math.floor((duration-45000)*i/(limit-1)));
+ const releaseSpacing=Math.max(...offsets.slice(1).map((t,i)=>t-offsets[i]));
+ // Conservative illustrative budget: up to 35s receipt observation plus
+ // up to 10s earlier sample uncertainty, excluding unforeseen scheduling stalls.
+ const assumedReceiptDelay=35000,assumedSampleUncertainty=10000;
+ const illustrativeGap=releaseSpacing+assumedReceiptDelay+assumedSampleUncertainty;
+ return {mode,duration,limit,gap,offsets,releaseSpacing,illustrativeGap,headroom:gap-illustrativeGap,limits:'Planning arithmetic only; actual elapsed samples and verifier decide pass.'};
+}
+function selfTest(java,evidence){
+ for(const fragment of ['15000L+(duration-45000L)*(n-1)/(limit-1)','duration==3600000L?13:4','SystemClock.elapsedRealtime()+35000L','Math.min(10000L,releaseAt','mode.endsWith("-60m")?3600000L:mode.endsWith("-15m")?900000L:180000L'])if(!java.includes(fragment))throw Error('Java schedule drift: '+fragment);
+ if(!evidence.includes('[["pilot",180000,4,90000],["15m",900000,4,360000],["60m",3600000,13,360000]]'))throw Error('evidence profile drift');
+ let total=6;const ck=b=>{if(!b)throw Error('case '+total);total++;};
+ for(const phase of ['foreground','screen-off','multitasking'])for(const suffix of ['pilot','15m','60m']){
+  const p=plan(phase+'-repeat-'+suffix);ck(p.offsets.length===p.limit);ck(p.offsets[0]===15000);ck(p.offsets.at(-1)===p.duration-30000);ck(p.offsets.every((t,i)=>i===0||t>p.offsets[i-1]));ck(p.headroom>=0);
+ }
+ for(const bad of ['mixed','foreground','foreground-repeat-8h','foreground-repeat-']){let rejected=false;try{plan(bad);}catch(e){rejected=true;}ck(rejected);}
+ return {total};
+}
+module.exports={plan,selfTest};
+if(require.main===module){
+ const fs=require('fs');
+ if(process.argv[2]==='--self-test')console.log('PASS: '+JSON.stringify(selfTest(fs.readFileSync('app/src/androidTest/java/gr/loopchat/app/ScreenOffTest.java','utf8'),fs.readFileSync('tests/endurance-evidence.js','utf8'))));
+ else if(process.argv.length===3)console.log(JSON.stringify(plan(process.argv[2])));
+ else throw Error('usage: endurance-repeat-plan.js --self-test | MODE');
+}
