@@ -269,14 +269,30 @@ public class ScreenOffTest {
     scenario.recreate();scenario.onActivity(a->{activity=a;assertSame(driver.get(),a.ownedDriver);assertSame(view.get(),a.ownedDriver.host.view());});
     ServiceCoreDriver d=driver.get();
     waitFor("Same view attached",10000,()->d.hasBrowser()&&d.host.attached());
+    // Real screen-off and network-loss observations on the same production driver, not fixture driver.
+    PowerManager pm=activity.getSystemService(PowerManager.class);
+    int[] reads={0};ui(()->reads[0]=d.fullReads+d.lightReads);
+    shell("input keyevent 223");waitFor("Screen off",15000,()->!pm.isInteractive());
+    waitFor("Service reads with screen off",30000,()->d.active()&&d.fullReads+d.lightReads>reads[0]);
+    shell("input keyevent 224");shell("wm dismiss-keyguard");waitFor("Screen on",15000,pm::isInteractive);
+    shell("svc wifi disable");shell("svc data disable");
+    waitFor("Network unavailable",30000,()->!d.networkAvailable());
+    waitFor("Offline service gate",20000,()->d.core.connectivity.offline());
     ui(()->d.host.view().evaluateJavascript("document.getElementById('qa-busy').remove()",null));
+    SystemClock.sleep(6000);ui(()->{assertTrue(d.active());assertEquals(0,d.core.state.optInt("count"));});
+    shell("svc wifi enable");shell("svc data enable");
+    waitFor("Network available again",45000,d::networkAvailable);
+    shell("am start -W -a android.settings.SETTINGS");
+    waitFor("Other app in foreground",15000,()->!activity.foreground);
+    assertTrue(pm.isInteractive());
     waitFor("One verified submission",100000,()->!d.active()&&d.core.state.optInt("confirmed")==1);
     AtomicReference<String> result=new AtomicReference<>();CountDownLatch latch=new CountDownLatch(1);
     ui(()->d.host.view().evaluateJavascript("window.qaSends",r->{result.set(r);latch.countDown();}));
     assertTrue(latch.await(15,TimeUnit.SECONDS));assertEquals("1",result.get());
     ui(()->{assertSame(view.get(),d.host.view());assertEquals(route,d.core.sessionRoute);assertEquals("COMPLETED",d.core.state.optString("phase"));assertFalse(d.journal.load().optBoolean("active"));assertEquals(d.core.sessionId,d.journal.load().optString("id"));});
     android.util.Log.i("LoopChatQA","PRODUCTION_SERVICE_CORE_RECREATION_PASS");
-   }finally{ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
+    android.util.Log.i("LoopChatQA","PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS");
+   }finally{shell("svc wifi enable");shell("svc data enable");shell("input keyevent 224");shell("wm dismiss-keyguard");shell("am start -n gr.loopchat.app/.MainActivity");ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
   }
  }
  @Test public void testSupervisorRestoresActiveActivityAfterRecreation()throws Exception{
