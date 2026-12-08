@@ -34,20 +34,20 @@ final class CoreSendController {
   final String args=JSONObject.quote(text)+","+JSONObject.quote(expected)+","+manual+","+(!manual&&port.backgroundAllowed())+",false,"+JSONObject.quote(manual?"":core.state.optString("sentRevision"))+","+JSONObject.quote(dynamic&&!initial?nextPrompt:"")+","+(initial?initialGuard(): "null");
   if(!manual){core.receiptCommand=text;put(core.state,"operationStage","PREPARED");if(dynamic)put(core.state,"sentPromptDigest",SessionJournal.digest(text));else core.state.remove("sentPromptDigest");if(!port.requireJournal("SUBMISSION_INTENT"))return;}
   port.status(dynamic?"Εισαγωγή επόμενου δυναμικού prompt…":"Εισαγωγή εντολής…");
-  port.eval("return JSON.stringify(fillAndSend("+args+"));",raw->{if(!validSend(token,route)||core.runtime.phase()!=(manual?RuntimeState.Phase.MANUAL_FILL:RuntimeState.Phase.AUTO_FILL))return;try{
+  port.eval("return JSON.stringify(fillAndSend("+args+"));",raw->{if(sendHost!=port.browserIdentity()||!validSend(token,route)||core.runtime.phase()!=(manual?RuntimeState.Phase.MANUAL_FILL:RuntimeState.Phase.AUTO_FILL))return;try{
    JSONObject r=parse(raw);if(!r.optBoolean("ok")){if(!manual&&r.optBoolean("noMutation")&&r.optBoolean("recheck")&&port.rollbackUnsubmitted("FILL_RECHECK"))return;if(!manual)markNotSubmitted("FILL_REJECTED");port.stop("Αποτυχία: "+r.optString("why"));return;}
    beforeMatches=r.optInt("commandMatches");port.matches(beforeMatches);if(dynamic){put(core.state,"sentMatches",beforeMatches);put(core.state,"sentUser",r.optString("user"));if(!port.requireJournal("DYNAMIC_FILL_VERIFIED"))return;}port.status("Το κείμενο εισήχθη — αναμονή κουμπιού αποστολής");
    port.post(()->{if(sendHost==port.browserIdentity())attemptClick(token,route,args,manual,r.optString("user"),r.optString("turn"),SystemClock.elapsedRealtime()+60000);},350);
   }catch(Exception e){if(!manual)markNotSubmitted("FILL_RESULT_UNKNOWN");port.stop("Αποτυχία εισαγωγής");}});
  }
- boolean validSend(int token,String route){return token==port.epoch()&&port.evaluating()&&port.canRun()&&port.conversation()&&route.equals(port.route());}
+ boolean validSend(int token,String route){return port.browserIdentity()!=null&&token==port.epoch()&&port.evaluating()&&port.canRun()&&port.conversation()&&route.equals(port.route());}
  void attemptClick(int token,String route,String args,boolean manual,String beforeUser,String beforeTurn,long deadline){
   if(!validSend(token,route))return;if(!manual&&SystemClock.elapsedRealtime()>=deadline){markNotSubmitted("CLICK_WAIT_EXPIRED");port.stop("Το πεδίο αποστολής δεν επανήλθε — το προσχέδιο διατηρήθηκε");return;}if(!manual&&core.state.has("queueId")&&!port.queueBound()){markNotSubmitted("QUEUE_BINDING_BEFORE_CLICK");port.stop("Η δέσμευση εργασίας άλλαξε — καμία αποστολή");return;}String denied=(manual?port.manualPolicy():port.policy()).sendBlock(manual);if(!denied.isEmpty()){if(!manual)markNotSubmitted("POLICY_BEFORE_CLICK");port.stop(denied);return;}if(!port.resourceGate())return;if(!port.networkAvailable()){if(!manual&&SystemClock.elapsedRealtime()<deadline){final Object waitingHost=port.browserIdentity();port.status("Αναμονή δικτύου — η εντολή δεν αποστέλλεται");port.post(()->{if(waitingHost==port.browserIdentity())attemptClick(token,route,args,manual,beforeUser,beforeTurn,deadline);},5000);return;}if(!manual)markNotSubmitted("NETWORK_BEFORE_CLICK");port.stop("Χάθηκε η σύνδεση πριν την αποστολή — έλεγξε το προσχέδιο");return;}
   if(!manual&&port.deadline()>0&&SystemClock.elapsedRealtime()>=port.deadline()){markNotSubmitted("SCHEDULED_PAUSE_BEFORE_CLICK");port.stop("Προγραμματισμένη παύση — δεν έγινε νέα αποστολή");return;}
   if(manual?core.runtime.phase()!=RuntimeState.Phase.MANUAL_FILL&&core.runtime.phase()!=RuntimeState.Phase.MANUAL_CLICK:core.runtime.phase()!=RuntimeState.Phase.AUTO_FILL&&core.runtime.phase()!=RuntimeState.Phase.AUTO_CLICK)return;
   final Object clickHost=port.browserIdentity();port.move(manual?RuntimeState.Phase.MANUAL_CLICK:RuntimeState.Phase.AUTO_CLICK);
   if(!manual){put(core.state,"operationStage","CLICK_REQUESTED");if(!port.requireJournal("CLICK_INTENT"))return;}
-  port.eval("return JSON.stringify(clickFilled("+args+"));",raw->{if(!validSend(token,route)||core.runtime.phase()!=(manual?RuntimeState.Phase.MANUAL_CLICK:RuntimeState.Phase.AUTO_CLICK))return;try{
+  port.eval("return JSON.stringify(clickFilled("+args+"));",raw->{if(clickHost!=port.browserIdentity()||!validSend(token,route)||core.runtime.phase()!=(manual?RuntimeState.Phase.MANUAL_CLICK:RuntimeState.Phase.AUTO_CLICK))return;try{
    JSONObject r=parse(raw);
    if(!r.optBoolean("ok")){
     if(r.optBoolean("retry")&&SystemClock.elapsedRealtime()<deadline){

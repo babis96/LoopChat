@@ -27,10 +27,10 @@ public class SessionJournalTest {
    public long deadline(){return deadline[0];}public void markNotSubmitted(String reason){calls.add("rollback");}
    public void cleanup(String old){calls.add("cleanup");}public void recover(){calls.add("recover");}public void send(String turn,String next){assertEquals("turn-a",turn);assertEquals("fixture",next);calls.add("send");}public void rollover(){calls.add("rollover");}
   };
-  CoreDecision.dispatch(core,result,"",100,p);assertEquals(java.util.Arrays.asList("journal","stop"),calls);
-  calls.clear();saved[0]=true;deadline[0]=100;CoreDecision.dispatch(core,result,"",100,p);assertEquals(java.util.Arrays.asList("journal","health","rollback","stop"),calls);
-  calls.clear();deadline[0]=0;CoreDecision.dispatch(core,result,"",100,p);assertEquals(java.util.Arrays.asList("journal","health","send"),calls);
-  calls.clear();core.state.put("running",false);CoreDecision.dispatch(core,result,"",100,p);assertEquals(java.util.Arrays.asList("journal","stop"),calls);
+  CoreDecision.dispatch(core,result,"",()->100,p);assertEquals(java.util.Arrays.asList("journal","stop"),calls);
+  calls.clear();saved[0]=true;deadline[0]=100;CoreDecision.dispatch(core,result,"",()->100,p);assertEquals(java.util.Arrays.asList("journal","health","rollback","stop"),calls);
+  calls.clear();deadline[0]=0;CoreDecision.dispatch(core,result,"",()->100,p);assertEquals(java.util.Arrays.asList("journal","health","send"),calls);
+  calls.clear();core.state.put("running",false);CoreDecision.dispatch(core,result,"",()->100,p);assertEquals(java.util.Arrays.asList("journal","stop"),calls);
  }
  @Test public void coreSettingsAndProgressRemainIndependentOfUi()throws Exception{
   LoopCoreSession core=new LoopCoreSession();core.sessionRoute="/c/qa";core.runtime.move(RuntimeState.Phase.MONITOR);
