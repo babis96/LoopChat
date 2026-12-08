@@ -67,6 +67,7 @@ jobs:
             grep -Fq 'NATIVE_ENTRYPOINT_RETIREMENT_PASS' rc7-logcat.txt
             grep -Fq 'TERMUX_DISPATCH_REMOVED_PASS' rc7-logcat.txt
             grep -Fq 'LEGACY_NATIVE_UI_REMOVED_PASS' rc7-logcat.txt
+            grep -Fq 'CLASSIC_EVIDENCE_UI_REMOVED_PASS' rc7-logcat.txt
             grep -Fq 'PRODUCTION_SERVICE_CORE_REPEATED_RENDERER_PASS' rc7-logcat.txt
             grep -Fq 'REPEATED_RENDERER_NO_REPLAY_PASS' rc7-logcat.txt
             grep -Fq 'NETWORK_RESTORE_NO_REPLAY_PASS' rc7-logcat.txt

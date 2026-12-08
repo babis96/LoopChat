@@ -75,6 +75,7 @@ public class NativeHandoffTest {
   for(java.lang.reflect.Method method:MainActivity.class.getDeclaredMethods()){
    assertFalse(java.util.Arrays.asList("pickEvidence","showEvidence","showReport","onActivityResult").contains(method.getName()));
   }
+  android.util.Log.i("LoopChatQA","CLASSIC_EVIDENCE_UI_REMOVED_PASS");
   android.util.Log.i("LoopChatQA","LEGACY_NATIVE_UI_REMOVED_PASS");
  }
  @Test public void noNativeSendHandler(){
