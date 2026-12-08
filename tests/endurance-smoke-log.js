@@ -3,12 +3,18 @@
 function smokeLog(verify, instrumentation, logcat) {
  const summaries=[...instrumentation.matchAll(/^\s*OK \((\d+) tests?\)\s*$/gm)].map(m=>m[1]);
  if(summaries.length!==1||summaries[0]!=="1"||/FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|Process crashed/.test(instrumentation))throw Error("instrumentation not successful");
- const rows=[];let terminal=false;
+ const durations=[...instrumentation.matchAll(/^\s*Time: ((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,3})?)\s*$/gm)].map(m=>Number(m[1].replace(/,/g,"")));
+ if(durations.length!==1||!Number.isFinite(durations[0])||durations[0]<60)throw Error("invalid instrumentation duration");
+ const rows=[];let terminal=false,pid=null;
  for(const line of logcat.split(/\r?\n/)){
-  const m=/^\s*\d\d-\d\d\s+\d\d:\d\d:\d\d\.\d+\s+\d+\s+\d+\s+I\s+LoopChatQA:\s+(.*)$/.exec(line);
+  const m=/^\s*\d\d-\d\d\s+\d\d:\d\d:\d\d\.\d+\s+([1-9]\d*)\s+\d+\s+I\s+LoopChatQA:\s+(.*)$/.exec(line);
   if(!m)continue;
-  const event=m[1];
-  if(event.startsWith("ENDURANCE_SMOKE_ROW ")){
+  const event=m[2];
+  if(event.startsWith("ENDURANCE_SMOKE_ROW")||event.startsWith("OWNED_ENDURANCE_SMOKE_PASS")){
+   if(pid!==null&&pid!==m[1])throw Error("changed native process");pid=m[1];
+  }
+  if(event.startsWith("ENDURANCE_SMOKE_ROW")){
+   if(!event.startsWith("ENDURANCE_SMOKE_ROW "))throw Error("malformed row");
    if(terminal)throw Error("row after terminal");
    rows.push(JSON.parse(event.slice("ENDURANCE_SMOKE_ROW ".length)));
   }else if(event.startsWith("OWNED_ENDURANCE_SMOKE_PASS")){
@@ -17,11 +23,13 @@ function smokeLog(verify, instrumentation, logcat) {
   }
  }
  if(!terminal)throw Error("missing terminal marker");
- return verify(rows,"foreground-smoke");
+ const result=verify(rows,"foreground-smoke");
+ if(rows[rows.length-1].elapsed-rows[0].elapsed>durations[0]*1000+1)throw Error("sample span exceeds instrumentation duration");
+ return result;
 }
 function selfTest(verify){
  const id=n=>"12345678-1234-1234-1234-"+String(n).padStart(12,"0");
- const route="/c/qa-endurance-"+id(6),prefix="12-08 20:00:00.001  100  200 I LoopChatQA: ",t="OK (1 test)\n";
+ const route="/c/qa-endurance-"+id(6),prefix="12-08 20:00:00.001  100  200 I LoopChatQA: ",t="Time: 95.000\nOK (1 test)\n";
  const rows=[0,30000,60000,75000,90000].map((elapsed,i)=>{
   const done=i===4,attempts=i>=3?1:0,confirmed=done?1:0;
   return {schema:1,scope:"offline-fixture",mode:"foreground-smoke",seq:i,event:i===0?"start":done?"finish":"sample",run:id(1),session:id(2),process:id(3),view:id(4),lease:id(5),route,elapsed:1000+elapsed,reads:Math.min(i,3),attempts,confirmed,clicks:attempts,_observedClicks:attempts?[id(7)]:[],manualRecoveries:0,wrongRoutes:0,duplicateClicks:0,failures:0,journalSession:id(2),journalRoute:route,journalAttempts:attempts,journalConfirmed:confirmed,interactive:true,foreground:true,leaseHeld:!done,active:!done,journalActive:!done,terminal:done?"COMPLETED":""};
@@ -30,9 +38,22 @@ function selfTest(verify){
  const good=[...rows.map(line),last].join("\n");
  const actual=smokeLog(verify,t,good);if(actual.confirmed!==1||actual.elapsedMs!==75000)throw Error("positive");
  const bad=[[t,good.replace(last,"")],[t,good+"\n"+last],[t,good+"\n"+line(rows[4])],[t,good.replace(last,last+"_SUFFIX")],[t,good.replaceAll("I LoopChatQA:","I OtherTag:")],[t,good.replace(line(rows[2]),prefix+"ENDURANCE_SMOKE_ROW {")],[t,good.replace(line(rows[2]),"")],[t,good.replace(line(rows[2]),line({...rows[2],elapsed:1001}))],[t,good.replace(line(rows[1]),line({...rows[1],session:id(9)}))],["OK (2 tests)\n",good],[t+t,good],[t+"FAILURES!!!",good],[t+"INSTRUMENTATION_ABORTED",good],[t,good.replace(line(rows[4]),line({...rows[4],mode:"foreground"}))]];
+ bad.push(
+  ["OK (1 test)\n",good],
+  [t.replace("95.000","59.999"),good],
+  [t.replace("95.000","89.998"),good],
+  [t.replace("95.000","9,5.000"),good],
+  [t+"Time: 95.000\n",good],
+  [t,good.replace(line(rows[2]),line(rows[2]).replace("  100  200 ","  101  200 "))],
+  [t,good.replace(last,last.replace("  100  200 ","  101  200 "))],
+  [t,good.replace(line(rows[2]),line(rows[2]).replace("ENDURANCE_SMOKE_ROW ","ENDURANCE_SMOKE_ROW_SUFFIX "))],
+  [t,good.replace(line(rows[0]),line(rows[0]).replace("  100  200 ","  0  200 "))]
+ );
+ if(smokeLog(verify,t.replace("95.000","1,095.000"),good).confirmed!==1)throw Error("grouped duration");
+ if(smokeLog(verify,t,good.replaceAll("  100  200 ","  100  201 ")).confirmed!==1)throw Error("different thread");
  let passed=0;
  for(const [instrumentation,logcat] of bad){let rejected=false;try{smokeLog(verify,instrumentation,logcat);}catch(e){rejected=true;}if(!rejected)throw Error("negative "+passed);passed++;}
- return {positive:1,negative:passed,total:passed+1};
+ return {positive:3,negative:passed,total:passed+3};
 }
 if(typeof module!=='undefined'){
  const {verify}=require('./endurance-evidence.js');
