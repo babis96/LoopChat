@@ -77,13 +77,13 @@ public class ScreenOffTest {
    until=SystemClock.elapsedRealtime()+5000;
    while(SystemClock.elapsedRealtime()<until&&pm.isInteractive())SystemClock.sleep(100);
    assertFalse("Emulator screen is off",pm.isInteractive());
-   assertTrue("Loop not yet sent at screen lock",onUi(()->activity.state.optInt("count")==0));
+   assertTrue("Loop not yet sent at screen lock",onUi(()->activity.core.state.optInt("count")==0));
    until=SystemClock.elapsedRealtime()+60000;
    while(SystemClock.elapsedRealtime()<until&&onUi(()->activity.active()))SystemClock.sleep(250);
    assertFalse("Screen remains off",pm.isInteractive());
    assertFalse("Terminal response stopped the loop",onUi(()->activity.active()));
-   assertTrue("One send counted",onUi(()->activity.state.optInt("count")==1));
-   assertTrue("One verified delivery",onUi(()->activity.state.optInt("confirmed")==1));
+   assertTrue("One send counted",onUi(()->activity.core.state.optInt("count")==1));
+   assertTrue("One verified delivery",onUi(()->activity.core.state.optInt("confirmed")==1));
    assertTrue("Durable terminal state",onUi(()->!activity.journal.load().optBoolean("active")&&activity.journal.load().optJSONObject("state").optInt("confirmed")==1));
    assertTrue("TB_COMPLETE detected",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
    shell("input keyevent 224");shell("wm dismiss-keyguard");SystemClock.sleep(1500);
@@ -119,7 +119,7 @@ public class ScreenOffTest {
     while(SystemClock.elapsedRealtime()<until&&onUi(()->activity.active()))SystemClock.sleep(250);
     assertTrue("Screen remains on",pm.isInteractive());
     assertFalse("Terminal response stops background loop",onUi(()->activity.active()));
-    assertTrue("Exactly one confirmed send",onUi(()->activity.state.optInt("count")==1&&activity.state.optInt("confirmed")==1));
+    assertTrue("Exactly one confirmed send",onUi(()->activity.core.state.optInt("count")==1&&activity.core.state.optInt("confirmed")==1));
     assertEquals("1",eval("window.qaSends"));
    }finally{shell("am start -n gr.loopchat.app/.MainActivity");ui(()->activity.stop("QA ended"));}
   }
@@ -156,7 +156,7 @@ public class ScreenOffTest {
  private void releaseBusyFixture()throws Exception{eval("(()=>{document.getElementById('qa-busy')?.remove();return true;})()");}
  private void assertOneTerminal()throws Exception{
   waitFor("Terminal response",90000,()->!activity.active());
-  assertTrue("One confirmed attempt",onUi(()->activity.state.optInt("count")==1&&activity.state.optInt("confirmed")==1));
+  assertTrue("One confirmed attempt",onUi(()->activity.core.state.optInt("count")==1&&activity.core.state.optInt("confirmed")==1));
   assertTrue("Terminal marker observed",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
   assertEquals("Exactly one fixture click","1",eval("window.qaSends"));
  }
@@ -205,7 +205,7 @@ public class ScreenOffTest {
     waitFor("Light lane active",30000,()->activity.lightReadCount>0);
     assertEquals("0",eval("window.qaSends"));
     releaseBusyFixture();
-    waitFor("Full probe detects completion",25000,()->!"GENERATING".equals(activity.state.optString("phase")));
+    waitFor("Full probe detects completion",25000,()->!"GENERATING".equals(activity.core.state.optString("phase")));
     assertOneTerminal();
     android.util.Log.i("LoopChatQA","LIGHT_TO_FULL_SINGLE_SEND_PASS");
    }finally{ui(()->activity.stop("QA ended"));}
@@ -229,14 +229,14 @@ public class ScreenOffTest {
     waitFor("Original view ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
     assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
     ui(()->activity.begin());
-    waitFor("One observed click and live response anchor",45000,()->activity.active()&&activity.state.optInt("count")==1&&"CLICK_OBSERVED".equals(activity.state.optString("operationStage"))&&!activity.state.optString("liveResponseTurn").isEmpty());
+    waitFor("One observed click and live response anchor",45000,()->activity.active()&&activity.core.state.optInt("count")==1&&"CLICK_OBSERVED".equals(activity.core.state.optString("operationStage"))&&!activity.core.state.optString("liveResponseTurn").isEmpty());
     assertEquals("1",eval("window.qaSends"));
     shell("svc wifi disable");shell("svc data disable");waitFor("Offline fixture",30000,()->!activity.networkAvailable());
     for(int i=1;i<=2;i++){
      final int expected=i;android.webkit.WebView old=activity.web;
      ui(()->{android.webkit.WebViewRenderProcess process=old.getWebViewRenderProcess();assertNotNull(process);assertTrue(process.terminate());});
-     waitFor("Replacement renderer "+i,35000,()->activity.web!=null&&activity.web!=old&&activity.active()&&activity.recoveryCount==expected&&activity.state.optBoolean("recoveryGuard"));
-     ui(()->{assertEquals(1,activity.state.optInt("count"));assertEquals(0,activity.state.optInt("confirmed"));assertFalse(activity.state.optString("liveResponseTurn").isEmpty());assertEquals(expected,RuntimeHealth.count(activity.state,RuntimeHealth.Event.RENDERER_LOSS));installSupervisorFixture(url,busyPage);});
+     waitFor("Replacement renderer "+i,35000,()->activity.web!=null&&activity.web!=old&&activity.active()&&activity.recoveryCount==expected&&activity.core.state.optBoolean("recoveryGuard"));
+     ui(()->{assertEquals(1,activity.core.state.optInt("count"));assertEquals(0,activity.core.state.optInt("confirmed"));assertFalse(activity.core.state.optString("liveResponseTurn").isEmpty());assertEquals(expected,RuntimeHealth.count(activity.core.state,RuntimeHealth.Event.RENDERER_LOSS));installSupervisorFixture(url,busyPage);});
      waitFor("Offline replacement route "+i,30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
      assertEquals("0",eval("window.qaSends"));
     }
@@ -263,7 +263,7 @@ public class ScreenOffTest {
     waitFor("Original view ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
     assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
     ui(()->activity.begin());waitFor("Authorized session running",15000,()->activity.active()&&activity.backgroundAllowed()&&activity.resumeIntent);
-    ui(()->{id.set(activity.sessionId);assertTrue(activity.journal.load().optBoolean("active"));assertTrue(activity.journal.load().optJSONObject("state").optBoolean("resumeAuthorized"));});
+    ui(()->{id.set(activity.core.sessionId);assertTrue(activity.journal.load().optBoolean("active"));assertTrue(activity.journal.load().optJSONObject("state").optBoolean("resumeAuthorized"));});
     assertEquals("0",eval("window.qaSends"));
     scenario.recreate();scenario.onActivity(a->{activity=a;assertEquals(id.get(),activity.launchResumeId);installSupervisorFixture(url,page);});
     waitFor("Restored view ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
@@ -271,7 +271,7 @@ public class ScreenOffTest {
     // The test does not call Start again.
     waitFor("Supervisor restored and completed exactly one send",100000,()->!activity.active()&&id.get().equals(activity.journal.load().optString("id"))&&activity.journal.load().optJSONObject("state").optInt("confirmed")==1);
     assertEquals("1",eval("window.qaSends"));
-    ui(()->{assertTrue(activity.journal.history().contains("SUPERVISOR_RESUME"));assertEquals("COMPLETED",activity.state.optString("phase"));assertFalse(activity.journal.load().optBoolean("active"));assertFalse(activity.journal.load().optJSONObject("state").optBoolean("resumeAuthorized"));});
+    ui(()->{assertTrue(activity.journal.history().contains("SUPERVISOR_RESUME"));assertEquals("COMPLETED",activity.core.state.optString("phase"));assertFalse(activity.journal.load().optBoolean("active"));assertFalse(activity.journal.load().optJSONObject("state").optBoolean("resumeAuthorized"));});
     android.util.Log.i("LoopChatQA","SUPERVISOR_ACTIVITY_RECREATION_PASS");
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
   }
@@ -319,7 +319,7 @@ public class ScreenOffTest {
     assertEquals("true",eval("window.qaPayload.includes('Verify the handoff target.') && window.qaPayload.includes('Verified result') && window.qaPayload.includes("+org.json.JSONObject.quote(oldUrl)+")"));
     ui(()->{
      assertEquals(newUrl,ProjectNotes.linkedUrl(activity,name));assertEquals(java.util.Arrays.asList(oldRoute,newRoute),ProjectNotes.links(activity).get(name));
-     assertEquals(1,activity.state.optInt("count"));assertEquals(1,activity.state.optInt("confirmed"));assertEquals("COMPLETED",activity.state.optString("phase"));assertEquals("exact_handoff_user",activity.state.optString("receiptEvidence"));assertFalse(activity.journal.load().toString().contains("Verify the handoff target."));
+     assertEquals(1,activity.core.state.optInt("count"));assertEquals(1,activity.core.state.optInt("confirmed"));assertEquals("COMPLETED",activity.core.state.optString("phase"));assertEquals("exact_handoff_user",activity.core.state.optString("receiptEvidence"));assertFalse(activity.journal.load().toString().contains("Verify the handoff target."));
     });
     android.util.Log.i("LoopChatQA","DYNAMIC_CAPACITY_HANDOFF_PASS");
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
@@ -377,7 +377,7 @@ public class ScreenOffTest {
     assertEquals("true",eval("window.qaPayload.includes('Verify the handoff target.') && window.qaPayload.includes('Verified result') && window.qaPayload.includes("+org.json.JSONObject.quote(oldUrl)+")"));
     ui(()->{
      assertEquals(newUrl,ProjectNotes.linkedUrl(activity,name));assertEquals(java.util.Arrays.asList(oldRoute,newRoute),ProjectNotes.links(activity).get(name));
-     assertEquals(1,activity.state.optInt("count"));assertEquals(1,activity.state.optInt("confirmed"));assertEquals("COMPLETED",activity.state.optString("phase"));assertEquals("same_document_handoff_response",activity.state.optString("receiptEvidence"));assertFalse(activity.journal.load().toString().contains("Verify the handoff target."));
+     assertEquals(1,activity.core.state.optInt("count"));assertEquals(1,activity.core.state.optInt("confirmed"));assertEquals("COMPLETED",activity.core.state.optString("phase"));assertEquals("same_document_handoff_response",activity.core.state.optString("receiptEvidence"));assertFalse(activity.journal.load().toString().contains("Verify the handoff target."));
     });
     android.util.Log.i("LoopChatQA","DYNAMIC_HANDOFF_NO_USER_PASS");
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
@@ -415,7 +415,7 @@ public class ScreenOffTest {
     assertEquals("true",eval("window.qaPayload.includes('Verify final handoff.') && window.qaPayload.includes('Verified middle') && window.qaPayload.includes("+org.json.JSONObject.quote("https://chatgpt.com"+midRoute)+")"));
     ui(()->{
      assertEquals(newUrl,ProjectNotes.linkedUrl(activity,name));assertEquals(java.util.Arrays.asList(oldRoute,midRoute,newRoute),ProjectNotes.links(activity).get(name));
-     assertEquals(2,activity.state.optInt("count"));assertEquals(2,activity.state.optInt("confirmed"));assertEquals(newUrl,activity.projectDestination(name));assertEquals(newUrl,activity.lastProjectChat());assertTrue(activity.journal.history().contains("HANDOFF_WAIT_SOURCE"));assertEquals("COMPLETED",activity.state.optString("phase"));assertEquals("exact_handoff_user",activity.state.optString("receiptEvidence"));assertFalse(activity.journal.load().toString().contains("Verify the handoff target."));
+     assertEquals(2,activity.core.state.optInt("count"));assertEquals(2,activity.core.state.optInt("confirmed"));assertEquals(newUrl,activity.projectDestination(name));assertEquals(newUrl,activity.lastProjectChat());assertTrue(activity.journal.history().contains("HANDOFF_WAIT_SOURCE"));assertEquals("COMPLETED",activity.core.state.optString("phase"));assertEquals("exact_handoff_user",activity.core.state.optString("receiptEvidence"));assertFalse(activity.journal.load().toString().contains("Verify the handoff target."));
     });
     android.util.Log.i("LoopChatQA","DYNAMIC_TWO_HANDOFF_POINTER_PASS");
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
@@ -431,7 +431,7 @@ public class ScreenOffTest {
     ui(()->{assertTrue(ProjectNotes.createLinkedClassic(activity,name,url));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();activity.dynamicPrompt.setChecked(true);activity.background.setChecked(false);activity.autoRollover.setChecked(true);activity.begin();});
     waitFor("Blocked terminal",30000,()->!activity.active()&&activity.status.getText().toString().contains("TB_BLOCKED"));
     assertEquals("0",eval("window.qaSends"));assertTrue(onUi(()->activity.manualHandoffAllowed(name,route)));
-    assertTrue(onUi(()->url.equals(activity.web.getUrl())&&url.equals(ProjectNotes.linkedUrl(activity,name))&&activity.state.optInt("count")==0&&"NEEDS_USER".equals(activity.state.optString("phase"))));
+    assertTrue(onUi(()->url.equals(activity.web.getUrl())&&url.equals(ProjectNotes.linkedUrl(activity,name))&&activity.core.state.optInt("count")==0&&"NEEDS_USER".equals(activity.core.state.optString("phase"))));
     android.util.Log.i("LoopChatQA","DYNAMIC_BLOCKED_REVIEW_PASS");
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
   }
@@ -447,7 +447,7 @@ public class ScreenOffTest {
     assertEquals("2",eval("window.qaSends"));
     assertEquals("\"Verify first task.\"",eval("window.qaPayloads[0]"));
     assertEquals("\"Verify second task.\"",eval("window.qaPayloads[1]"));
-    assertTrue("Two exact receipts",onUi(()->activity.state.optInt("count")==2&&activity.state.optInt("confirmed")==2));
+    assertTrue("Two exact receipts",onUi(()->activity.core.state.optInt("count")==2&&activity.core.state.optInt("confirmed")==2));
     assertTrue("Terminal marker",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
     assertFalse("No raw payload in journal",onUi(()->activity.journal.load().toString().contains("Verify second task.")));
     android.util.Log.i("LoopChatQA","DYNAMIC_EXACT_TWO_SENDS_PASS");
@@ -495,10 +495,10 @@ public class ScreenOffTest {
     ui(()->{view.set(activity.web);activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.maxSends=0;
      activity.beginBatchPlan(ProjectQueue.batchPlan(ProjectQueue.load(activity),ProjectNotes.links(activity),System.currentTimeMillis()),true,initial);
     });
-    waitFor("First serial session",30000,()->activity.active()&&activity.backgroundAllowed()&&routeA.equals(activity.sessionRoute));
+    waitFor("First serial session",30000,()->activity.active()&&activity.backgroundAllowed()&&routeA.equals(activity.core.sessionRoute));
     ui(()->service.set(LoopService.instance.get()));
     shell("input keyevent 223");waitFor("Screen off",15000,()->!pm.isInteractive());
-    waitFor("Second serial session",90000,()->activity.active()&&activity.backgroundAllowed()&&routeB.equals(activity.sessionRoute));
+    waitFor("Second serial session",90000,()->activity.active()&&activity.backgroundAllowed()&&routeB.equals(activity.core.sessionRoute));
     assertTrue("Same WebView and service",onUi(()->activity.web==view.get()&&LoopService.instance.get()==service.get()));
     waitFor("Both sessions terminal",90000,()->!activity.batchActive()&&!activity.active());
     assertFalse("Screen remains off",pm.isInteractive());
@@ -554,8 +554,8 @@ public class ScreenOffTest {
     assertEquals("2",eval("window.qaSends"));
     assertEquals("\"Verify first task.\"",eval("window.qaPayloads[0]"));
     assertEquals("\"Verify second task.\"",eval("window.qaPayloads[1]"));
-    assertTrue("Two independently observed responses",onUi(()->activity.state.optInt("count")==2&&activity.state.optInt("confirmed")==2));
-    assertTrue("Response evidence",onUi(()->"same_document_response".equals(activity.state.optString("receiptEvidence"))));
+    assertTrue("Two independently observed responses",onUi(()->activity.core.state.optInt("count")==2&&activity.core.state.optInt("confirmed")==2));
+    assertTrue("Response evidence",onUi(()->"same_document_response".equals(activity.core.state.optString("receiptEvidence"))));
     assertTrue("Terminal marker",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
     android.util.Log.i("LoopChatQA","DYNAMIC_RESPONSE_RECEIPT_PASS");
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);});}
@@ -596,7 +596,7 @@ public class ScreenOffTest {
     shell("dumpsys battery unplug");shell("input keyevent 223");shell("dumpsys deviceidle force-idle");
     waitFor("Actual Android deep idle",15000,pm::isDeviceIdleMode);
     assertFalse("Screen locked",pm.isInteractive());
-    assertTrue("No action during busy fixture",onUi(()->activity.state.optInt("count")==0));
+    assertTrue("No action during busy fixture",onUi(()->activity.core.state.optInt("count")==0));
     if(!pm.isIgnoringBatteryOptimizations(activity.getPackageName())){
      assertTrue("Non-exempt Doze blocks network gate",onUi(()->activity.idleBlocksNetwork()&&!activity.networkAvailable()));
     }
@@ -616,7 +616,7 @@ public class ScreenOffTest {
     waitFor("Android network unavailable",30000,()->!activity.networkAvailable());
     waitFor("Offline gate entered",20000,()->activity.connectivity.offline()&&activity.active());
     releaseBusyFixture();SystemClock.sleep(12000);
-    assertTrue("No attempts while offline",onUi(()->activity.state.optInt("count")==0&&activity.active()));
+    assertTrue("No attempts while offline",onUi(()->activity.core.state.optInt("count")==0&&activity.active()));
     assertEquals("No click while offline","0",eval("window.qaSends"));
     shell("svc wifi enable");shell("svc data enable");
     waitFor("Network restored",45000,()->activity.networkAvailable());assertOneTerminal();
@@ -647,11 +647,11 @@ public class ScreenOffTest {
     // Keep the replacement offline: this is a real renderer termination, not a real ChatGPT request.
     shell("svc wifi disable");shell("svc data disable");
     waitFor("Network unavailable",30000,()->!activity.networkAvailable());
-    assertTrue("No click before renderer termination",onUi(()->activity.state.optInt("count")==0));
+    assertTrue("No click before renderer termination",onUi(()->activity.core.state.optInt("count")==0));
     ui(()->{android.webkit.WebViewRenderProcess process=old.getWebViewRenderProcess();assertNotNull("Multiprocess renderer",process);assertTrue("Renderer terminated",process.terminate());});
     waitFor("New WebView instance created",30000,()->activity.web!=null&&activity.web!=old);
-    assertTrue("Paused or guarded recovery only",onUi(()->!activity.active()||activity.state.optBoolean("recoveryGuard")));
-    assertTrue("No recorded attempt after loss",onUi(()->activity.state.optInt("count")==0));
+    assertTrue("Paused or guarded recovery only",onUi(()->!activity.active()||activity.core.state.optBoolean("recoveryGuard")));
+    assertTrue("No recorded attempt after loss",onUi(()->activity.core.state.optInt("count")==0));
     ui(()->{activity.stop("QA ended");activity.web.stopLoading();});
     android.util.Log.i("LoopChatQA","RENDERER_LOSS_NO_REPLAY_PASS");
    }finally{ui(()->activity.stop("QA ended"));shell("svc wifi enable");shell("svc data enable");}
@@ -697,23 +697,23 @@ public class ScreenOffTest {
     while(SystemClock.elapsedRealtime()<until&&pm.isInteractive())SystemClock.sleep(100);
     assertFalse("Screen locked",pm.isInteractive());
     until=SystemClock.elapsedRealtime()+60000;
-    while(SystemClock.elapsedRealtime()<until&&!onUi(()->activity.state.optInt("confirmed")==1&&activity.safeNightRecovery(activity.exactSessionUrl(activity.web.getUrl()))))SystemClock.sleep(250);
-    assertTrue("Actual first receipt and read-only recovery eligible",onUi(()->activity.state.optInt("confirmed")==1&&activity.safeNightRecovery(activity.exactSessionUrl(activity.web.getUrl()))));
+    while(SystemClock.elapsedRealtime()<until&&!onUi(()->activity.core.state.optInt("confirmed")==1&&activity.safeNightRecovery(activity.exactSessionUrl(activity.web.getUrl()))))SystemClock.sleep(250);
+    assertTrue("Actual first receipt and read-only recovery eligible",onUi(()->activity.core.state.optInt("confirmed")==1&&activity.safeNightRecovery(activity.exactSessionUrl(activity.web.getUrl()))));
     // Exercise the real reload integration without waiting 15 minutes. Budget timing is separately tested.
     ui(()->{assertTrue(activity.prepareRecovery("QA_NIGHT_RELOAD"));activity.web.reload();});
     until=SystemClock.elapsedRealtime()+40000;
-    while(SystemClock.elapsedRealtime()<until&&!onUi(()->activity.active()&&!activity.recoveryLoading&&activity.state.optBoolean("recoveryGuard")))SystemClock.sleep(250);
-    assertTrue("Recovery guard preserved after reload",onUi(()->activity.active()&&!activity.recoveryLoading&&activity.state.optBoolean("recoveryGuard")));
+    while(SystemClock.elapsedRealtime()<until&&!onUi(()->activity.active()&&!activity.recoveryLoading&&activity.core.state.optBoolean("recoveryGuard")))SystemClock.sleep(250);
+    assertTrue("Recovery guard preserved after reload",onUi(()->activity.active()&&!activity.recoveryLoading&&activity.core.state.optBoolean("recoveryGuard")));
     SystemClock.sleep(12000);
     assertFalse("Screen remains locked",pm.isInteractive());
-    assertTrue("Old answer did not authorize another click",onUi(()->activity.active()&&activity.state.optInt("count")==1));
+    assertTrue("Old answer did not authorize another click",onUi(()->activity.active()&&activity.core.state.optInt("count")==1));
     assertEquals("Only initial click persisted","1",eval("window.qaSends"));
     eval("(()=>{const p=document.querySelector('[data-chatgpt-selection-message-id]');p.setAttribute('data-chatgpt-selection-message-id','night-final');p.innerText='TB_COMPLETE';return true;})()");
     until=SystemClock.elapsedRealtime()+40000;
     while(SystemClock.elapsedRealtime()<until&&onUi(()->activity.active()))SystemClock.sleep(250);
     assertFalse("Terminal response stopped while locked",onUi(()->activity.active()));
     assertFalse("Screen still off",pm.isInteractive());
-    assertTrue("One confirmed attempt",onUi(()->activity.state.optInt("confirmed")==1&&activity.state.optInt("count")==1));
+    assertTrue("One confirmed attempt",onUi(()->activity.core.state.optInt("confirmed")==1&&activity.core.state.optInt("count")==1));
     assertTrue("Terminal marker observed",onUi(()->activity.status.getText().toString().contains("TB_COMPLETE")));
     shell("input keyevent 224");shell("wm dismiss-keyguard");SystemClock.sleep(1000);
     assertEquals("No replay after reload","1",eval("window.qaSends"));
