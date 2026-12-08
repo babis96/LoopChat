@@ -31,6 +31,10 @@ jobs:
       - run: node tests/endurance-repeat-fixture.js
       - run: node tests/endurance-repeat-log.js --self-test
       - run: node tests/endurance-repeat-assets.js
+      - run: node tests/endurance-repeat-plan.js --self-test
+      - run: node tests/endurance-repeat-summary.test.js
+      - run: node tests/endurance-repeat-registry.js --self-test
+      - run: node tests/endurance-repeat-archive-check.js --self-test
       - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable KVM
         run: |
