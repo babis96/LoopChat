@@ -1,4 +1,4 @@
-name: LoopChat 3.4 Handoff pilot QA
+name: LoopChat 3.4 Hundred Handoffs QA
 on:
   push:
     branches: [road-to-4.0]
@@ -6,10 +6,10 @@ on:
 permissions:
   contents: read
 jobs:
-  handoff-pilot:
+  handoff-hundred:
     if: github.repository == 'babis96/LoopChat' && github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -32,11 +32,11 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Five consecutive production-driver handoffs on local fixtures
+      - name: Hundred consecutive production-driver handoffs on local fixtures
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash tests/run-handoff-chain-ci.sh pilot
+          script: bash tests/run-handoff-chain-ci.sh hundred
