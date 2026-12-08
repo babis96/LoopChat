@@ -61,6 +61,16 @@ public class NativeHandoffTest {
  }
  @Test public void nativeMarkerShareClassRemoved(){assertClassRemoved("NativeMarkerShare");}
  @Test public void nativeChatScreenClassRemoved(){assertClassRemoved("NativeChatScreen");}
+ @Test public void retiredMissionAndQuickWorkUiAbsent(){
+  assertClassRemoved("MissionScreen");
+  java.util.Set<String> quickMethods=new java.util.HashSet<>(),handoffMethods=new java.util.HashSet<>();
+  for(java.lang.reflect.Method method:QuickWorkScreen.class.getDeclaredMethods())quickMethods.add(method.getName());
+  for(java.lang.reflect.Method method:NativeHandoff.class.getDeclaredMethods())handoffMethods.add(method.getName());
+  assertEquals(java.util.Collections.singleton("prompt"),quickMethods);
+  assertEquals(java.util.Collections.singleton("isPromptLabel"),handoffMethods);
+  assertClassRemoved("NativeWorkspaceActivity");assertClassRemoved("NativeMarkerShare");assertClassRemoved("NativeChatScreen");
+  android.util.Log.i("LoopChatQA","LEGACY_NATIVE_UI_REMOVED_PASS");
+ }
  @Test public void noNativeSendHandler(){
   assertNoShare(android.content.Intent.ACTION_SEND);
  }
