@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
   }
  };
  boolean serviceWork(){return active()||(batchActive()&&batchBackground);}
- boolean backgroundAllowed(){return serviceWork()&&backgroundRequested&&LoopService.runningFor(epoch);}
+ boolean backgroundAllowed(){return serviceWork()&&backgroundRequested&&LoopService.runningFor(driverPort,epoch);}
  boolean canRun(){return foreground||backgroundAllowed();}
  boolean backgroundStarting(){return serviceWork()&&backgroundRequested&&!backgroundAllowed()&&backgroundStartAt>=0&&SystemClock.elapsedRealtime()-backgroundStartAt<15000L;}
  boolean recoveryEnabled(){return active()&&canRun()&&autoRecover!=null&&autoRecover.isChecked();}

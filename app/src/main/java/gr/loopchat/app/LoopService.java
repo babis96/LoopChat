@@ -10,20 +10,21 @@ public class LoopService extends Service {
  static int runningSession=-1;
  static final String STOP="gr.loopchat.app.STOP";
  static final int NOTICE=101;
+ final DriverLease lease=new DriverLease();
  int session=-1; long leaseRenewedAt=-1; String lastNotice=""; static WeakReference<LoopService> instance=new WeakReference<>(null);
  static void kick(int session){LoopService s=instance.get();if(s!=null&&s.session==session){s.leaseHandler.removeCallbacks(s.driver);s.leaseHandler.post(s.driver);}}
  final Runnable driver=new Runnable(){public void run(){
   LoopDriverPort a=owner.get();
-  if(a==null||!a.hasWork()||a.epoch()!=session||!a.requested()||!runningFor(session)){stopSelf();return;}
+  if(!lease.current(a,session)||!runningFor(session)){stopSelf();return;}
   if(!ensureLease(a))return;
   try{a.tick();}catch(RuntimeException e){a.fault();if(!a.active()){stopSelf();return;}}
   leaseHandler.removeCallbacks(this);
-  if(a.hasWork()&&a.epoch()==session&&runningFor(session)){String message=a.notification();if(message!=null)updateNotice(message);leaseHandler.postDelayed(this,a.interval());}
+  if(lease.current(a,session)&&runningFor(session)){String message=a.notification();if(message!=null)updateNotice(message);leaseHandler.postDelayed(this,a.interval());}
  }};
  /** Transfer the existing live lease on the main thread. Never restart an FGS from background. */
  static boolean transfer(LoopDriverPort a,int oldEpoch,int newEpoch){
   LoopService s=instance.get();
-  if(s==null||owner.get()!=a||s.session!=oldEpoch||!runningFor(oldEpoch)||a.epoch()!=newEpoch||!a.hasWork()||!a.requested())return false;
+  if(s==null||owner.get()!=a||s.session!=oldEpoch||!runningFor(oldEpoch)||!s.lease.transfer(a,oldEpoch,newEpoch))return false;
   s.session=newEpoch;runningSession=newEpoch;s.lastNotice="";
   s.updateNotice("Σειρά ΤΒ — συνέχεια με την ίδια υπηρεσία");
   s.leaseHandler.removeCallbacks(s.driver);s.leaseHandler.post(s.driver);return true;
@@ -44,20 +45,24 @@ public class LoopService extends Service {
   try{if(wake==null)throw new IllegalStateException("Missing wake lock");if(ViewHealth.leaseDue(wake.isHeld(),leaseRenewedAt,now)){wake.acquire(20*60*1000L);leaseRenewedAt=now;}return true;}
   catch(RuntimeException e){a.stop("Αδυναμία διατήρησης υπηρεσίας");stopSelf();return false;}
  }
- Runnable renewLease=new Runnable(){public void run(){LoopDriverPort a=owner.get();if(a==null||!a.hasWork()||a.epoch()!=session||!a.requested()){stopSelf();return;}if(ensureLease(a)){leaseHandler.removeCallbacks(this);leaseHandler.postDelayed(this,10*60*1000L);}}};
+ Runnable renewLease=new Runnable(){public void run(){LoopDriverPort a=owner.get();if(!lease.current(a,session)){stopSelf();return;}if(ensureLease(a)){leaseHandler.removeCallbacks(this);leaseHandler.postDelayed(this,10*60*1000L);}}};
  static void attach(LoopDriverPort a){owner=new WeakReference<>(a);}
  static void detach(LoopDriverPort a){if(owner.get()==a)owner.clear();}
  static boolean runningFor(int s){return runningSession==s;}
+ static boolean runningFor(LoopDriverPort driver,int s){LoopService service=instance.get();return service!=null&&runningSession==s&&service.lease.current(driver,s);}
  @Override public IBinder onBind(Intent i){return null;}
  @Override public int onStartCommand(Intent i,int flags,int id){
   LoopDriverPort a=owner.get();
   if(i==null){stopSelf();return START_NOT_STICKY;}
   int requested=i.getIntExtra("session",-1);
   if(STOP.equals(i.getAction())){
-   if(requested==session){if(a!=null&&a.epoch()==session)a.stop("Παύση από ειδοποίηση");stopSelf();}
+   if(requested==session&&lease.owns(a,session)){a.stop("Παύση από ειδοποίηση");stopSelf();}
    return START_NOT_STICKY;
   }
-  if(a==null||!a.hasWork()||!a.requested()||a.epoch()!=requested){stopSelf();return START_NOT_STICKY;}
+  if(!DriverLease.eligible(a,requested)){if(lease.owner()==null)stopSelf();return START_NOT_STICKY;}
+  if(lease.current(a,requested))return START_NOT_STICKY;
+  if(lease.owner()!=null){stopSelf();return START_NOT_STICKY;}
+  if(!lease.start(a,requested)){stopSelf();return START_NOT_STICKY;}
   session=requested;instance=new WeakReference<>(this);lastNotice="";
   try{
    NotificationManager nm=getSystemService(NotificationManager.class);
@@ -70,6 +75,6 @@ public class LoopService extends Service {
   }catch(Exception e){if(a.epoch()==session)a.stop("Αδυναμία υπηρεσίας παρασκηνίου");stopSelf();}
   return START_NOT_STICKY;
  }
- @Override public void onTaskRemoved(Intent i){LoopDriverPort a=owner.get();if(a!=null&&a.epoch()==session)a.stop("Παύση: η εφαρμογή έκλεισε");stopSelf();super.onTaskRemoved(i);}
- @Override public void onDestroy(){if(instance.get()==this)instance.clear();leaseHandler.removeCallbacksAndMessages(null);if(runningSession==session)runningSession=-1;if(wake!=null&&wake.isHeld())wake.release();stopForeground(STOP_FOREGROUND_REMOVE);LoopDriverPort a=owner.get();if(a!=null)a.serviceStopped(session);super.onDestroy();}
+ @Override public void onTaskRemoved(Intent i){LoopDriverPort a=owner.get();if(lease.owns(a,session)&&a.epoch()==session)a.stop("Παύση: η εφαρμογή έκλεισε");stopSelf();super.onTaskRemoved(i);}
+ @Override public void onDestroy(){LoopDriverPort a=lease.owner();boolean current=instance.get()==this;if(current){instance.clear();if(runningSession==session)runningSession=-1;}lease.clear();leaseHandler.removeCallbacksAndMessages(null);if(wake!=null&&wake.isHeld())wake.release();stopForeground(STOP_FOREGROUND_REMOVE);if(a!=null)a.serviceStopped(session);super.onDestroy();}
 }
