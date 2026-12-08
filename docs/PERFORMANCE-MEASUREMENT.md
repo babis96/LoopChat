@@ -26,3 +26,7 @@ Use performance-summary.js on a report independently accepted by the exact-sourc
 
 ### TB-098: candidate batch timing bounds
 Schema 2 is a separate, inactive candidate. It uses real repeated reads and retains every calibration and measured batch duration and count. It rejects totals shorter than max(20 * observed clock resolution, 5 ms), batches over 5 s, and aggregate timed batches over 90 s per case. The latter is not a wall-clock guarantee: setup, validation outside timed batches, bridge overhead and warmups also consume time. Per-call batch means include loop and validation overhead. Do not mix schema-1 single-read latency with schema-2 batch means as if they were identical measurements. Activate only after confirming the actual diagnostic failure and wiring strict schema selection end-to-end. No synthetic result is a measured emulator result.
+
+
+### TB-103–104 — schema-2 analysis
+Use performance-batch-summary-log.js with exact checkout hashes and native instrumentation/logcat streams; it calls the independent native log verifier and strict schema-2 verifier before deriving descriptive statistics. Paired ratios divide by actual call counts. Do not use the schema-1 summary on batch evidence. PSS and CPU deltas are app-process checkpoints; timing excludes bridge, preparation outside measured batches and long-term device effects. Nine measured groups do not establish statistical significance. Do not infer acceleration from synthetic tests.
