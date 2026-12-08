@@ -93,6 +93,13 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public void markNotSubmitted(String reason){sender.markNotSubmitted(reason);}
  public void send(String turn,String next){if(!projectRouteAllowed()){stop("Ο σύνδεσμος έργου άλλαξε");return;}sender.performSend(false,turn,next);}
  public void rollover(){handoff.beginRollover();}
+ // Debug-only, fixed diagnostic labels; never log routes, page text or credentials.
+ void cleanupDiagnostic(String stage,String status,String reason){
+  if((app.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)==0)return;
+  if(!java.util.Arrays.asList("menu","wait","clicked","deleted","skip","guard","error","confirmed","unconfirmed").contains(status))status="other";
+  if(!java.util.Arrays.asList("","start_guard","anchor_missing","title_invalid","row_missing","button_invalid","transaction_missing","route_or_timeout","receipt_changed","row_changed","unexpected_dialog","delete_item_missing","dialog_title_mismatch","dialog_controls_missing","unknown_stage","local_pruned","local_retained").contains(reason))reason="other";
+  android.util.Log.i("LoopChatQA","CLEANUP_DIAGNOSTIC stage="+stage+" operation="+cleanupGeneration+" status="+status+" reason="+reason);
+ }
  boolean cleanupRunning;int cleanupGeneration;long cleanupDeadline;String cleanupSource="",cleanupTarget="",cleanupCommand="";Object cleanupHost;
  String cleanupCandidate(){
   String old=core.state.optString("cleanupOldRoute");
@@ -107,7 +114,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   cleanupRunning=true;final int operation=++cleanupGeneration;cleanupDeadline=SystemClock.elapsedRealtime()+12000L;
   eval("return JSON.stringify(cleanupStart("+JSONObject.quote(cleanupSource)+","+JSONObject.quote(cleanupTarget)+","+JSONObject.quote(cleanupCommand)+"));",raw->{
    if(!cleanupRunning||!running||cleanupHost!=host||operation!=cleanupGeneration)return;
-   try{if("menu".equals(CoreSendController.parse(raw).optString("status")))post(()->cleanupStep(operation),350);else finishCleanup(false);}catch(Exception e){finishCleanup(false);}
+   try{JSONObject result=CoreSendController.parse(raw);cleanupDiagnostic("start",result.optString("status"),result.optString("reason"));if("menu".equals(result.optString("status")))post(()->cleanupStep(operation),350);else finishCleanup(false);}catch(Exception e){cleanupDiagnostic("start","error","");finishCleanup(false);}
   });
  }
  boolean cleanupSafe(){
@@ -117,7 +124,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   if(!cleanupRunning||operation!=cleanupGeneration)return;if(!cleanupSafe()){finishCleanup(false);return;}
   eval("return JSON.stringify(cleanupStep("+JSONObject.quote(cleanupCommand)+"));",raw->{
    if(!cleanupRunning||!running||cleanupHost!=host||operation!=cleanupGeneration)return;
-   try{String result=CoreSendController.parse(raw).optString("status");if("deleted".equals(result)){finishCleanup(true);return;}if("skip".equals(result)){finishCleanup(false);return;}post(()->cleanupStep(operation),350);}catch(Exception e){finishCleanup(false);}
+   try{JSONObject response=CoreSendController.parse(raw);String result=response.optString("status");cleanupDiagnostic("step",result,response.optString("reason"));if("deleted".equals(result)){finishCleanup(true);return;}if("skip".equals(result)){finishCleanup(false);return;}post(()->cleanupStep(operation),350);}catch(Exception e){cleanupDiagnostic("step","error","");finishCleanup(false);}
   });
  }
  void finishCleanup(boolean deleted){
@@ -125,6 +132,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   if(!deleted&&hasBrowser()&&cleanupHost==host)eval("cleanupAbort();return JSON.stringify({ok:true});",ignored->{});
   boolean pruned=false;
   if(deleted&&projectRouteAllowed()&&cleanupTarget.equals(core.sessionRoute))try{pruned=ProjectNotes.retireClassic(app,core.sessionProject,cleanupSource,cleanupTarget);}catch(RuntimeException ignored){}
+  cleanupDiagnostic("finish",deleted?"confirmed":"unconfirmed",pruned?"local_pruned":"local_retained");
   cleanupHost=null;cleanupSource="";cleanupTarget="";cleanupCommand="";
   if(!requireJournal(deleted?"CLEANUP_CONFIRMED":"CLEANUP_UNCONFIRMED"))return;
   status(deleted?(pruned?"Παλιά συνομιλία διαγράφηκε":"Διαγραφή επιβεβαιώθηκε · ιστορικό διατηρήθηκε"):"Διαγραφή μη επιβεβαιωμένη · ο ΤΒ συνεχίζει");

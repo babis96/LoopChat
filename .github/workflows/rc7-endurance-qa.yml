@@ -1,4 +1,4 @@
-name: LoopChat 3.2 service retirement browser regression QA
+name: LoopChat 3.2 service retirement diagnostic regression QA
 on:
   push:
     branches: [road-to-4.0]

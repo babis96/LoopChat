@@ -524,6 +524,10 @@ public class ScreenOffTest {
     waitFor("Two handoffs and terminal response",150000,()->!d.active()&&newUrl.equals(d.url()));
     assertEquals("1",ownedEval(d,"window.qaSends"));assertEquals("\"2\"",ownedEval(d,"sessionStorage.getItem('qaChainHandoffs')"));assertEquals("\"0\"",ownedEval(d,"sessionStorage.getItem('qaOldHandoffClicks')"));
     assertEquals("true",ownedEval(d,"window.qaPayload.includes('Verify final handoff.') && window.qaPayload.includes('Verified middle') && window.qaPayload.includes("+org.json.JSONObject.quote("https://chatgpt.com"+midRoute)+")"));
+    if(cleanupMode!=0){
+     final String clicks=ownedEval(d,"Number(sessionStorage.getItem('qaDeletionClicks')||0)");
+     ui(()->android.util.Log.i("LoopChatQA","CLEANUP_FIXTURE mode="+cleanupMode+" clicks="+clicks+" attempted="+d.journal.history().contains("CLEANUP_ATTEMPT")+" confirmed="+d.journal.history().contains("CLEANUP_CONFIRMED")+" unconfirmed="+d.journal.history().contains("CLEANUP_UNCONFIRMED")+" historySize="+ProjectNotes.links(activity).get(name).size()));
+    }
     ui(()->{
      assertEquals(newUrl,ProjectNotes.linkedUrl(activity,name));assertEquals(cleanupMode==2?java.util.Arrays.asList(oldRoute,newRoute):java.util.Arrays.asList(oldRoute,midRoute,newRoute),ProjectNotes.links(activity).get(name));
      if(cleanupMode==1)assertTrue(d.journal.history().contains("CLEANUP_UNCONFIRMED"));
