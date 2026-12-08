@@ -166,3 +166,30 @@ let done=decide(again,finalPage,1000,ic);eq(done.action,'none');done=decide(done
 for(const ob of [{turn:'message:other'},{user:'message:foreign',commandMatches:0},{structure:{modernResponses:2,lastRole:'user'}},{busy:true,complete:false},{draft:true}]){let z=decide(again,{...finalPage,...ob},1000,ic);z=decide(z.state,{...finalPage,...ob},9000,ic);eq(z.state.confirmed,0);eq(z.action==='send',false);}
 for(const ob of [{documentStamp:'other-doc'},{turn:'mounted:2'},{user:'message:foreign'},{structure:{modernResponses:0,lastRole:'assistant'}}])eq(!!decide(liveState,{...livePage,...ob},100,ic).state.liveResponseTurn,false);
 console.log(n+' dynamic assertions including repeated renderer recovery PASS');
+
+ // Receipt must prove absence, not failure to select one unique visible anchor.
+ // Stub only DOM queries; execute the actual clicked-stage cleanup probe.
+ {
+  const old='/c/old',next='/c/new';
+  function receiptCase(remaining,hasReceipt=true,priorReceipt=false,dialogOpen=false){
+   const element=(label,href='',visible=true)=>({isConnected:true,disabled:false,innerText:label,getClientRects:()=>visible?[{}]:[],getAttribute:k=>k==='href'?href:null});
+   const anchors=remaining.map(visible=>element('Old',old,visible));
+   const receipt=element('Chat deleted');
+   const dialog=element('Delete');
+   ctx.document={querySelectorAll:q=>q==='nav a[href],aside a[href]'?anchors:q==='[role="status"],[role="alert"]'?(hasReceipt?[receipt]:[]):q==='[role="alertdialog"],[role="dialog"]'?(dialogOpen?[dialog]:[]):[]};
+   ctx.location={href:'https://chatgpt.com'+next};
+   ctx.getComputedStyle=()=>({visibility:'visible'});
+   ctx.window={__loopchatCleanup:{oldRoute:old,newRoute:next,stage:'clicked',started:Date.now(),before:new Set(priorReceipt?['Chat deleted']:[])}};
+   return ctx.cleanupStep('command').status;
+  }
+  eq(receiptCase([]),'deleted');
+  eq(receiptCase([true]),'wait');
+  eq(receiptCase([true,true]),'wait');
+  eq(receiptCase([false]),'wait');
+  eq(receiptCase([true,false]),'wait');
+  eq(receiptCase([],false),'wait');
+  eq(receiptCase([],true,true),'wait');
+  eq(receiptCase([],true,false,true),'wait');
+  delete ctx.document;delete ctx.location;delete ctx.getComputedStyle;delete ctx.window;
+  console.log('8 cleanup absence/receipt assertions PASS');
+ }

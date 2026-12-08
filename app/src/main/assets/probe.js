@@ -506,7 +506,8 @@ function cleanupCancel(e){return /^(cancel|ακύρωση|annulla)$/.test(cleanu
 function cleanupVisibleAll(q){return Array.from(document.querySelectorAll(q)).filter(cleanupVisible);}
 function cleanupDialogs(){return cleanupVisibleAll('[role="alertdialog"],[role="dialog"]');}
 function cleanupMenus(){return cleanupVisibleAll('[role="menu"]');}
-function cleanupAnchor(old){return cleanupOne(document.querySelectorAll('nav a[href],aside a[href]'),e=>cleanupVisible(e)&&cleanupRoute(e.getAttribute("href"))===old);}
+function cleanupAnchors(old){return Array.from(document.querySelectorAll('nav a[href],aside a[href]')).filter(e=>cleanupRoute(e.getAttribute("href"))===old);}
+function cleanupAnchor(old){return cleanupOne(cleanupAnchors(old),cleanupVisible);}
 function cleanupStart(oldRoute,newRoute,command){
  const snap=inspect(command,false),p=snap.p;p.nextPrompt=snap.nextPrompt();
  if(!cleanupReady(p,oldRoute,newRoute)||cleanupDialogs().length||cleanupMenus().length)return {status:"skip",reason:"start_guard"};
@@ -532,7 +533,7 @@ function cleanupStep(command){
  if(cleanupRoute(location.href)!==tx.newRoute||Date.now()-tx.started>10000){cleanupAbort();return {status:"skip",reason:"route_or_timeout"};}
  if(tx.stage==="clicked"){
   const receipt=cleanupVisibleAll('[role="status"],[role="alert"]').some(e=>!tx.before.has(comparableText(e.innerText||""))&&/^(chat deleted|conversation deleted|η συνομιλία διαγράφηκε|chat eliminata|conversazione eliminata)[.!]?$/i.test(comparableText(e.innerText||"")));
-  if(receipt&&!cleanupAnchor(tx.oldRoute)&&!cleanupDialogs().length){window.__loopchatCleanup=null;return {status:"deleted"};}return {status:"wait"};
+  if(receipt&&cleanupAnchors(tx.oldRoute).length===0&&!cleanupDialogs().length){window.__loopchatCleanup=null;return {status:"deleted"};}return {status:"wait"};
  }
  const snap=inspect(command,false),p=snap.p;p.nextPrompt=snap.nextPrompt();
  if(!cleanupReady(p,tx.oldRoute,tx.newRoute)||p.documentStamp!==tx.document||p.turn!==tx.turn||p.revision!==tx.revision){cleanupAbort();return {status:"skip",reason:"receipt_changed"};}
