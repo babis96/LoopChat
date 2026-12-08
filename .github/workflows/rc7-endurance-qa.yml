@@ -1,4 +1,4 @@
-name: LoopChat 3.2 settings and core monitoring QA
+name: LoopChat 3.2 production controller QA
 on:
   push:
     branches: [road-to-4.0]
