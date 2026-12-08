@@ -347,6 +347,94 @@ public class ScreenOffTest {
    }
   }finally{restoreRecoveryRadios();}
  }
+ @Test public void testOwnedCoreEnduranceRepeat()throws Exception{
+  final String mode=InstrumentationRegistry.getArguments().getString("endurance_mode");
+  org.junit.Assume.assumeTrue("Explicit isolated repeated-work pilot only","foreground-repeat-pilot".equals(mode));
+  Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  assertTrue("Debug emulator only",(target.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&(android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone")));
+  assertTrue(target.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
+  assertTrue(target.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE).getAll().isEmpty());
+  String template=enduranceAsset("endurance-repeat.html"),ledger=enduranceAsset("endurance-ledger.js"),placeholder="/*__ENDURANCE_LEDGER__*/";
+  assertTrue("Exactly one ledger insertion",template.indexOf(placeholder)>=0&&template.indexOf(placeholder)==template.lastIndexOf(placeholder));
+  String repeatPlaceholder="/*__ENDURANCE_REPEAT__*/";
+  assertTrue(template.indexOf(repeatPlaceholder)>=0&&template.indexOf(repeatPlaceholder)==template.lastIndexOf(repeatPlaceholder));
+  final String page=template.replace(placeholder,ledger).replace(repeatPlaceholder,enduranceAsset("endurance-repeat.js"));
+  final String name="QA Endurance "+SessionJournal.newId(),route="/c/qa-endurance-"+SessionJournal.newId(),url="https://chatgpt.com"+route;
+  final AtomicReference<ServiceCoreDriver> driver=new AtomicReference<>();
+  final AtomicReference<EnduranceCollector> collector=new AtomicReference<>();
+  final java.io.StringWriter evidence=new java.io.StringWriter();
+  try{
+   try(ActivityScenario<MainActivity> scenario=launchRecoveryOffline()){
+    scenario.onActivity(a->activity=a);
+    android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE),prefs=activity.getPreferences(Context.MODE_PRIVATE);
+    final String oldProject=projects.getString("current","LoopChat");
+    try{
+     ui(()->{
+      activity.stop("Fixture");
+      assertTrue(activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
+      assertTrue(ProjectNotes.createLinkedClassic(activity,name,url));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
+      activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.autoDeleteRetired.setChecked(false);activity.strict.setChecked(true);activity.autoRecover.setChecked(true);activity.autoRollover.setChecked(true);activity.durationMinutes=0;activity.maxSends=0;
+      prefs.edit().putBoolean("qa_service_core",true).commit();installSupervisorFixture(url,page);
+     });
+     waitFor("Local page ready while isolated",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+     assertTrue("Startup still isolated",recoveryStartupOffline());
+     assertEquals("true",eval("document.readyState==='complete' && window.qaEnduranceStage==='held' && window.qaSends===0"));
+     android.util.Log.i("LoopChatQA","ENDURANCE_STARTUP_ISOLATED_PASS");
+     restoreRecoveryRadios();
+     waitFor("Network available before starting smoke service",60000,()->{
+      android.net.ConnectivityManager cm=recoveryConnectivity();
+      android.net.Network n=cm.getActiveNetwork();
+      android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);
+      return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+     });
+     ui(()->{activity.startSession(null);ServiceCoreDriver d=activity.ownedDriver;assertNotNull(d);driver.set(d);d.installOfflineFixtures(java.util.Map.of(url,page));});
+     ServiceCoreDriver d=driver.get();
+     waitFor("Owned service acquired",15000,()->d.backgroundAllowed()&&d.foreground()&&d.networkAvailable());
+     ui(()->{try{collector.set(new EnduranceCollector(d,mode,evidence));}catch(Exception e){throw new AssertionError(e);}});
+     EnduranceCollector c=collector.get();assertNotNull(c);
+     c.sample(false);
+     final long began=SystemClock.elapsedRealtime();
+     // Four scheduled releases, spaced 45s apart. The actual engine owns all
+     // clicks and confirmations. Read-only collector samples continue during waits.
+     for(int n=1;n<=4;n++){
+      long releaseAt=began+45000L*n-30000L;
+      while(SystemClock.elapsedRealtime()<releaseAt){
+       SystemClock.sleep(Math.min(10000L,releaseAt-SystemClock.elapsedRealtime()>0?releaseAt-SystemClock.elapsedRealtime():1));
+       c.sample(false);
+      }
+      assertEquals("true",ownedEval(d,"window.qaRelease()"));
+      long deadline=SystemClock.elapsedRealtime()+35000L;
+      final int expected=n;
+      // Exact user receipt can be acknowledged while the response is busy.
+      // No forced tick, injected receipt, or direct click from the test.
+      boolean confirmed=false;
+      while(SystemClock.elapsedRealtime()<deadline){
+       SystemClock.sleep(8000);
+       c.sample(false);
+       confirmed=onUi(()->d.active()&&d.core.state.optInt("count")==expected&&d.core.state.optInt("confirmed")==expected);
+       if(confirmed)break;
+      }
+      assertTrue("Actual active receipt "+n,confirmed);
+      assertEquals("true",ownedEval(d,"window.qaSends==="+n+" && window.qaEnduranceStage==='working' && window.qaEnduranceErrors===0"));
+      if(n==4){
+       while(SystemClock.elapsedRealtime()-began<180000L){
+        SystemClock.sleep(10000);
+        c.sample(false);
+       }
+      }
+      assertEquals("true",ownedEval(d,"window.qaSettle()"));
+     }
+     waitFor("Natural completion and released wake lease",20000,()->!d.active()&&"COMPLETED".equals(d.core.state.optString("phase"))&&LoopService.instance.get()==null);
+     c.sample(true);
+     String[] lines=evidence.toString().split("\n");assertTrue(lines.length>=4);
+     for(String line:lines){assertTrue("Evidence line too long",line.length()<3000);android.util.Log.i("LoopChatQA","ENDURANCE_REPEAT_ROW "+line);}
+     android.util.Log.i("LoopChatQA","OWNED_ENDURANCE_REPEAT_PASS");
+    }finally{
+     ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});
+    }
+   }
+  }finally{restoreRecoveryRadios();}
+ }
  private android.net.ConnectivityManager recoveryConnectivity(){
   android.net.ConnectivityManager cm=InstrumentationRegistry.getInstrumentation().getTargetContext().getSystemService(android.net.ConnectivityManager.class);
   assertNotNull("ConnectivityManager unavailable",cm);return cm;

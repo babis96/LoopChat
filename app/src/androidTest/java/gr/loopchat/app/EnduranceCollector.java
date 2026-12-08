@@ -56,7 +56,7 @@ final class EnduranceCollector {
  /** Construct on Android main thread, after the actual service acquires the lease. */
  EnduranceCollector(ServiceCoreDriver d,String mode,Writer output)throws Exception{
   main();
-  require(java.util.Arrays.asList("foreground","screen-off","multitasking","mixed","foreground-smoke","screen-off-smoke","multitasking-smoke").contains(mode),"unknown mode");
+  require(java.util.Arrays.asList("foreground","screen-off","multitasking","mixed","foreground-smoke","screen-off-smoke","multitasking-smoke","foreground-repeat-pilot").contains(mode),"unknown mode");
   require(output!=null&&d!=null&&d.active()&&d.backgroundAllowed()&&d.hasBrowser(),"active leased driver required");
   this.driver=d;this.mode=mode;this.output=output;this.route=d.core.sessionRoute;this.session=d.core.sessionId;
   require(route.startsWith("/c/qa-endurance-")&&uuid(route.substring("/c/qa-endurance-".length()))&&uuid(session),"synthetic route and session required");
@@ -118,7 +118,7 @@ final class EnduranceCollector {
   int attempts=state.getInt("count"),confirmed=state.getInt("confirmed");
   require(attempts==clicks.length()&&confirmed<=attempts&&attempts-confirmed<=1,"attempt/receipt mismatch");
   require(session.equals(saved.getString("id"))&&route.equals(saved.getString("route"))&&durable.getInt("count")==attempts&&durable.getInt("confirmed")==confirmed&&saved.getBoolean("active")==!terminal,"durable state mismatch");
-  // This strict first contract disallows observed recovery events altogether.
+  // This strict contract disallows observed recovery events altogether.
   int recoveries=RuntimeHealth.count(state,RuntimeHealth.Event.RECOVERY);
   int rendererLoss=RuntimeHealth.count(state,RuntimeHealth.Event.RENDERER_LOSS);
   int failures=RuntimeHealth.count(state,RuntimeHealth.Event.DRIVER_EXCEPTION);
