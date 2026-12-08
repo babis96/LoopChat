@@ -347,6 +347,16 @@ public class ScreenOffTest {
    }
   }finally{restoreRecoveryRadios();}
  }
+ private void repeatSample(EnduranceCollector c,java.io.StringWriter evidence,boolean terminal,boolean multitasking)throws Exception{
+  assertEquals("Pending evidence buffer must be empty",0,evidence.getBuffer().length());
+  enduranceSample(c,terminal,multitasking);
+  String raw=evidence.toString();
+  assertTrue("Exactly one evidence row",raw.endsWith("\n")&&raw.indexOf('\n')==raw.length()-1);
+  String line=raw.substring(0,raw.length()-1);
+  assertTrue("Evidence line too long",line.length()<3000);
+  android.util.Log.i("LoopChatQA","ENDURANCE_REPEAT_ROW "+line);
+  evidence.getBuffer().setLength(0);
+ }
  @Test public void testOwnedCoreEnduranceRepeat()throws Exception{
   final String mode=InstrumentationRegistry.getArguments().getString("endurance_mode");
   org.junit.Assume.assumeTrue("Explicit isolated repeated-work pilot only",mode!=null&&mode.matches("(foreground|screen-off|multitasking)-repeat-(pilot|15m|60m)"));
@@ -407,7 +417,7 @@ public class ScreenOffTest {
       assertTrue("Actual Settings foreground",enduranceSettingsForeground());
       waitFor("Detached or unfocused production browser",10000,()->!d.foreground());
      }
-     enduranceSample(c,false,multitasking);
+     repeatSample(c,evidence,false,multitasking);
      final long began=SystemClock.elapsedRealtime();
      // Profile-specific scheduled releases, using real elapsed time. The actual engine owns all
      // clicks and confirmations. Read-only collector samples continue during waits.
@@ -415,7 +425,7 @@ public class ScreenOffTest {
       long releaseAt=began+15000L+(duration-45000L)*(n-1)/(limit-1);
       while(SystemClock.elapsedRealtime()<releaseAt){
        SystemClock.sleep(Math.min(10000L,releaseAt-SystemClock.elapsedRealtime()>0?releaseAt-SystemClock.elapsedRealtime():1));
-       enduranceSample(c,false,multitasking);
+       repeatSample(c,evidence,false,multitasking);
       }
       assertEquals("true",ownedEval(d,"window.qaRelease()"));
       long deadline=SystemClock.elapsedRealtime()+35000L;
@@ -425,7 +435,7 @@ public class ScreenOffTest {
       boolean confirmed=false;
       while(SystemClock.elapsedRealtime()<deadline){
        SystemClock.sleep(8000);
-       enduranceSample(c,false,multitasking);
+       repeatSample(c,evidence,false,multitasking);
        confirmed=onUi(()->d.active()&&d.core.state.optInt("count")==expected&&d.core.state.optInt("confirmed")==expected);
        if(confirmed)break;
       }
@@ -434,15 +444,13 @@ public class ScreenOffTest {
       if(n==limit){
        while(SystemClock.elapsedRealtime()-began<duration){
         SystemClock.sleep(10000);
-        enduranceSample(c,false,multitasking);
+        repeatSample(c,evidence,false,multitasking);
        }
       }
       assertEquals("true",ownedEval(d,"window.qaSettle()"));
      }
      waitFor("Natural completion and released wake lease",20000,()->!d.active()&&"COMPLETED".equals(d.core.state.optString("phase"))&&LoopService.instance.get()==null);
-     enduranceSample(c,true,multitasking);
-     String[] lines=evidence.toString().split("\n");assertTrue(lines.length>=4);
-     for(String line:lines){assertTrue("Evidence line too long",line.length()<3000);android.util.Log.i("LoopChatQA","ENDURANCE_REPEAT_ROW "+line);}
+     repeatSample(c,evidence,true,multitasking);
      android.util.Log.i("LoopChatQA","OWNED_ENDURANCE_REPEAT_PASS");
     }finally{
      if(screenOff){shell("input keyevent 224");shell("wm dismiss-keyguard");}
