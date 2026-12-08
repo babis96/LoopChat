@@ -16,6 +16,25 @@ public class SessionJournalTest {
  @Before public void setUp()throws Exception{getContext().getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();journal=new SessionJournal(getContext());}
  @After public void tearDown()throws Exception{getContext().getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();}
  private JSONObject state(int count,boolean pending)throws JSONException{return new JSONObject().put("running",true).put("count",count).put("confirmed",Math.max(0,count-1)).put("pending",pending).put("project","QA");}
+ @Test public void extractedCoreSessionsAndJournalWriterPreserveIsolationAndSchema()throws Exception{
+  LoopCoreSession a=new LoopCoreSession(),b=new LoopCoreSession();
+  assertNotSame(a.state,b.state);assertNotSame(a.runtime,b.runtime);assertNotSame(a.pulse,b.pulse);
+  a.sessionId="core-a";a.sessionRoute="/c/core-a";a.sessionProject="QA";a.commandDigest=SessionJournal.digest("private fixture");
+  a.sessionCommand="private fixture";a.receiptCommand="private receipt";a.state=state(1,true);
+  a.runtime.move(RuntimeState.Phase.MONITOR);assertFalse(b.runtime.active());assertEquals(0,b.state.optInt("count"));
+  assertTrue(CoreJournalWriter.save(a,journal,"CORE_INTENT",true,true,"policy",0,true,true,true,0,true,0,0));
+  JSONObject read=journal.load(),st=read.getJSONObject("state");
+  assertEquals("core-a",read.getString("id"));assertEquals("/c/core-a",read.getString("route"));assertTrue(read.getBoolean("active"));
+  assertTrue(st.getBoolean("resumeAuthorized"));assertEquals("policy",st.getString("policyFingerprint"));assertEquals(a.commandDigest,st.getString("commandDigest"));
+  assertFalse(read.toString().contains("private fixture"));assertFalse(read.toString().contains("private receipt"));
+  int events=read.getJSONArray("events").length();
+  assertTrue(CoreJournalWriter.save(a,journal,"CORE_INTENT",true,false,"policy",0,true,true,true,0,true,0,0));
+  assertEquals(events,journal.load().getJSONArray("events").length());
+  assertTrue(CoreJournalWriter.save(a,journal,"CORE_STOP",false,true,"policy",0,true,true,true,0,true,0,0));
+  assertFalse(journal.load().getBoolean("active"));assertFalse(journal.load().getJSONObject("state").getBoolean("resumeAuthorized"));
+  assertFalse(CoreJournalWriter.save(b,journal,"EMPTY",true,true,"policy",0,true,true,true,0,true,0,0));
+  assertEquals("core-a",journal.load().getString("id"));
+ }
  @Test public void testDurablePendingAndRouteIsolation()throws Exception{
   String id=SessionJournal.newId();assertTrue(journal.save(id,"/c/qa-a",state(1,true),0,0,"INTENT",true));
   JSONObject read=new SessionJournal(getContext()).load();

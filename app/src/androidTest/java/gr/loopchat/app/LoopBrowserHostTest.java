@@ -30,7 +30,7 @@ public final class LoopBrowserHostTest {
  }
  private JSONObject observe(LoopBrowserHost host)throws Exception{
   CountDownLatch latch=new CountDownLatch(1);AtomicReference<String> raw=new AtomicReference<>();
-  ui(()->host.view().evaluateJavascript("JSON.stringify({nonce:window.fixtureNonce,clock:Date.now(),ticks:window.fixtureTicks,visibility:document.visibilityState,ready:document.readyState})",s->{raw.set(s);latch.countDown();}));
+  ui(()->host.evaluate("JSON.stringify({nonce:window.fixtureNonce,clock:Date.now(),ticks:window.fixtureTicks,visibility:document.visibilityState,ready:document.readyState})",s->{raw.set(s);latch.countDown();}));
   assertTrue("Detached JS read timed out",latch.await(20,TimeUnit.SECONDS));
   assertNotNull(raw.get());
   JSONObject o=new JSONObject(new JSONArray("["+raw.get()+"]").getString(0));
@@ -42,6 +42,21 @@ public final class LoopBrowserHostTest {
   long end=SystemClock.elapsedRealtime()+15000;
   while(pm.isInteractive()!=expected&&SystemClock.elapsedRealtime()<end)SystemClock.sleep(200);
   assertEquals("Screen state",expected,pm.isInteractive());
+ }
+ @Test public void productionBrowserSettingsAndIdempotentTeardown(){
+  Context app=InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
+  ui(()->{
+   LoopBrowserHost h=new LoopBrowserHost(app);WebView v=h.view();
+   try{
+    BrowserConfiguration.configure(v);android.webkit.WebSettings s=v.getSettings();
+    assertTrue(s.getJavaScriptEnabled());assertTrue(s.getDomStorageEnabled());assertFalse(s.getAllowFileAccess());assertFalse(s.getAllowContentAccess());
+    assertEquals(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW,s.getMixedContentMode());assertFalse(s.getJavaScriptCanOpenWindowsAutomatically());assertFalse(s.supportMultipleWindows());
+    assertTrue(android.webkit.CookieManager.getInstance().acceptCookie());
+    assertEquals(WebView.RENDERER_PRIORITY_IMPORTANT,v.getRendererRequestedPriority());assertFalse(v.getRendererPriorityWaivedWhenNotVisible());
+   }finally{h.close();}
+   assertTrue(h.closed());assertFalse(h.owns(v));h.close();
+   try{h.view();fail("Closed host returned view");}catch(IllegalStateException expected){}
+  });
  }
  @Test public void detachedViewSurvivesAttachmentChangesAndScreenOff()throws Exception{
   Context app=InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
@@ -60,10 +75,15 @@ public final class LoopBrowserHostTest {
    LoopBrowserHost h=owner.get();JSONObject before=observe(h);
    ui(()->{
     WebView original=h.view();FrameLayout parent=new FrameLayout(app);
-    assertTrue(h.applicationContextOnly());h.attach(parent,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
+    assertTrue(h.applicationContextOnly());assertTrue(h.owns(original));assertFalse(h.closed());
+    android.view.View placeholder=new android.view.View(app);parent.addView(placeholder);
+    h.attach(parent,0,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
+    assertSame(original,parent.getChildAt(0));assertSame(placeholder,parent.getChildAt(1));
     assertTrue(h.attached());
     try{h.attach(new FrameLayout(app),new FrameLayout.LayoutParams(1,1));fail("Double attach");}catch(IllegalStateException expected){}
     h.detach();assertFalse(h.attached());assertTrue(h.applicationContextOnly());assertSame(original,h.view());
+    FrameLayout replacement=new FrameLayout(app);h.attach(replacement,new FrameLayout.LayoutParams(1,1));
+    assertSame(original,replacement.getChildAt(0));h.detach();assertSame(original,h.view());
    });
    JSONObject detached=observe(h);assertTrue(detached.getLong("clock")>=before.getLong("clock"));
    shell("input keyevent 223");interactive(pm,false);
