@@ -72,7 +72,40 @@ public class MainActivity extends Activity {
  boolean chat(){try{Uri u=Uri.parse(web.getUrl());return "https".equals(u.getScheme())&&"chatgpt.com".equals(u.getHost());}catch(Exception e){return false;}}
  boolean conversation(){return !ClassicBrowser.conversationRoute(web==null?null:web.getUrl()).isEmpty();}
  boolean allowed(String url){try{Uri u=Uri.parse(url);String host=u.getHost();return "https".equals(u.getScheme())&&host!=null&&(host.equals("chatgpt.com")||host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com")||host.equals("openai.com"));}catch(Exception e){return false;}}
- @Override public void onCreate(Bundle b){super.onCreate(b);LoopService.attach(driverPort);journal=new SessionJournal(this);
+ ServiceCoreDriver ownedDriver;FrameLayout ownedFrame;boolean ownedRebinding=false;
+ boolean debugOwnedEnabled(){return (getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&getPreferences(MODE_PRIVATE).getBoolean("qa_service_core",false);}
+ boolean startOwnedCore(){
+  if(!debugOwnedEnabled()||!foreground||!background.isChecked()||!resumeIntent||batchActive()||!ServiceCoreDriver.eligible(core)||!dynamicHandoffAllowed()||LoopService.instance.get()!=null)return false;
+  ServiceCoreDriver next=new ServiceCoreDriver(getApplicationContext(),core,browserHost,engine,probe,epoch,sessionDeadline,resumeIntent);
+  if(!next.requireJournal("SERVICE_CORE_ADOPT_INTENT"))return true;
+  LoopService.stageCore(next);ownedDriver=next;h.removeCallbacksAndMessages(null);
+  browserHost.detach();browserHost=null;web=null;next.adopt();showOwnedCore();
+  try{startForegroundService(new Intent(this,LoopService.class).putExtra("session",epoch));}
+  catch(RuntimeException e){next.stop("Η υπηρεσία δεν ξεκίνησε — καμία νέα αποστολή");}
+  h.postDelayed(()->{if(ownedDriver==next&&next.active()&&!next.backgroundAllowed())next.stop("Η υπηρεσία δεν επιβεβαιώθηκε");},15000);
+  return true;
+ }
+ void showOwnedCore(){
+  LinearLayout layout=new LinearLayout(this);layout.setOrientation(1);
+  TextView project=new TextView(this);project.setText(ownedDriver.core.sessionProject);WorkbenchUi.status(project);layout.addView(project);
+  ownedFrame=new FrameLayout(this);layout.addView(ownedFrame,new LinearLayout.LayoutParams(-1,0,1));
+  status=new TextView(this);WorkbenchUi.status(status);layout.addView(status);
+  LinearLayout buttons=row();btn("Παύση",buttons,()->ownedDriver.stop("Χειροκίνητη παύση"));btn("Επιστροφή",buttons,()->{if(ownedDriver.active())return;ownedRebinding=true;detachOwnedCore();recreate();});layout.addView(buttons);
+  setContentView(layout);h.post(ownedUiTicker);
+ }
+ final Runnable ownedUiTicker=new Runnable(){public void run(){
+  if(destroying||ownedRebinding||ownedDriver==null)return;
+  ServiceCoreDriver d=ownedDriver;
+  if(d.hasBrowser()&&!d.host.attached())d.host.attach(ownedFrame,new FrameLayout.LayoutParams(-1,-1));
+  status.setText(d.notification());h.postDelayed(this,1000);
+ }};
+ void detachOwnedCore(){
+  if(ownedDriver!=null&&ownedDriver.hasBrowser()&&ownedDriver.host.view().getParent()==ownedFrame){ownedDriver.host.detach();if(!ownedDriver.active())ownedDriver.closeBrowser(false);}
+ }
+ @Override public void onCreate(Bundle b){super.onCreate(b);
+  ServiceCoreDriver existing=LoopService.ownedCore();
+  if(existing!=null&&existing.active()){ownedDriver=existing;showOwnedCore();return;}
+  LoopService.attach(driverPort);journal=new SessionJournal(this);
   try{engine=asset("engine.js");probe=asset("probe.js");}catch(Exception e){throw new RuntimeException(e);}
   LinearLayout root=new LinearLayout(this);rootView=root;root.setOrientation(1);root.setBackgroundColor(WorkbenchUi.SURFACE);
   root.setPadding(0,0,0,0);
@@ -855,7 +888,7 @@ public class MainActivity extends Activity {
   resumeIntent=sessionDynamic&&core.settings.recover&&core.settings.rollover&&durationMinutes==0&&queued==null&&!core.state.has("queueId")&&sessionPolicy.rollover(true)&&ClassicBrowser.sameConversation(ProjectNotes.linkedUrl(this,core.sessionProject),web.getUrl());
   if(supervisorStarting&&!supervisorProven){put(core.state,"recoveryGuard",true);put(core.state,"projectRendererRecovery",true);put(core.state,"recoveryDocument",core.state.optString("sentDocument"));put(core.state,"recoveryTurn",core.state.optString("sentTurn"));put(core.state,"recoveryRevision",core.state.optString("sentRevision"));put(core.state,"recoveryUser",core.state.optString("sentUser"));put(core.state,"recoveryAt",0);put(core.state,"initialRecovery",core.state.optInt("count")==0);}
   resetActivityLane();fullReadCount=0;lightReadCount=0;lastFullReadMs=-1;lastLightReadMs=-1;core.state.remove("lastVisualActivity");put(core.state,"running",true);put(core.state,"route",core.sessionRoute);put(core.state,"phase","INITIALIZING");viewHealth.reset();memoryGate.reset();nightRecovery.reset();recoveryLoading=false;lastObservedNoDraft=false;observedAttempt=-1;observedDocument="";observedUser="";observedTurn="";observedRevision="";nativePulseAt=-1;rendererUnresponsiveAt=-1;recoveryCount=0;inspectionRetries=0;invalidReads=0;offlineAt=-1;staleObservations=0;core.inspectSerial++;connectivity.reset();epoch++;move(RuntimeState.Phase.MONITOR);sessionDeadline=durationMinutes>0?SystemClock.elapsedRealtime()+durationMinutes*60000L:0;
-  if(!requireJournal(supervisorStarting?"SUPERVISOR_RESUME":saved==null?"SESSION_START":"SESSION_RESUME"))return;backgroundRequested=background.isChecked();backgroundStartAt=backgroundRequested?SystemClock.elapsedRealtime():-1;lastFollowAt=-1;if(backgroundRequested){try{if(reuseBatchService){if(!LoopService.transfer(driverPort,previousEpoch,epoch))throw new IllegalStateException("Lost batch service");}else{if(!foreground)throw new IllegalStateException("Foreground required");Intent i=new Intent(this,LoopService.class).putExtra("session",epoch);startForegroundService(i);}}catch(Exception e){if(foreground&&!batchActive())foregroundFallback("Αδυναμία υπηρεσίας παρασκηνίου — συνέχεια με ανοιχτή εφαρμογή");else{stop("Αδυναμία υπηρεσίας παρασκηνίου");return;}}}else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);background.setEnabled(false);autoRecover.setEnabled(false);autoRollover.setEnabled(false);autoDeleteRetired.setEnabled(false);attachProject.setEnabled(false);dynamicPrompt.setEnabled(false);duration.setEnabled(false);powerProfile.setEnabled(false);strict.setEnabled(false);limit.setEnabled(false);command.setEnabled(false);start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);status.setText("Αυτόματος βρόχος — παρακολούθηση…");((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}
+  if(!requireJournal(supervisorStarting?"SUPERVISOR_RESUME":saved==null?"SESSION_START":"SESSION_RESUME"))return;if(startOwnedCore())return;backgroundRequested=background.isChecked();backgroundStartAt=backgroundRequested?SystemClock.elapsedRealtime():-1;lastFollowAt=-1;if(backgroundRequested){try{if(reuseBatchService){if(!LoopService.transfer(driverPort,previousEpoch,epoch))throw new IllegalStateException("Lost batch service");}else{if(!foreground)throw new IllegalStateException("Foreground required");Intent i=new Intent(this,LoopService.class).putExtra("session",epoch);startForegroundService(i);}}catch(Exception e){if(foreground&&!batchActive())foregroundFallback("Αδυναμία υπηρεσίας παρασκηνίου — συνέχεια με ανοιχτή εφαρμογή");else{stop("Αδυναμία υπηρεσίας παρασκηνίου");return;}}}else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);background.setEnabled(false);autoRecover.setEnabled(false);autoRollover.setEnabled(false);autoDeleteRetired.setEnabled(false);attachProject.setEnabled(false);dynamicPrompt.setEnabled(false);duration.setEnabled(false);powerProfile.setEnabled(false);strict.setEnabled(false);limit.setEnabled(false);command.setEnabled(false);start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);status.setText("Αυτόματος βρόχος — παρακολούθηση…");((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}
  long driverInterval(){return CoreMonitor.interval(core,active()&&core.settings!=null?core.settings.profile:resourceProfile,foreground,lastFullAt,activitySample,SystemClock.elapsedRealtime());}
  void resetReadTimers(){
   for(String k:new String[]{"stableSince","idleAt","handoffAt","capacityAt","recoveryAt","staleHandoffAt","receiptCandidateAt"})put(core.state,k,0);
@@ -1098,11 +1131,12 @@ public class MainActivity extends Activity {
   restartLocalTicker();
   if(backgroundAllowed())LoopService.kick(epoch);
  }
- @Override protected void onResume(){super.onResume();foreground=true;if(web!=null){web.onResume();lastFollowAt=-1;if(!active()&&!evaluating()&&web.getProgress()==100)rememberBrowserRoute(web.getUrl());}recheckOnVisibilityChange();}
- @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus&&foreground)recheckOnVisibilityChange();}
- @Override protected void onPause(){foreground=false;if(!active()&&!evaluating()&&!batchActive()){if(web!=null)web.onPause();super.onPause();return;}if(isChangingConfigurations()&&resumeIntent){if(web!=null)web.onPause();super.onPause();return;}if(batchActive()&&!backgroundAllowed()&&!backgroundStarting()){stop("Σειρά ΤΒ: παύση στο παρασκήνιο");if(web!=null)web.onPause();super.onPause();return;}if(!backgroundAllowed()&&!backgroundStarting()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}else recheckOnVisibilityChange();super.onPause();}
+ @Override protected void onResume(){super.onResume();foreground=true;if(ownedDriver!=null)return;if(web!=null){web.onResume();lastFollowAt=-1;if(!active()&&!evaluating()&&web.getProgress()==100)rememberBrowserRoute(web.getUrl());}recheckOnVisibilityChange();}
+ @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(ownedDriver==null&&hasFocus&&foreground)recheckOnVisibilityChange();}
+ @Override protected void onPause(){foreground=false;if(ownedDriver!=null){super.onPause();return;}if(!active()&&!evaluating()&&!batchActive()){if(web!=null)web.onPause();super.onPause();return;}if(isChangingConfigurations()&&resumeIntent){if(web!=null)web.onPause();super.onPause();return;}if(batchActive()&&!backgroundAllowed()&&!backgroundStarting()){stop("Σειρά ΤΒ: παύση στο παρασκήνιο");if(web!=null)web.onPause();super.onPause();return;}if(!backgroundAllowed()&&!backgroundStarting()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}else recheckOnVisibilityChange();super.onPause();}
  @Override public void onTrimMemory(int level){
   super.onTrimMemory(level);
+  if(ownedDriver!=null){if(level!=android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN&&level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)ownedDriver.memoryPressure();return;}
   // UI_HIDDEN alone is not memory pressure. Avoid clearing cache, cookies or the active document.
   if((active()||evaluating()||batchActive())&&(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW&&level<android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN||level>=android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)){
    if(active()&&!memoryGate.waiting())RuntimeHealth.record(core.state,RuntimeHealth.Event.MEMORY_PRESSURE);memoryGate.signal(SystemClock.elapsedRealtime());
@@ -1111,6 +1145,7 @@ public class MainActivity extends Activity {
  }
  @Override public void onLowMemory(){
   super.onLowMemory();
+  if(ownedDriver!=null){ownedDriver.memoryPressure();return;}
   if(!active()&&!evaluating()&&!batchActive())return;
   if(active()&&!memoryGate.waiting())RuntimeHealth.record(core.state,RuntimeHealth.Event.MEMORY_PRESSURE);memoryGate.signal(SystemClock.elapsedRealtime());
   // Do not cancel a working renderer, discard a draft, or invalidate an in-flight receipt.
@@ -1118,11 +1153,12 @@ public class MainActivity extends Activity {
  }
  @Override protected void onSaveInstanceState(Bundle out){
   super.onSaveInstanceState(out);
+  if(ownedDriver!=null)return;
   if(active()&&!core.sessionId.isEmpty()&&web!=null&&exactSessionUrl(web.getUrl())){
    out.putString("loop_session_id",core.sessionId);out.putString("loop_session_route",core.sessionRoute);
   }
  }
- @Override protected void onDestroy(){destroying=true;h.removeCallbacksAndMessages(null);if(active()&&resumeIntent&&!isFinishing()&&!core.journalFault){if(persist("ACTIVITY_RECREATE",true,true))runtime.reset();}stop("Κλείσιμο");LoopService.detach(driverPort);releaseBrowser(false);super.onDestroy();}
+ @Override protected void onDestroy(){destroying=true;h.removeCallbacksAndMessages(null);if(ownedDriver!=null){detachOwnedCore();ownedDriver=null;super.onDestroy();return;}if(active()&&resumeIntent&&!isFinishing()&&!core.journalFault){if(persist("ACTIVITY_RECREATE",true,true))runtime.reset();}stop("Κλείσιμο");LoopService.detach(driverPort);releaseBrowser(false);super.onDestroy();}
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==42)status.setText(g.length>0&&g[0]==android.content.pm.PackageManager.PERMISSION_GRANTED?"Ειδοποιήσεις ενεργές — πάτησε Έναρξη":"Χωρίς ειδοποιήσεις: απενεργοποίησε τη συνέχεια παρασκηνίου");}
- @Override public void onBackPressed(){if(classicSettings!=null&&classicSettings.getVisibility()==View.VISIBLE){classicSettings.setVisibility(View.GONE);return;}stop("Παύση");if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
+ @Override public void onBackPressed(){if(ownedDriver!=null){if(ownedDriver.active())ownedDriver.stop("Χειροκίνητη παύση");ownedRebinding=true;detachOwnedCore();recreate();return;}if(classicSettings!=null&&classicSettings.getVisibility()==View.VISIBLE){classicSettings.setVisibility(View.GONE);return;}stop("Παύση");if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
 }
