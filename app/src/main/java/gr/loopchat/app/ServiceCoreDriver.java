@@ -69,11 +69,10 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public void serviceStopped(int epoch){if(epoch==generation&&running)stop("Η υπηρεσία τερματίστηκε — χωρίς επανάληψη");if(hasBrowser()&&!host.attached())closeBrowser(false);}
  public void fault(){stop("Αστοχία οδηγού — ασφαλής παύση χωρίς επανάληψη");}
  public void stop(String reason){
-  if(!running)return;running=false;core.inspectSerial++;handler.removeCallbacksAndMessages(null);message=reason;
+  if(!running)return;boolean serviceOwned=LoopService.ownedCore()==this;running=false;core.inspectSerial++;handler.removeCallbacksAndMessages(null);message=reason;
   put(core.state,"running",false);String phase=core.state.optString("phase");
   if(!"COMPLETED".equals(phase)&&!"NEEDS_USER".equals(phase)&&!"STOPPED".equals(phase))put(core.state,"phase","PAUSED");
   if(!core.journalFault&&!persist("STOP: "+reason,false,true))message="Αδυναμία αποθήκευσης — έλεγξε τη συνεδρία";
-  boolean serviceOwned=LoopService.ownedCore()==this;
   core.runtime.reset();core.receiptCommand="";core.handoff.rolloverText="";leased=false;LoopService.detach(this);if(serviceOwned)app.stopService(new Intent(app,LoopService.class));
   if(hasBrowser()&&!host.attached())closeBrowser(false);
  }
@@ -106,7 +105,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   switch(core.connectivity.observe(networkAvailable(),now,core.settings.recover)){
    case WAIT:if(offlineAt<0){offlineAt=now;RuntimeHealth.record(core.state,RuntimeHealth.Event.NETWORK_WAIT);requireJournal("NETWORK_WAIT");}status("Χωρίς διαθέσιμο δίκτυο — αναμονή");return false;
    case TIMEOUT:stop("Χωρίς δίκτυο — παύση");return false;
-   case REVALIDATE:if(offlineAt>=0){long gap=now-offlineAt;if(loading)loadingAt=ViewHealth.shiftDeadlineBase(loadingAt,gap,now);if(core.runtime.handoff()>0)core.handoff.rolloverDeadline+=Math.min(gap,86400000L);}offlineAt=-1;resetReadTimers();put(core.state,"unknownSince",0);put(core.state,"staleSince",0);if(core.state.optBoolean("pending"))put(core.state,"sentAt",now);RuntimeHealth.record(core.state,RuntimeHealth.Event.NETWORK_RESTORED);requireJournal("NETWORK_RESTORED");return false;
+   case REVALIDATE:invalidateActivity();if(offlineAt>=0){long gap=now-offlineAt;if(loading){loadingAt=ViewHealth.shiftDeadlineBase(loadingAt,gap,now);if(recoveryRetryAt>=0)recoveryRetryAt=now+5000L;}if(core.runtime.handoff()>0)core.handoff.rolloverDeadline+=Math.min(gap,86400000L);}offlineAt=-1;resetReadTimers();put(core.state,"unknownSince",0);put(core.state,"staleSince",0);if(core.state.optBoolean("pending"))put(core.state,"sentAt",now);RuntimeHealth.record(core.state,RuntimeHealth.Event.NETWORK_RESTORED);requireJournal("NETWORK_RESTORED");return false;
    default:return true;
   }
  }
@@ -115,6 +114,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   if(!projectBound()){stop("Η πολιτική ή ο σύνδεσμος έργου άλλαξε");return;}
   if(ViewHealth.driverGap(lastPulse,now)){resetReadTimers();invalidateActivity();if(core.runtime.phase()==RuntimeState.Phase.INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);}}lastPulse=now;
   if(!networkGate(now)||!hasBrowser())return;
+  if(evaluating()&&core.runtime.phase()==RuntimeState.Phase.INSPECT&&!networkAvailable()){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);invalidateActivity();return;}
   if(loading&&!recoveryGate(now))return;
   if(evaluating()){
    if(ViewHealth.readWatchdog(evaluatingSince,now)){
@@ -175,7 +175,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   });
  }
  public void recover(){
-  if(!core.settings.recover||!projectRouteAllowed()||core.runtime.handoff()!=0||core.state.optBoolean("recoveryGuard")||!core.nightRecovery.reload(core.state.optInt("count"),NightRecovery.STALE_MS,SystemClock.elapsedRealtime())){stop("Δεν επιβεβαιώθηκε ασφαλής ανάκτηση");return;}
+  if(!core.settings.recover||!dynamicHandoffAllowed()||!projectRouteAllowed()||core.runtime.handoff()!=0||core.state.optBoolean("recoveryGuard")||!core.nightRecovery.reload(core.state.optInt("count"),NightRecovery.STALE_MS,SystemClock.elapsedRealtime())){stop("Δεν επιβεβαιώθηκε ασφαλής ανάκτηση");return;}
   if(!prepareRecovery("NIGHT_TIMEOUT_RELOAD"))return;host.view().reload();
  }
  boolean prepareRecovery(String event){
@@ -237,11 +237,11 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   RuntimeHealth.record(core.state,RuntimeHealth.Event.RENDERER_LOSS);put(core.state,"lastRendererExit",detail.didCrash()?"CRASH":"KILLED");
   String restore=core.sessionRoute;boolean ack=false,ok=false;
   closeBrowser(true); // A dead view must never pass through normal stopLoading teardown.
-  if(running&&core.settings.recover&&projectBound()){
+  if(running&&core.settings.recover&&dynamicHandoffAllowed()){
    if(core.runtime.handoff()>=2&&core.state.optBoolean("handoffClickRequested")){
     navigation(oldUrl);String candidate=core.state.optString("handoffCandidate");
     if(running&&freshRolloverTarget(candidate)){restore=candidate;ack=true;core.inspectSerial++;if(core.runtime.phase()==RuntimeState.Phase.HANDOFF_FILL||core.runtime.phase()==RuntimeState.Phase.HANDOFF_ACK_INSPECT)move(RuntimeState.Phase.HANDOFF_ACK);core.handoff.resetEvidence();put(core.state,"handoffTarget","");put(core.state,"handoffReceiptVerified",false);ok=requireJournal("HANDOFF_RENDERER_RECOVERY");}
-   }else if(core.runtime.handoff()==0&&core.sessionRoute.equals(ClassicBrowser.conversationRoute(oldUrl)))ok=prepareRecovery("NIGHT_PROJECT_RENDERER_LOST");
+   }else if(core.runtime.handoff()==0&&core.sessionRoute.equals(ClassicBrowser.conversationRoute(oldUrl))&&(core.runtime.phase()==RuntimeState.Phase.MONITOR||core.runtime.phase()==RuntimeState.Phase.INSPECT||core.runtime.phase()==RuntimeState.Phase.AUTO_CLICK||core.runtime.phase()==RuntimeState.Phase.AUTO_FILL))ok=prepareRecovery("NIGHT_PROJECT_RENDERER_LOST");
   }
   if(!ok){stop("Τερματισμός renderer — χωρίς επανάληψη");return;}
   long delay=core.nightRecovery.deadRendererDelay(SystemClock.elapsedRealtime());put(core.state,"rendererRetryStreak",core.nightRecovery.deadRendererStreak());if(!requireJournal("RENDERER_RECREATE_WAIT"))return;
