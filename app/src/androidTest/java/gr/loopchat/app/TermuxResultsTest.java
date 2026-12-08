@@ -9,9 +9,24 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class TermuxResultsTest {
- Context c;String id="11111111-1111-1111-1111-111111111111";
- @Before public void setup(){c=InstrumentationRegistry.getInstrumentation().getTargetContext();c.getSharedPreferences("tb_actions_results_v1",Context.MODE_PRIVATE).edit().clear().commit();}
- @After public void cleanup(){c.getSharedPreferences("tb_actions_results_v1",Context.MODE_PRIVATE).edit().clear().commit();}
+ Context c,base;String ns;SharedPreferences isolated;java.util.Map<String,?> original;
+ String id="11111111-1111-1111-1111-111111111111";
+ @Before public void setup(){
+  base=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  original=base.getSharedPreferences("tb_actions_results_v1",Context.MODE_PRIVATE).getAll();
+  ns="__qa_termux_results_"+java.util.UUID.randomUUID();
+  isolated=base.getSharedPreferences(ns,Context.MODE_PRIVATE);
+  c=new ContextWrapper(base){
+   @Override public SharedPreferences getSharedPreferences(String name,int mode){
+    assertEquals("tb_actions_results_v1",name);return isolated;
+   }
+  };
+  assertTrue(isolated.getAll().isEmpty());
+ }
+ @After public void cleanup(){
+  if(base!=null&&ns!=null)assertTrue(base.deleteSharedPreferences(ns));
+  if(base!=null&&original!=null)assertEquals(original,base.getSharedPreferences("tb_actions_results_v1",Context.MODE_PRIVATE).getAll());
+ }
  Bundle result(int err,int exit){Bundle b=new Bundle();b.putInt("err",err);b.putInt("exitCode",exit);b.putString("stdout","TB_ACTION_OK");return b;}
  @Test public void outcomesAndMissingData(){assertEquals("SUCCESS",TermuxResults.state(result(-1,0)));assertEquals("FAILED",TermuxResults.state(result(-1,1)));assertEquals("ERROR",TermuxResults.state(result(1,0)));assertEquals("UNKNOWN",TermuxResults.state(new Bundle()));assertEquals("UNKNOWN",TermuxResults.state(null));}
  @Test public void batchAndStaleResults(){
