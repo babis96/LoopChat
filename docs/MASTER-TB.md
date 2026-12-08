@@ -19,3 +19,8 @@ Current milestone: 3.2 Core Extraction, stage A. Not certified and not a release
 
 ## QA
 Run 48097896124: fast regressions PASS (6043 driver checks, 75 classic browser, 81 project links, existing JS suites including 1000 synthetic cycles and 100 handoffs). Android compile FAIL: three legacy Termux/Native consumers of the former Activity-valued LoopService.owner. Fixed via evaluating() in the port; rerun required. No intermediate signed APK requested.
+
+Corrected stage A integration: d9243bdb419facc3625c1442eed1f5f11cdfff78, compile and fast regression run 48098356308: success. No production browser lifecycle change yet.
+
+## Stage B capability experiment
+LoopBrowserHost and LoopBrowserHostTest are an experimental, not-yet-wired ownership boundary. One application-context WebView, main-thread-only attach/detach, no new navigation policy, no synthetic visibility, no second production WebView. Offline fixture blocks all network loads and tests reads through attachment changes, actual emulator screen off, and a Settings Activity in the foreground. Timer counts/visibility are reported, not forced. No assertion of 8-hour operation or live ChatGPT compatibility. Android's documented application-context limitations and FGS/Doze restrictions remain relevant. Full integration is conditional on the emulator result and subsequent service ownership/lifecycle migration.
