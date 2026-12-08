@@ -9,6 +9,7 @@ interface LoopDriverPort {
  boolean hasWork();
  boolean active();
  void tick();
+ boolean pulse();
  void fault();
  void stop(String reason);
  void serviceStopped(int epoch);

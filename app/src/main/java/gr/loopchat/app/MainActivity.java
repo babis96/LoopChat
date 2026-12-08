@@ -30,12 +30,14 @@ public class MainActivity extends Activity {
  void put(JSONObject j,String k,Object v){try{j.put(k,v);}catch(Exception e){throw new IllegalStateException(e);}}
  Button btn(String t,LinearLayout row,Runnable f){Button b=new Button(this);b.setText(t);WorkbenchUi.button(b,false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(b,lp);b.setOnClickListener(v->f.run());return b;}
  LinearLayout row(){LinearLayout r=new LinearLayout(this);r.setOrientation(0);return r;}
+ final DriverPulse driverPulse=new DriverPulse();
  final LoopDriverPort driverPort=new LoopDriverPort(){
   public int epoch(){return MainActivity.this.epoch;}
   public boolean requested(){return backgroundRequested;}
   public boolean hasWork(){return serviceWork();}
   public boolean active(){return MainActivity.this.active();}
   public void tick(){driveTick();}
+  public boolean pulse(){return driverPulse.run(this);}
   public void fault(){driverFault();}
   public void stop(String reason){MainActivity.this.stop(reason);}
   public void serviceStopped(int epoch){MainActivity.this.serviceStopped(epoch);}
@@ -968,7 +970,7 @@ public class MainActivity extends Activity {
    else if(!evaluating()&&networkGate()&&recoveryGate()&&!maybeRecoverStale())tick();
   }
  }
- Runnable ticker=new Runnable(){public void run(){if(destroying||backgroundAllowed())return;try{driveTick();}catch(RuntimeException ex){driverFault();}h.removeCallbacks(this);if(!destroying&&!backgroundAllowed())h.postDelayed(this,driverInterval());}};
+ Runnable ticker=new Runnable(){public void run(){if(destroying||backgroundAllowed())return;driverPort.pulse();h.removeCallbacks(this);if(!destroying&&!backgroundAllowed())h.postDelayed(this,driverInterval());}};
  void restartLocalTicker(){h.removeCallbacks(ticker);if(!destroying&&!backgroundAllowed())h.post(ticker);}
  void serviceOwnsTicker(){h.removeCallbacks(ticker);}
  void resetActivityLane(){lastFullAt=-1;lastActivityAt=-1;activitySample=new JSONObject();}

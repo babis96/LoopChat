@@ -17,7 +17,7 @@ public class LoopService extends Service {
   LoopDriverPort a=owner.get();
   if(!lease.current(a,session)||!runningFor(session)){stopSelf();return;}
   if(!ensureLease(a))return;
-  try{a.tick();}catch(RuntimeException e){a.fault();if(!a.active()){stopSelf();return;}}
+  a.pulse();if(!lease.current(a,session)){stopSelf();return;}
   leaseHandler.removeCallbacks(this);
   if(lease.current(a,session)&&runningFor(session)){String message=a.notification();if(message!=null)updateNotice(message);leaseHandler.postDelayed(this,a.interval());}
  }};
