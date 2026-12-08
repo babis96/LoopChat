@@ -275,14 +275,7 @@ public class ScreenOffTest {
   final AtomicReference<EnduranceCollector> collector=new AtomicReference<>();
   final java.io.StringWriter evidence=new java.io.StringWriter();
   try{
-   // Avoid the Activity's initial real URL request during startup. The emulator
-   // must have no active network until its local interception is installed.
-   shell("svc wifi disable");shell("svc data disable");
-   android.net.ConnectivityManager cm=target.getSystemService(android.net.ConnectivityManager.class);
-   assertNotNull(cm);long offlineUntil=SystemClock.elapsedRealtime()+15000;
-   while(cm.getActiveNetwork()!=null&&SystemClock.elapsedRealtime()<offlineUntil)SystemClock.sleep(200);
-   assertNull("Startup isolation required",cm.getActiveNetwork());
-   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   try(ActivityScenario<MainActivity> scenario=launchRecoveryOffline()){
     scenario.onActivity(a->activity=a);
     android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE),prefs=activity.getPreferences(Context.MODE_PRIVATE);
     final String oldProject=projects.getString("current","LoopChat");
@@ -294,9 +287,17 @@ public class ScreenOffTest {
       activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.autoDeleteRetired.setChecked(false);activity.strict.setChecked(true);activity.autoRecover.setChecked(true);activity.autoRollover.setChecked(true);activity.durationMinutes=0;activity.maxSends=0;
       prefs.edit().putBoolean("qa_service_core",true).commit();installSupervisorFixture(url,page);
      });
-     shell("svc wifi enable");shell("svc data enable");
-     waitFor("Local page ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+     waitFor("Local page ready while isolated",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+     assertTrue("Startup still isolated",recoveryStartupOffline());
      assertEquals("true",eval("document.readyState==='complete' && window.qaEnduranceStage==='held' && window.qaSends===0"));
+     android.util.Log.i("LoopChatQA","ENDURANCE_STARTUP_ISOLATED_PASS");
+     restoreRecoveryRadios();
+     waitFor("Network available before starting smoke service",60000,()->{
+      android.net.ConnectivityManager cm=recoveryConnectivity();
+      android.net.Network n=cm.getActiveNetwork();
+      android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);
+      return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+     });
      ui(()->{activity.startSession(null);ServiceCoreDriver d=activity.ownedDriver;assertNotNull(d);driver.set(d);d.installOfflineFixtures(java.util.Map.of(url,page));});
      ServiceCoreDriver d=driver.get();
      waitFor("Owned service acquired",15000,()->d.backgroundAllowed()&&d.foreground()&&d.networkAvailable());
@@ -321,7 +322,7 @@ public class ScreenOffTest {
      ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});
     }
    }
-  }finally{shell("svc wifi enable");shell("svc data enable");}
+  }finally{restoreRecoveryRadios();}
  }
  private android.net.ConnectivityManager recoveryConnectivity(){
   android.net.ConnectivityManager cm=InstrumentationRegistry.getInstrumentation().getTargetContext().getSystemService(android.net.ConnectivityManager.class);

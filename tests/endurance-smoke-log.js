@@ -5,15 +5,20 @@ function smokeLog(verify, instrumentation, logcat) {
  if(summaries.length!==1||summaries[0]!=="1"||/FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|Process crashed/.test(instrumentation))throw Error("instrumentation not successful");
  const durations=[...instrumentation.matchAll(/^\s*Time: ((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,3})?)\s*$/gm)].map(m=>Number(m[1].replace(/,/g,"")));
  if(durations.length!==1||!Number.isFinite(durations[0])||durations[0]<60)throw Error("invalid instrumentation duration");
- const rows=[];let terminal=false,pid=null;
+ const rows=[];let terminal=false,pid=null,isolated=false;
  for(const line of logcat.split(/\r?\n/)){
   const m=/^\s*\d\d-\d\d\s+\d\d:\d\d:\d\d\.\d+\s+([1-9]\d*)\s+\d+\s+I\s+LoopChatQA:\s+(.*)$/.exec(line);
   if(!m)continue;
   const event=m[2];
-  if(event.startsWith("ENDURANCE_SMOKE_ROW")||event.startsWith("OWNED_ENDURANCE_SMOKE_PASS")){
+  if(event.startsWith("ENDURANCE_STARTUP_ISOLATED")||event.startsWith("ENDURANCE_SMOKE_ROW")||event.startsWith("OWNED_ENDURANCE_SMOKE_PASS")){
    if(pid!==null&&pid!==m[1])throw Error("changed native process");pid=m[1];
   }
+  if(event.startsWith("ENDURANCE_STARTUP_ISOLATED")){
+   if(isolated||rows.length||terminal||event!=="ENDURANCE_STARTUP_ISOLATED_PASS")throw Error("invalid startup isolation receipt");
+   isolated=true;continue;
+  }
   if(event.startsWith("ENDURANCE_SMOKE_ROW")){
+   if(!isolated)throw Error("row before startup isolation");
    if(!event.startsWith("ENDURANCE_SMOKE_ROW "))throw Error("malformed row");
    if(terminal)throw Error("row after terminal");
    rows.push(JSON.parse(event.slice("ENDURANCE_SMOKE_ROW ".length)));
@@ -35,7 +40,8 @@ function selfTest(verify){
   return {schema:1,scope:"offline-fixture",mode:"foreground-smoke",seq:i,event:i===0?"start":done?"finish":"sample",run:id(1),session:id(2),process:id(3),view:id(4),lease:id(5),route,elapsed:1000+elapsed,reads:Math.min(i,3),attempts,confirmed,clicks:attempts,_observedClicks:attempts?[id(7)]:[],manualRecoveries:0,wrongRoutes:0,duplicateClicks:0,failures:0,journalSession:id(2),journalRoute:route,journalAttempts:attempts,journalConfirmed:confirmed,interactive:true,foreground:true,leaseHeld:!done,active:!done,journalActive:!done,terminal:done?"COMPLETED":""};
  });
  const line=r=>prefix+"ENDURANCE_SMOKE_ROW "+JSON.stringify(r),last=prefix+"OWNED_ENDURANCE_SMOKE_PASS";
- const good=[...rows.map(line),last].join("\n");
+ const startup=prefix+"ENDURANCE_STARTUP_ISOLATED_PASS";
+ const good=[startup,...rows.map(line),last].join("\n");
  const actual=smokeLog(verify,t,good);if(actual.confirmed!==1||actual.elapsedMs!==75000)throw Error("positive");
  const bad=[[t,good.replace(last,"")],[t,good+"\n"+last],[t,good+"\n"+line(rows[4])],[t,good.replace(last,last+"_SUFFIX")],[t,good.replaceAll("I LoopChatQA:","I OtherTag:")],[t,good.replace(line(rows[2]),prefix+"ENDURANCE_SMOKE_ROW {")],[t,good.replace(line(rows[2]),"")],[t,good.replace(line(rows[2]),line({...rows[2],elapsed:1001}))],[t,good.replace(line(rows[1]),line({...rows[1],session:id(9)}))],["OK (2 tests)\n",good],[t+t,good],[t+"FAILURES!!!",good],[t+"INSTRUMENTATION_ABORTED",good],[t,good.replace(line(rows[4]),line({...rows[4],mode:"foreground"}))]];
  bad.push(
@@ -51,6 +57,13 @@ function selfTest(verify){
  );
  if(smokeLog(verify,t.replace("95.000","1,095.000"),good).confirmed!==1)throw Error("grouped duration");
  if(smokeLog(verify,t,good.replaceAll("  100  200 ","  100  201 ")).confirmed!==1)throw Error("different thread");
+ bad.push(
+ [t,good.replace(startup+"\n","")],
+ [t,good+"\n"+startup],
+ [t,good.replace(startup,startup+"_SUFFIX")],
+ [t,good.replace(startup+"\n","")+"\n"+startup],
+ [t,good.replace(startup,startup.replace("  100  200 ","  101  200 "))]
+ );
  let passed=0;
  for(const [instrumentation,logcat] of bad){let rejected=false;try{smokeLog(verify,instrumentation,logcat);}catch(e){rejected=true;}if(!rejected)throw Error("negative "+passed);passed++;}
  return {positive:3,negative:passed,total:passed+3};
