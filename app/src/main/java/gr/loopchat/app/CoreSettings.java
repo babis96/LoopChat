@@ -5,6 +5,7 @@ import org.json.JSONObject;
 final class CoreSettings {
  final int max,duration;
  final boolean strict,dynamic,rollover,recover,deleteRetired;
+ boolean attachProject;
  final ResourcePolicy.Profile profile;
  final ProjectPolicy policy;
  CoreSettings(int max,int duration,boolean strict,boolean dynamic,boolean rollover,boolean recover,boolean deleteRetired,ResourcePolicy.Profile profile,ProjectPolicy policy){
