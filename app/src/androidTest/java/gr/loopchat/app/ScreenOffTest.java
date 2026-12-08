@@ -212,6 +212,43 @@ public class ScreenOffTest {
   }
  }
 
+ @Test public void testOwnedCoreSurvivesTwoRendererDeaths()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   final String name="QA Owned Renderer "+SessionJournal.newId(),route="/c/qa-owned-repeat-renderer",url="https://chatgpt.com"+route;
+   final String page=FIXTURE.replace("data-chatgpt-selection-message-id='qa-first'","style='white-space:pre-wrap' data-chatgpt-selection-message-id='qa-first'").replace("TB_CONTINUE</p>","Result\nTB_NEXT_PROMPT_BEGIN\nVerify one task.\nTB_NEXT_PROMPT_END\nTB_CONTINUE</p>").replace("p.innerText='TB_COMPLETE';","p.innerText='Working';const b=document.createElement('button');b.setAttribute('data-testid','stop-button');b.innerText='Stop generating';document.body.appendChild(b);");
+   final String busyPage=FIXTURE.replace("qa-first","qa-next").replace("TB_CONTINUE</p>","Working</p>").replace("</body>","<button data-testid='stop-button'>Stop generating</button></body>");
+   android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE);
+   String oldProject=projects.getString("current","LoopChat");
+   android.content.SharedPreferences prefs=activity.getPreferences(Context.MODE_PRIVATE);
+   AtomicReference<ServiceCoreDriver> driver=new AtomicReference<>();
+   try{
+    ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();
+     assertTrue(ProjectNotes.createLinkedClassic(activity,name,url));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
+     activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.autoDeleteRetired.setChecked(false);activity.strict.setChecked(true);activity.autoRecover.setChecked(true);activity.autoRollover.setChecked(true);activity.durationMinutes=0;
+     installSupervisorFixture(url,page);
+    });
+    waitFor("Original view ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+    assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    ui(()->{prefs.edit().putBoolean("qa_service_core",true).commit();activity.startSession(null);ServiceCoreDriver d=activity.ownedDriver;assertNotNull(d);driver.set(d);d.installOfflineFixtures(java.util.Map.of(url,busyPage));});
+    ServiceCoreDriver d=driver.get();waitFor("Owned service acquired",15000,d::backgroundAllowed);
+    waitFor("One observed click and live response anchor",45000,()->d.active()&&d.core.state.optInt("count")==1&&"CLICK_OBSERVED".equals(d.core.state.optString("operationStage"))&&!d.core.state.optString("liveResponseTurn").isEmpty());
+    assertEquals("1",ownedEval(d,"window.qaSends"));
+    shell("svc wifi disable");shell("svc data disable");waitFor("Offline fixture",30000,()->!d.networkAvailable());
+    for(int i=1;i<=2;i++){
+     final int expected=i;AtomicReference<android.webkit.WebView> oldRef=new AtomicReference<>();ui(()->oldRef.set(d.host.view()));android.webkit.WebView old=oldRef.get();
+     ui(()->{android.webkit.WebViewRenderProcess process=old.getWebViewRenderProcess();assertNotNull(process);assertTrue(process.terminate());});
+     waitFor("Replacement renderer "+i,35000,()->d.hasBrowser()&&d.host.view()!=old&&d.active()&&RuntimeHealth.count(d.core.state,RuntimeHealth.Event.RENDERER_LOSS)==expected&&d.core.state.optBoolean("recoveryGuard"));
+     ui(()->{assertEquals(1,d.core.state.optInt("count"));assertEquals(0,d.core.state.optInt("confirmed"));assertFalse(d.core.state.optString("liveResponseTurn").isEmpty());assertEquals(expected,RuntimeHealth.count(d.core.state,RuntimeHealth.Event.RENDERER_LOSS));});
+     waitFor("Offline replacement route "+i,30000,()->d.hasBrowser()&&url.equals(d.url())&&d.host.view().getProgress()==100);
+     assertEquals("0",ownedEval(d,"window.qaSends"));
+    }
+    shell("svc wifi enable");shell("svc data enable");waitFor("Network restored",45000,d::networkAvailable);
+    ui(()->{assertTrue(d.active());assertTrue(d.journal.history().contains("RENDERER_RECREATE_WAIT"));assertEquals(1,d.core.state.optInt("count"));d.stop("QA ended");});
+    android.util.Log.i("LoopChatQA","PRODUCTION_SERVICE_CORE_REPEATED_RENDERER_PASS");
+   }finally{ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});shell("svc wifi enable");shell("svc data enable");}
+  }
+ }
  @Test public void testLinkedSessionSurvivesTwoRendererDeathsWithoutReplay()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);
