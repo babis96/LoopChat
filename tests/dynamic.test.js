@@ -179,7 +179,7 @@ console.log(n+' dynamic assertions including repeated renderer recovery PASS');
    ctx.document={querySelectorAll:q=>q==='nav a[href],aside a[href]'?anchors:q==='[role="status"],[role="alert"]'?(hasReceipt?[receipt]:[]):q==='[role="alertdialog"],[role="dialog"]'?(dialogOpen?[dialog]:[]):[]};
    ctx.location={href:'https://chatgpt.com'+next};
    ctx.getComputedStyle=()=>({visibility:'visible'});
-   ctx.window={__loopchatCleanup:{oldRoute:old,newRoute:next,stage:'clicked',started:Date.now(),before:new Set(priorReceipt?['Chat deleted']:[])}};
+   ctx.window={performance:{timeOrigin:123},__loopchatCleanup:{oldRoute:old,newRoute:next,document:'123',stage:'clicked',started:Date.now(),before:new Set(priorReceipt?['Chat deleted']:[])}};
    return ctx.cleanupStep('command').status;
   }
   eq(receiptCase([]),'deleted');
@@ -192,4 +192,30 @@ console.log(n+' dynamic assertions including repeated renderer recovery PASS');
   eq(receiptCase([],true,false,true),'wait');
   delete ctx.document;delete ctx.location;delete ctx.getComputedStyle;delete ctx.window;
   console.log('8 cleanup absence/receipt assertions PASS');
+ }
+
+ // Aborting a stale transaction must never click controls on another route/document.
+ {
+  function abortCase(route,stamp,stage,operation){
+   let clicks=0;
+   const button={isConnected:true,disabled:false,getClientRects:()=>[{}],getAttribute:k=>k==='aria-expanded'?'true':null,click:()=>clicks++};
+   const cancel={isConnected:true,disabled:false,innerText:'Cancel',getClientRects:()=>[{}],getAttribute:()=>null,click:()=>clicks++};
+   const dialog={isConnected:true,disabled:false,innerText:'Delete Old conversation?',getClientRects:()=>[{}],getAttribute:()=>null,querySelectorAll:()=>[cancel]};
+   ctx.document={querySelectorAll:q=>q==='[role="alertdialog"],[role="dialog"]'&&stage==='dialog'?[dialog]:[]};
+   ctx.location={href:'https://chatgpt.com'+route};ctx.getComputedStyle=()=>({visibility:'visible'});
+   ctx.window={performance:{timeOrigin:stamp},__loopchatCleanup:{newRoute:'/c/new',document:'123',stage,button,title:'Old conversation',started:Date.now()}};
+   if(operation==='step')ctx.cleanupStep('command');else ctx.cleanupAbort();
+   eq(ctx.window.__loopchatCleanup,null);
+   return clicks;
+  }
+  eq(abortCase('/c/new',123,'menu','abort'),1);
+  eq(abortCase('/c/new',123,'dialog','abort'),1);
+  eq(abortCase('/c/other',123,'menu','abort'),0);
+  eq(abortCase('/c/new',456,'menu','abort'),0);
+  eq(abortCase('/c/other',123,'dialog','abort'),0);
+  eq(abortCase('/c/new',456,'dialog','abort'),0);
+  eq(abortCase('/c/other',123,'menu','step'),0);
+  eq(abortCase('/c/new',456,'dialog','step'),0);
+  delete ctx.document;delete ctx.location;delete ctx.getComputedStyle;delete ctx.window;
+  console.log('16 cleanup abort identity assertions PASS');
  }
