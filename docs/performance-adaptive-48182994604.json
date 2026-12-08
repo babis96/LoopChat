@@ -1,0 +1,1468 @@
+{
+  "workflowRun": 48182994604,
+  "job": 147890614261,
+  "expected": {
+    "commit": "794869608eb565005a8bb45ec6f784fec7eea093",
+    "baselineBlob": "6585685438ae5fe9c41bc60b531d7b8b14c76136",
+    "currentBlob": "e77e7406fe5965a59a14dc37440dc60375580b39"
+  },
+  "instrumentation": "Time: 62.573\nOK (1 test)",
+  "nativeLog": "12-08 23:08:16.769  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 0 {\"schema\":2,\"method\":\"bounded-batches-v2\",\"scope\":\"offline-emulator\",\"run\":\"8850332d-0c36-4c62-aad1-1074f0e30562\",\"environment\":{\"commit\":\"794869608eb565005a8bb45ec6f784fec7eea093\",\"baselineBlob\":\"6585685438ae5fe9c41bc60b531d7b8b14c76136\",\"currentBlob\":\"e77e7406fe5965a59a14dc37440dc60375580b39\",\"api\":34,\"model\":\"sdk_gphone64_x86_64\",\"fingerprint\":\"google\\/sdk_gphone64_x86_64\\/emu64xa:14\\/UE1A.230829.050\\/12077443:userdebug\\/dev-keys\",\"webview\":\"113.0.5672.136\",\"abi\":\"x86_64\",\"interactive\":true,\"foreground\":true,\"charging\":true,\"thermal\":0,\"totalRamKiB\":2534552,\"clockResolutionMs\":0.09999999999854481},\"sends\":0,\"externalRequests\":0,\"warmups\":3,\"cases\":[{\"articles\":200,\"baselineMatches\":100,\"b\n12-08 23:08:16.770  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 1 usy\":true,\"calibration\":{\"full\":[{\"calls\":1,\"totalMs\":7.700000000004366},{\"calls\":2,\"totalMs\":45.099999999998545}],\"light\":[{\"calls\":1,\"totalMs\":0},{\"calls\":2,\"totalMs\":0.09999999999854481},{\"calls\":4,\"totalMs\":0.19999999999708962},{\"calls\":8,\"totalMs\":0.20000000000436557},{\"calls\":16,\"totalMs\":0.4000000000014552},{\"calls\":32,\"totalMs\":0.8000000000029104},{\"calls\":64,\"totalMs\":5.099999999998545},{\"calls\":128,\"totalMs\":3.5},{\"calls\":256,\"totalMs\":31.799999999995634}],\"old\":[{\"calls\":1,\"totalMs\":101.59999999999854}]},\"currentMatches\":100,\"lightValid\":true,\"pairs\":100,\"rounds\":[{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":58.900000000001455}],\"totalMs\":58.900000000001455},\"light\":{\"calls\n12-08 23:08:16.770  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 2 \":256,\"segments\":[{\"calls\":256,\"totalMs\":6.599999999998545}],\"totalMs\":6.599999999998545},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":84.30000000000291}],\"totalMs\":84.30000000000291},\"order\":\"old-full-light\",\"seq\":0},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":56.80000000000291}],\"totalMs\":56.80000000000291},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":6.900000000001455}],\"totalMs\":6.900000000001455},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":33.400000000001455}],\"totalMs\":33.400000000001455},\"order\":\"full-old-light\",\"seq\":1},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":9.099999999998545}],\"totalMs\":9.099999999998545},\"light\":{\"calls\":256,\"segments\":[{\"\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 3 calls\":256,\"totalMs\":11}],\"totalMs\":11},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":43.69999999999709}],\"totalMs\":43.69999999999709},\"order\":\"old-full-light\",\"seq\":2},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":8.400000000001455}],\"totalMs\":8.400000000001455},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":6.700000000004366}],\"totalMs\":6.700000000004366},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":42.099999999998545}],\"totalMs\":42.099999999998545},\"order\":\"full-old-light\",\"seq\":3},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":33.80000000000291}],\"totalMs\":33.80000000000291},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":13.700000000004366}],\"totalMs\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 4 \":13.700000000004366},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":43.19999999999709}],\"totalMs\":43.19999999999709},\"order\":\"old-full-light\",\"seq\":4},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":18.099999999998545}],\"totalMs\":18.099999999998545},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":15.400000000001455}],\"totalMs\":15.400000000001455},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":54.099999999998545}],\"totalMs\":54.099999999998545},\"order\":\"full-old-light\",\"seq\":5},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":7.900000000001455}],\"totalMs\":7.900000000001455},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":10}],\"totalMs\":10},\"old\":{\"calls\":1,\"segmen\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 5 ts\":[{\"calls\":1,\"totalMs\":62.19999999999709}],\"totalMs\":62.19999999999709},\"order\":\"old-full-light\",\"seq\":6},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":12.599999999998545}],\"totalMs\":12.599999999998545},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":7.69999999999709}],\"totalMs\":7.69999999999709},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":38.30000000000291}],\"totalMs\":38.30000000000291},\"order\":\"full-old-light\",\"seq\":7},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":25.69999999999709}],\"totalMs\":25.69999999999709},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":24.599999999998545}],\"totalMs\":24.599999999998545},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"tot\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 6 alMs\":40}],\"totalMs\":40},\"order\":\"old-full-light\",\"seq\":8}]},{\"articles\":1000,\"baselineMatches\":500,\"busy\":true,\"calibration\":{\"full\":[{\"calls\":1,\"totalMs\":18.89999999999418},{\"calls\":2,\"totalMs\":36.299999999995634}],\"light\":[{\"calls\":1,\"totalMs\":0.19999999999708962},{\"calls\":2,\"totalMs\":0.19999999999708962},{\"calls\":4,\"totalMs\":0.4000000000014552},{\"calls\":8,\"totalMs\":0.8000000000029104},{\"calls\":16,\"totalMs\":2},{\"calls\":32,\"totalMs\":3.1999999999970896},{\"calls\":64,\"totalMs\":8.700000000004366},{\"calls\":128,\"totalMs\":11.700000000004366},{\"calls\":256,\"totalMs\":29.099999999998545}],\"old\":[{\"calls\":1,\"totalMs\":898.2000000000044}]},\"currentMatches\":500,\"lightValid\":true,\"pairs\":500,\"rounds\":[{\"f\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 7 ull\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":51.799999999995634}],\"totalMs\":51.799999999995634},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":24.900000000001455}],\"totalMs\":24.900000000001455},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":970.4000000000015}],\"totalMs\":970.4000000000015},\"order\":\"old-full-light\",\"seq\":0},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":35}],\"totalMs\":35},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":24.30000000000291}],\"totalMs\":24.30000000000291},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":942.9000000000015}],\"totalMs\":942.9000000000015},\"order\":\"full-old-light\",\"seq\":1},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\"\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 8 :44.099999999998545}],\"totalMs\":44.099999999998545},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":23.099999999998545}],\"totalMs\":23.099999999998545},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":1130.5999999999985}],\"totalMs\":1130.5999999999985},\"order\":\"old-full-light\",\"seq\":2},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":46.69999999999709}],\"totalMs\":46.69999999999709},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":49.80000000000291}],\"totalMs\":49.80000000000291},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":881.9000000000015}],\"totalMs\":881.9000000000015},\"order\":\"full-old-light\",\"seq\":3},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":43.300000000002\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 9 91}],\"totalMs\":43.30000000000291},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":23}],\"totalMs\":23},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":917.9000000000015}],\"totalMs\":917.9000000000015},\"order\":\"old-full-light\",\"seq\":4},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":43.5}],\"totalMs\":43.5},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":28.099999999998545}],\"totalMs\":28.099999999998545},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":893.5}],\"totalMs\":893.5},\"order\":\"full-old-light\",\"seq\":5},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":48}],\"totalMs\":48},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":21.69999999999709}],\"totalMs\":21.6999999\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 10 9999709},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":783.0999999999985}],\"totalMs\":783.0999999999985},\"order\":\"old-full-light\",\"seq\":6},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":35.30000000000291}],\"totalMs\":35.30000000000291},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":24}],\"totalMs\":24},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":751.0999999999985}],\"totalMs\":751.0999999999985},\"order\":\"full-old-light\",\"seq\":7},{\"full\":{\"calls\":2,\"segments\":[{\"calls\":2,\"totalMs\":48.5}],\"totalMs\":48.5},\"light\":{\"calls\":256,\"segments\":[{\"calls\":256,\"totalMs\":22.799999999995634}],\"totalMs\":22.799999999995634},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":764.5}],\"totalMs\"\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 11 :764.5},\"order\":\"old-full-light\",\"seq\":8}]},{\"articles\":2000,\"baselineMatches\":1000,\"busy\":true,\"calibration\":{\"full\":[{\"calls\":1,\"totalMs\":38.60000000000582}],\"light\":[{\"calls\":1,\"totalMs\":0.20000000001164153},{\"calls\":2,\"totalMs\":0.5},{\"calls\":4,\"totalMs\":0.6999999999970896},{\"calls\":8,\"totalMs\":1.4000000000087311},{\"calls\":16,\"totalMs\":2.8000000000029104},{\"calls\":32,\"totalMs\":5.599999999991269},{\"calls\":64,\"totalMs\":11.39999999999418},{\"calls\":128,\"totalMs\":26.70000000001164}],\"old\":[{\"calls\":1,\"totalMs\":3002.899999999994}]},\"currentMatches\":1000,\"lightValid\":true,\"pairs\":1000,\"rounds\":[{\"full\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":38.80000000000291}],\"totalMs\":38.80000000000291},\"\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 12 light\":{\"calls\":128,\"segments\":[{\"calls\":128,\"totalMs\":23.40000000000873}],\"totalMs\":23.40000000000873},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":2978.2999999999884}],\"totalMs\":2978.2999999999884},\"order\":\"old-full-light\",\"seq\":0},{\"full\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":34.90000000000873}],\"totalMs\":34.90000000000873},\"light\":{\"calls\":128,\"segments\":[{\"calls\":128,\"totalMs\":23.90000000000873}],\"totalMs\":23.90000000000873},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":3013.199999999997}],\"totalMs\":3013.199999999997},\"order\":\"full-old-light\",\"seq\":1},{\"full\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":43.09999999999127}],\"totalMs\":43.09999999999127},\"light\":{\"calls\":128,\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 13 \"segments\":[{\"calls\":128,\"totalMs\":23.19999999999709}],\"totalMs\":23.19999999999709},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":2990.800000000003}],\"totalMs\":2990.800000000003},\"order\":\"old-full-light\",\"seq\":2},{\"full\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":37.19999999999709}],\"totalMs\":37.19999999999709},\"light\":{\"calls\":128,\"segments\":[{\"calls\":128,\"totalMs\":23.19999999999709}],\"totalMs\":23.19999999999709},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":2992.899999999994}],\"totalMs\":2992.899999999994},\"order\":\"full-old-light\",\"seq\":3},{\"full\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":38.89999999999418}],\"totalMs\":38.89999999999418},\"light\":{\"calls\":128,\"segments\":[{\"calls\":1\n12-08 23:08:16.771  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 14 28,\"totalMs\":23.10000000000582}],\"totalMs\":23.10000000000582},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":3055.4000000000087}],\"totalMs\":3055.4000000000087},\"order\":\"old-full-light\",\"seq\":4},{\"full\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":38.80000000000291}],\"totalMs\":38.80000000000291},\"light\":{\"calls\":128,\"segments\":[{\"calls\":128,\"totalMs\":24.10000000000582}],\"totalMs\":24.10000000000582},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":2953.399999999994}],\"totalMs\":2953.399999999994},\"order\":\"full-old-light\",\"seq\":5},{\"full\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":39.69999999999709}],\"totalMs\":39.69999999999709},\"light\":{\"calls\":128,\"segments\":[{\"calls\":128,\"totalMs\":23.1999\n12-08 23:08:16.772  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 15 9999999709}],\"totalMs\":23.19999999999709},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":2946.5}],\"totalMs\":2946.5},\"order\":\"old-full-light\",\"seq\":6},{\"full\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":46}],\"totalMs\":46},\"light\":{\"calls\":128,\"segments\":[{\"calls\":128,\"totalMs\":23.5}],\"totalMs\":23.5},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":2926.2000000000116}],\"totalMs\":2926.2000000000116},\"order\":\"full-old-light\",\"seq\":7},{\"full\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":40.19999999999709}],\"totalMs\":40.19999999999709},\"light\":{\"calls\":128,\"segments\":[{\"calls\":128,\"totalMs\":22.60000000000582}],\"totalMs\":22.60000000000582},\"old\":{\"calls\":1,\"segments\":[{\"calls\":1,\"totalMs\":2933.3\n12-08 23:08:16.772  3381  3547 I LoopChatQA: PERFORMANCE_CHUNK 16 00000000003}],\"totalMs\":2933.300000000003},\"order\":\"old-full-light\",\"seq\":8}]}],\"resources\":{\"pid\":3381,\"samples\":[{\"phase\":\"before\",\"pid\":3381,\"pssKiB\":89767,\"elapsedMs\":48659,\"cpuMs\":1376},{\"phase\":\"active\",\"pid\":3381,\"pssKiB\":87067,\"elapsedMs\":64490,\"cpuMs\":1820},{\"phase\":\"after\",\"pid\":3381,\"pssKiB\":87924,\"elapsedMs\":105179,\"cpuMs\":2589}]}}\n12-08 23:08:16.772  3381  3547 I LoopChatQA: PERFORMANCE_REPORT_PASS 8850332d-0c36-4c62-aad1-1074f0e30562 17",
+  "report": {
+    "schema": 2,
+    "method": "bounded-batches-v2",
+    "scope": "offline-emulator",
+    "run": "8850332d-0c36-4c62-aad1-1074f0e30562",
+    "environment": {
+      "commit": "794869608eb565005a8bb45ec6f784fec7eea093",
+      "baselineBlob": "6585685438ae5fe9c41bc60b531d7b8b14c76136",
+      "currentBlob": "e77e7406fe5965a59a14dc37440dc60375580b39",
+      "api": 34,
+      "model": "sdk_gphone64_x86_64",
+      "fingerprint": "google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys",
+      "webview": "113.0.5672.136",
+      "abi": "x86_64",
+      "interactive": true,
+      "foreground": true,
+      "charging": true,
+      "thermal": 0,
+      "totalRamKiB": 2534552,
+      "clockResolutionMs": 0.09999999999854481
+    },
+    "sends": 0,
+    "externalRequests": 0,
+    "warmups": 3,
+    "cases": [
+      {
+        "articles": 200,
+        "baselineMatches": 100,
+        "busy": true,
+        "calibration": {
+          "full": [
+            {
+              "calls": 1,
+              "totalMs": 7.700000000004366
+            },
+            {
+              "calls": 2,
+              "totalMs": 45.099999999998545
+            }
+          ],
+          "light": [
+            {
+              "calls": 1,
+              "totalMs": 0
+            },
+            {
+              "calls": 2,
+              "totalMs": 0.09999999999854481
+            },
+            {
+              "calls": 4,
+              "totalMs": 0.19999999999708962
+            },
+            {
+              "calls": 8,
+              "totalMs": 0.20000000000436557
+            },
+            {
+              "calls": 16,
+              "totalMs": 0.4000000000014552
+            },
+            {
+              "calls": 32,
+              "totalMs": 0.8000000000029104
+            },
+            {
+              "calls": 64,
+              "totalMs": 5.099999999998545
+            },
+            {
+              "calls": 128,
+              "totalMs": 3.5
+            },
+            {
+              "calls": 256,
+              "totalMs": 31.799999999995634
+            }
+          ],
+          "old": [
+            {
+              "calls": 1,
+              "totalMs": 101.59999999999854
+            }
+          ]
+        },
+        "currentMatches": 100,
+        "lightValid": true,
+        "pairs": 100,
+        "rounds": [
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 58.900000000001455
+                }
+              ],
+              "totalMs": 58.900000000001455
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 6.599999999998545
+                }
+              ],
+              "totalMs": 6.599999999998545
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 84.30000000000291
+                }
+              ],
+              "totalMs": 84.30000000000291
+            },
+            "order": "old-full-light",
+            "seq": 0
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 56.80000000000291
+                }
+              ],
+              "totalMs": 56.80000000000291
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 6.900000000001455
+                }
+              ],
+              "totalMs": 6.900000000001455
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 33.400000000001455
+                }
+              ],
+              "totalMs": 33.400000000001455
+            },
+            "order": "full-old-light",
+            "seq": 1
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 9.099999999998545
+                }
+              ],
+              "totalMs": 9.099999999998545
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 11
+                }
+              ],
+              "totalMs": 11
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 43.69999999999709
+                }
+              ],
+              "totalMs": 43.69999999999709
+            },
+            "order": "old-full-light",
+            "seq": 2
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 8.400000000001455
+                }
+              ],
+              "totalMs": 8.400000000001455
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 6.700000000004366
+                }
+              ],
+              "totalMs": 6.700000000004366
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 42.099999999998545
+                }
+              ],
+              "totalMs": 42.099999999998545
+            },
+            "order": "full-old-light",
+            "seq": 3
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 33.80000000000291
+                }
+              ],
+              "totalMs": 33.80000000000291
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 13.700000000004366
+                }
+              ],
+              "totalMs": 13.700000000004366
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 43.19999999999709
+                }
+              ],
+              "totalMs": 43.19999999999709
+            },
+            "order": "old-full-light",
+            "seq": 4
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 18.099999999998545
+                }
+              ],
+              "totalMs": 18.099999999998545
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 15.400000000001455
+                }
+              ],
+              "totalMs": 15.400000000001455
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 54.099999999998545
+                }
+              ],
+              "totalMs": 54.099999999998545
+            },
+            "order": "full-old-light",
+            "seq": 5
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 7.900000000001455
+                }
+              ],
+              "totalMs": 7.900000000001455
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 10
+                }
+              ],
+              "totalMs": 10
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 62.19999999999709
+                }
+              ],
+              "totalMs": 62.19999999999709
+            },
+            "order": "old-full-light",
+            "seq": 6
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 12.599999999998545
+                }
+              ],
+              "totalMs": 12.599999999998545
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 7.69999999999709
+                }
+              ],
+              "totalMs": 7.69999999999709
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 38.30000000000291
+                }
+              ],
+              "totalMs": 38.30000000000291
+            },
+            "order": "full-old-light",
+            "seq": 7
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 25.69999999999709
+                }
+              ],
+              "totalMs": 25.69999999999709
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 24.599999999998545
+                }
+              ],
+              "totalMs": 24.599999999998545
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 40
+                }
+              ],
+              "totalMs": 40
+            },
+            "order": "old-full-light",
+            "seq": 8
+          }
+        ]
+      },
+      {
+        "articles": 1000,
+        "baselineMatches": 500,
+        "busy": true,
+        "calibration": {
+          "full": [
+            {
+              "calls": 1,
+              "totalMs": 18.89999999999418
+            },
+            {
+              "calls": 2,
+              "totalMs": 36.299999999995634
+            }
+          ],
+          "light": [
+            {
+              "calls": 1,
+              "totalMs": 0.19999999999708962
+            },
+            {
+              "calls": 2,
+              "totalMs": 0.19999999999708962
+            },
+            {
+              "calls": 4,
+              "totalMs": 0.4000000000014552
+            },
+            {
+              "calls": 8,
+              "totalMs": 0.8000000000029104
+            },
+            {
+              "calls": 16,
+              "totalMs": 2
+            },
+            {
+              "calls": 32,
+              "totalMs": 3.1999999999970896
+            },
+            {
+              "calls": 64,
+              "totalMs": 8.700000000004366
+            },
+            {
+              "calls": 128,
+              "totalMs": 11.700000000004366
+            },
+            {
+              "calls": 256,
+              "totalMs": 29.099999999998545
+            }
+          ],
+          "old": [
+            {
+              "calls": 1,
+              "totalMs": 898.2000000000044
+            }
+          ]
+        },
+        "currentMatches": 500,
+        "lightValid": true,
+        "pairs": 500,
+        "rounds": [
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 51.799999999995634
+                }
+              ],
+              "totalMs": 51.799999999995634
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 24.900000000001455
+                }
+              ],
+              "totalMs": 24.900000000001455
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 970.4000000000015
+                }
+              ],
+              "totalMs": 970.4000000000015
+            },
+            "order": "old-full-light",
+            "seq": 0
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 35
+                }
+              ],
+              "totalMs": 35
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 24.30000000000291
+                }
+              ],
+              "totalMs": 24.30000000000291
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 942.9000000000015
+                }
+              ],
+              "totalMs": 942.9000000000015
+            },
+            "order": "full-old-light",
+            "seq": 1
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 44.099999999998545
+                }
+              ],
+              "totalMs": 44.099999999998545
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 23.099999999998545
+                }
+              ],
+              "totalMs": 23.099999999998545
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 1130.5999999999985
+                }
+              ],
+              "totalMs": 1130.5999999999985
+            },
+            "order": "old-full-light",
+            "seq": 2
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 46.69999999999709
+                }
+              ],
+              "totalMs": 46.69999999999709
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 49.80000000000291
+                }
+              ],
+              "totalMs": 49.80000000000291
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 881.9000000000015
+                }
+              ],
+              "totalMs": 881.9000000000015
+            },
+            "order": "full-old-light",
+            "seq": 3
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 43.30000000000291
+                }
+              ],
+              "totalMs": 43.30000000000291
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 23
+                }
+              ],
+              "totalMs": 23
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 917.9000000000015
+                }
+              ],
+              "totalMs": 917.9000000000015
+            },
+            "order": "old-full-light",
+            "seq": 4
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 43.5
+                }
+              ],
+              "totalMs": 43.5
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 28.099999999998545
+                }
+              ],
+              "totalMs": 28.099999999998545
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 893.5
+                }
+              ],
+              "totalMs": 893.5
+            },
+            "order": "full-old-light",
+            "seq": 5
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 48
+                }
+              ],
+              "totalMs": 48
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 21.69999999999709
+                }
+              ],
+              "totalMs": 21.69999999999709
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 783.0999999999985
+                }
+              ],
+              "totalMs": 783.0999999999985
+            },
+            "order": "old-full-light",
+            "seq": 6
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 35.30000000000291
+                }
+              ],
+              "totalMs": 35.30000000000291
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 24
+                }
+              ],
+              "totalMs": 24
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 751.0999999999985
+                }
+              ],
+              "totalMs": 751.0999999999985
+            },
+            "order": "full-old-light",
+            "seq": 7
+          },
+          {
+            "full": {
+              "calls": 2,
+              "segments": [
+                {
+                  "calls": 2,
+                  "totalMs": 48.5
+                }
+              ],
+              "totalMs": 48.5
+            },
+            "light": {
+              "calls": 256,
+              "segments": [
+                {
+                  "calls": 256,
+                  "totalMs": 22.799999999995634
+                }
+              ],
+              "totalMs": 22.799999999995634
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 764.5
+                }
+              ],
+              "totalMs": 764.5
+            },
+            "order": "old-full-light",
+            "seq": 8
+          }
+        ]
+      },
+      {
+        "articles": 2000,
+        "baselineMatches": 1000,
+        "busy": true,
+        "calibration": {
+          "full": [
+            {
+              "calls": 1,
+              "totalMs": 38.60000000000582
+            }
+          ],
+          "light": [
+            {
+              "calls": 1,
+              "totalMs": 0.20000000001164153
+            },
+            {
+              "calls": 2,
+              "totalMs": 0.5
+            },
+            {
+              "calls": 4,
+              "totalMs": 0.6999999999970896
+            },
+            {
+              "calls": 8,
+              "totalMs": 1.4000000000087311
+            },
+            {
+              "calls": 16,
+              "totalMs": 2.8000000000029104
+            },
+            {
+              "calls": 32,
+              "totalMs": 5.599999999991269
+            },
+            {
+              "calls": 64,
+              "totalMs": 11.39999999999418
+            },
+            {
+              "calls": 128,
+              "totalMs": 26.70000000001164
+            }
+          ],
+          "old": [
+            {
+              "calls": 1,
+              "totalMs": 3002.899999999994
+            }
+          ]
+        },
+        "currentMatches": 1000,
+        "lightValid": true,
+        "pairs": 1000,
+        "rounds": [
+          {
+            "full": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 38.80000000000291
+                }
+              ],
+              "totalMs": 38.80000000000291
+            },
+            "light": {
+              "calls": 128,
+              "segments": [
+                {
+                  "calls": 128,
+                  "totalMs": 23.40000000000873
+                }
+              ],
+              "totalMs": 23.40000000000873
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 2978.2999999999884
+                }
+              ],
+              "totalMs": 2978.2999999999884
+            },
+            "order": "old-full-light",
+            "seq": 0
+          },
+          {
+            "full": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 34.90000000000873
+                }
+              ],
+              "totalMs": 34.90000000000873
+            },
+            "light": {
+              "calls": 128,
+              "segments": [
+                {
+                  "calls": 128,
+                  "totalMs": 23.90000000000873
+                }
+              ],
+              "totalMs": 23.90000000000873
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 3013.199999999997
+                }
+              ],
+              "totalMs": 3013.199999999997
+            },
+            "order": "full-old-light",
+            "seq": 1
+          },
+          {
+            "full": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 43.09999999999127
+                }
+              ],
+              "totalMs": 43.09999999999127
+            },
+            "light": {
+              "calls": 128,
+              "segments": [
+                {
+                  "calls": 128,
+                  "totalMs": 23.19999999999709
+                }
+              ],
+              "totalMs": 23.19999999999709
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 2990.800000000003
+                }
+              ],
+              "totalMs": 2990.800000000003
+            },
+            "order": "old-full-light",
+            "seq": 2
+          },
+          {
+            "full": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 37.19999999999709
+                }
+              ],
+              "totalMs": 37.19999999999709
+            },
+            "light": {
+              "calls": 128,
+              "segments": [
+                {
+                  "calls": 128,
+                  "totalMs": 23.19999999999709
+                }
+              ],
+              "totalMs": 23.19999999999709
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 2992.899999999994
+                }
+              ],
+              "totalMs": 2992.899999999994
+            },
+            "order": "full-old-light",
+            "seq": 3
+          },
+          {
+            "full": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 38.89999999999418
+                }
+              ],
+              "totalMs": 38.89999999999418
+            },
+            "light": {
+              "calls": 128,
+              "segments": [
+                {
+                  "calls": 128,
+                  "totalMs": 23.10000000000582
+                }
+              ],
+              "totalMs": 23.10000000000582
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 3055.4000000000087
+                }
+              ],
+              "totalMs": 3055.4000000000087
+            },
+            "order": "old-full-light",
+            "seq": 4
+          },
+          {
+            "full": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 38.80000000000291
+                }
+              ],
+              "totalMs": 38.80000000000291
+            },
+            "light": {
+              "calls": 128,
+              "segments": [
+                {
+                  "calls": 128,
+                  "totalMs": 24.10000000000582
+                }
+              ],
+              "totalMs": 24.10000000000582
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 2953.399999999994
+                }
+              ],
+              "totalMs": 2953.399999999994
+            },
+            "order": "full-old-light",
+            "seq": 5
+          },
+          {
+            "full": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 39.69999999999709
+                }
+              ],
+              "totalMs": 39.69999999999709
+            },
+            "light": {
+              "calls": 128,
+              "segments": [
+                {
+                  "calls": 128,
+                  "totalMs": 23.19999999999709
+                }
+              ],
+              "totalMs": 23.19999999999709
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 2946.5
+                }
+              ],
+              "totalMs": 2946.5
+            },
+            "order": "old-full-light",
+            "seq": 6
+          },
+          {
+            "full": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 46
+                }
+              ],
+              "totalMs": 46
+            },
+            "light": {
+              "calls": 128,
+              "segments": [
+                {
+                  "calls": 128,
+                  "totalMs": 23.5
+                }
+              ],
+              "totalMs": 23.5
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 2926.2000000000116
+                }
+              ],
+              "totalMs": 2926.2000000000116
+            },
+            "order": "full-old-light",
+            "seq": 7
+          },
+          {
+            "full": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 40.19999999999709
+                }
+              ],
+              "totalMs": 40.19999999999709
+            },
+            "light": {
+              "calls": 128,
+              "segments": [
+                {
+                  "calls": 128,
+                  "totalMs": 22.60000000000582
+                }
+              ],
+              "totalMs": 22.60000000000582
+            },
+            "old": {
+              "calls": 1,
+              "segments": [
+                {
+                  "calls": 1,
+                  "totalMs": 2933.300000000003
+                }
+              ],
+              "totalMs": 2933.300000000003
+            },
+            "order": "old-full-light",
+            "seq": 8
+          }
+        ]
+      }
+    ],
+    "resources": {
+      "pid": 3381,
+      "samples": [
+        {
+          "phase": "before",
+          "pid": 3381,
+          "pssKiB": 89767,
+          "elapsedMs": 48659,
+          "cpuMs": 1376
+        },
+        {
+          "phase": "active",
+          "pid": 3381,
+          "pssKiB": 87067,
+          "elapsedMs": 64490,
+          "cpuMs": 1820
+        },
+        {
+          "phase": "after",
+          "pid": 3381,
+          "pssKiB": 87924,
+          "elapsedMs": 105179,
+          "cpuMs": 2589
+        }
+      ]
+    }
+  },
+  "summary": {
+    "scope": "offline-emulator",
+    "run": "8850332d-0c36-4c62-aad1-1074f0e30562",
+    "method": "bounded-batches-v2",
+    "environment": {
+      "commit": "794869608eb565005a8bb45ec6f784fec7eea093",
+      "baselineBlob": "6585685438ae5fe9c41bc60b531d7b8b14c76136",
+      "currentBlob": "e77e7406fe5965a59a14dc37440dc60375580b39",
+      "api": 34,
+      "model": "sdk_gphone64_x86_64",
+      "fingerprint": "google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys",
+      "webview": "113.0.5672.136",
+      "abi": "x86_64",
+      "interactive": true,
+      "foreground": true,
+      "charging": true,
+      "thermal": 0,
+      "totalRamKiB": 2534552,
+      "clockResolutionMs": 0.09999999999854481
+    },
+    "cases": [
+      {
+        "pairs": 100,
+        "statistics": {
+          "pairs": 100,
+          "old": {
+            "calibratedCalls": 1,
+            "measuredCalls": 9,
+            "segments": 9,
+            "medianBatchMeanMs": 43.19999999999709,
+            "p90BatchMeanMs": 84.30000000000291,
+            "minBatchMeanMs": 33.400000000001455,
+            "maxBatchMeanMs": 84.30000000000291
+          },
+          "full": {
+            "calibratedCalls": 2,
+            "measuredCalls": 18,
+            "segments": 9,
+            "medianBatchMeanMs": 9.049999999999272,
+            "p90BatchMeanMs": 29.450000000000728,
+            "minBatchMeanMs": 3.9500000000007276,
+            "maxBatchMeanMs": 29.450000000000728
+          },
+          "light": {
+            "calibratedCalls": 256,
+            "measuredCalls": 2304,
+            "segments": 9,
+            "medianBatchMeanMs": 0.0390625,
+            "p90BatchMeanMs": 0.09609374999999432,
+            "minBatchMeanMs": 0.025781249999994316,
+            "maxBatchMeanMs": 0.09609374999999432
+          },
+          "fullVsOld": 0.209490740740738,
+          "lightVsFull": 0.004316298342541784
+        },
+        "fullVsOld": {
+          "medianRatio": 0.167282809611821,
+          "minRatio": 0.06350482315114007,
+          "maxRatio": 0.8502994011976113,
+          "faster": 9,
+          "equal": 0,
+          "slower": 0,
+          "orders": [
+            {
+              "order": "old-full-light",
+              "count": 5,
+              "medianRatio": 0.3212499999999636
+            },
+            {
+              "order": "full-old-light",
+              "count": 4,
+              "medianRatio": 0.16588683561529421
+            }
+          ]
+        },
+        "lightVsFull": {
+          "medianRatio": 0.00623139880952679,
+          "minRatio": 0.0008754244482171028,
+          "maxRatio": 0.009889240506327293,
+          "faster": 9,
+          "equal": 0,
+          "slower": 0,
+          "orders": [
+            {
+              "order": "old-full-light",
+              "count": 5,
+              "medianRatio": 0.007478112840467331
+            },
+            {
+              "order": "full-old-light",
+              "count": 4,
+              "medianRatio": 0.005502852182540546
+            }
+          ]
+        },
+        "measuredCalls": {
+          "old": 9,
+          "full": 18,
+          "light": 2304
+        },
+        "measuredBatchTotalMs": 775.2000000000044
+      },
+      {
+        "pairs": 500,
+        "statistics": {
+          "pairs": 500,
+          "old": {
+            "calibratedCalls": 1,
+            "measuredCalls": 9,
+            "segments": 9,
+            "medianBatchMeanMs": 893.5,
+            "p90BatchMeanMs": 1130.5999999999985,
+            "minBatchMeanMs": 751.0999999999985,
+            "maxBatchMeanMs": 1130.5999999999985
+          },
+          "full": {
+            "calibratedCalls": 2,
+            "measuredCalls": 18,
+            "segments": 9,
+            "medianBatchMeanMs": 22.049999999999272,
+            "p90BatchMeanMs": 25.899999999997817,
+            "minBatchMeanMs": 17.5,
+            "maxBatchMeanMs": 25.899999999997817
+          },
+          "light": {
+            "calibratedCalls": 256,
+            "measuredCalls": 2304,
+            "segments": 9,
+            "medianBatchMeanMs": 0.09375,
+            "p90BatchMeanMs": 0.19453125000001137,
+            "minBatchMeanMs": 0.08476562499998863,
+            "maxBatchMeanMs": 0.19453125000001137
+          },
+          "fullVsOld": 0.024678231673194485,
+          "lightVsFull": 0.004251700680272249
+        },
+        "fullVsOld": {
+          "medianRatio": 0.02434247341913822,
+          "minRatio": 0.018559762435040802,
+          "maxRatio": 0.03172007848266841,
+          "faster": 9,
+          "equal": 0,
+          "slower": 0,
+          "orders": [
+            {
+              "order": "old-full-light",
+              "count": 5,
+              "medianRatio": 0.02669002473206696
+            },
+            {
+              "order": "full-old-light",
+              "count": 4,
+              "medianRatio": 0.023920670872797367
+            }
+          ]
+        },
+        "lightVsFull": {
+          "medianRatio": 0.004149826789838058,
+          "minRatio": 0.003531901041666193,
+          "maxRatio": 0.008331102783726917,
+          "faster": 9,
+          "equal": 0,
+          "slower": 0,
+          "orders": [
+            {
+              "order": "old-full-light",
+              "count": 5,
+              "medianRatio": 0.0037554295366800726
+            },
+            {
+              "order": "full-old-light",
+              "count": 4,
+              "medianRatio": 0.005367860936867771
+            }
+          ]
+        },
+        "measuredCalls": {
+          "old": 9,
+          "full": 18,
+          "light": 2304
+        },
+        "measuredBatchTotalMs": 8673.799999999996
+      },
+      {
+        "pairs": 1000,
+        "statistics": {
+          "pairs": 1000,
+          "old": {
+            "calibratedCalls": 1,
+            "measuredCalls": 9,
+            "segments": 9,
+            "medianBatchMeanMs": 2978.2999999999884,
+            "p90BatchMeanMs": 3055.4000000000087,
+            "minBatchMeanMs": 2926.2000000000116,
+            "maxBatchMeanMs": 3055.4000000000087
+          },
+          "full": {
+            "calibratedCalls": 1,
+            "measuredCalls": 9,
+            "segments": 9,
+            "medianBatchMeanMs": 38.89999999999418,
+            "p90BatchMeanMs": 46,
+            "minBatchMeanMs": 34.90000000000873,
+            "maxBatchMeanMs": 46
+          },
+          "light": {
+            "calibratedCalls": 128,
+            "measuredCalls": 1152,
+            "segments": 9,
+            "medianBatchMeanMs": 0.18124999999997726,
+            "p90BatchMeanMs": 0.18828125000004547,
+            "minBatchMeanMs": 0.17656250000004547,
+            "maxBatchMeanMs": 0.18828125000004547
+          },
+          "fullVsOld": 0.013061142262362532,
+          "lightVsFull": 0.004659383033419136
+        },
+        "fullVsOld": {
+          "medianRatio": 0.013137400961604586,
+          "minRatio": 0.011582370901370227,
+          "maxRatio": 0.015720046476659085,
+          "faster": 9,
+          "equal": 0,
+          "slower": 0,
+          "orders": [
+            {
+              "order": "old-full-light",
+              "count": 5,
+              "medianRatio": 0.013473612760901778
+            },
+            {
+              "order": "full-old-light",
+              "count": 4,
+              "medianRatio": 0.012783408623405983
+            }
+          ]
+        },
+        "lightVsFull": {
+          "medianRatio": 0.0046392994858630455,
+          "minRatio": 0.00399116847826087,
+          "maxRatio": 0.00535010744985735,
+          "faster": 9,
+          "equal": 0,
+          "slower": 0,
+          "orders": [
+            {
+              "order": "old-full-light",
+              "count": 5,
+              "medianRatio": 0.004565491183878855
+            },
+            {
+              "order": "full-old-light",
+              "count": 4,
+              "medianRatio": 0.004862460682020021
+            }
+          ]
+        },
+        "measuredCalls": {
+          "old": 9,
+          "full": 9,
+          "light": 1152
+        },
+        "measuredBatchTotalMs": 27357.800000000017
+      }
+    ],
+    "resourceCheckpoint": {
+      "pid": 3381,
+      "elapsedMs": 56520,
+      "cpuDeltaMs": 1213,
+      "pssDeltaKiB": -1843,
+      "samples": [
+        {
+          "phase": "before",
+          "pid": 3381,
+          "pssKiB": 89767,
+          "elapsedMs": 48659,
+          "cpuMs": 1376
+        },
+        {
+          "phase": "active",
+          "pid": 3381,
+          "pssKiB": 87067,
+          "elapsedMs": 64490,
+          "cpuMs": 1820
+        },
+        {
+          "phase": "after",
+          "pid": 3381,
+          "pssKiB": 87924,
+          "elapsedMs": 105179,
+          "cpuMs": 2589
+        }
+      ]
+    },
+    "limits": "Single-run batch means include validation and loop overhead. No individual latency, statistical significance, renderer peak, battery use or live-device speed claim."
+  }
+}
