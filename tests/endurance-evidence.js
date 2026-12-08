@@ -11,7 +11,7 @@ function verifier(){
  function phase(x){return !x.interactive?"screen-off":x.foreground?"foreground":"multitasking";}
  function verify(rows,mode){
   requireTrue(Object.prototype.hasOwnProperty.call(durations,mode)&&Array.isArray(rows)&&rows.length>=3,"mode or samples");
-  const first=rows[0],last=rows[rows.length-1];
+  const first=rows[0],last=rows[rows.length-1],lastActive=rows[rows.length-2];
   requireTrue(first&&last&&identity.every(k=>typeof first[k]==="string"&&uuid.test(first[k])),"identity");
   requireTrue(new Set(identity.map(k=>first[k])).size===identity.length,"identity collision");
   requireTrue(typeof first.route==="string"&&first.route.startsWith("/c/qa-endurance-")&&uuid.test(first.route.slice(16)),"fixture route");
@@ -24,12 +24,14 @@ function verifier(){
    requireTrue(["manualRecoveries","wrongRoutes","duplicateClicks","failures"].every(k=>x[k]===0),"failure");
    requireTrue(x.attempts===x.clicks&&x.confirmed<=x.attempts&&x.attempts-x.confirmed<=1,"click ledger");
    requireTrue(x.journalSession===x.session&&x.journalRoute===x.route&&x.journalAttempts===x.attempts&&x.journalConfirmed===x.confirmed,"journal mismatch");
-   requireTrue(typeof x.interactive==="boolean"&&typeof x.foreground==="boolean"&&x.leaseHeld===true&&x.active===(i!==rows.length-1),"observation");
+   requireTrue(typeof x.interactive==="boolean"&&typeof x.foreground==="boolean"&&x.leaseHeld===(i!==rows.length-1)&&x.active===(i!==rows.length-1)&&x.journalActive===x.active,"observation");
    requireTrue(mode==="mixed"||phase(x)===mode,"wrong phase");
+   requireTrue(i===rows.length-1?x.terminal==="COMPLETED":x.terminal==="","premature terminal");
    if(p){
     const dt=x.elapsed-p.elapsed;
     requireTrue(dt>0&&dt<=maxGap,"sample gap");
-    requireTrue(x.reads>p.reads&&["attempts","confirmed","clicks"].every(k=>x[k]>=p[k]),"stale read or rollback");
+    requireTrue(x.reads>=p.reads&&(i===rows.length-1||x.reads>p.reads)&&["attempts","confirmed","clicks"].every(k=>x[k]>=p[k]),"stale read or rollback");
+    if(i===rows.length-1){requireTrue(phase(x)===phase(p),"terminal phase");continue;}
     if(mode==="mixed"){
      requireTrue(phase(p)===stages[segment],"mixed phase");
      segmentMs+=dt;
@@ -43,19 +45,19 @@ function verifier(){
     requireTrue(mode!=="mixed"||phase(x)===stages[0],"mixed start");
    }
   }
-  requireTrue(last.elapsed-first.elapsed>=durations[mode],"duration");
+  requireTrue(lastActive.elapsed-first.elapsed>=durations[mode],"duration");
   requireTrue(mode!=="mixed"||(segment===2&&segmentMs>=durations.foreground),"mixed duration");
   requireTrue(last.terminal==="COMPLETED"&&last.confirmed>=1&&last.attempts===last.confirmed,"terminal receipt");
-  return {mode,elapsedMs:last.elapsed-first.elapsed,samples:rows.length,confirmed:last.confirmed,scope:first.scope};
+  return {mode,elapsedMs:lastActive.elapsed-first.elapsed,samples:rows.length,confirmed:last.confirmed,scope:first.scope};
  }
  function selfTest(){
   const id=n=>"12345678-1234-1234-1234-"+String(n).padStart(12,"0");
   function fixture(mode){
    const rows=[],steps=durations[mode]/maxGap;
-   for(let i=0;i<=steps;i++){
+   for(let i=0;i<=steps+1;i++){
     const m=mode==="mixed"?stages[Math.min(2,Math.floor(i/960))]:mode;
-    const done=i===steps,attempts=i===0?0:1,confirmed=i<=1?0:1;
-    rows.push({schema:1,scope:"offline-fixture",mode,seq:i,event:i===0?"start":done?"finish":"sample",run:id(1),session:id(2),process:id(3),view:id(4),lease:id(5),route:"/c/qa-endurance-"+id(6),elapsed:1000+i*maxGap,reads:i,attempts,confirmed,clicks:attempts,manualRecoveries:0,wrongRoutes:0,duplicateClicks:0,failures:0,journalSession:id(2),journalRoute:"/c/qa-endurance-"+id(6),journalAttempts:attempts,journalConfirmed:confirmed,interactive:m!=="screen-off",foreground:m==="foreground",leaseHeld:true,active:!done,terminal:done?"COMPLETED":""});
+    const done=i===steps+1,attempts=i===0?0:1,confirmed=i<=1?0:1;
+    rows.push({schema:1,scope:"offline-fixture",mode,seq:i,event:i===0?"start":done?"finish":"sample",run:id(1),session:id(2),process:id(3),view:id(4),lease:id(5),route:"/c/qa-endurance-"+id(6),elapsed:1000+i*maxGap,reads:Math.min(i,steps),attempts,confirmed,clicks:attempts,manualRecoveries:0,wrongRoutes:0,duplicateClicks:0,failures:0,journalSession:id(2),journalRoute:"/c/qa-endurance-"+id(6),journalAttempts:attempts,journalConfirmed:confirmed,interactive:m!=="screen-off",foreground:m==="foreground",leaseHeld:!done,active:!done,journalActive:!done,terminal:done?"COMPLETED":""});
    }
    return rows;
   }
@@ -70,8 +72,8 @@ function verifier(){
    ...["manualRecoveries","wrongRoutes","duplicateClicks","failures"].map(k=>x=>x[3][k]=1),
    x=>x[3].interactive=false,x=>x[3].foreground=false,x=>x[3].leaseHeld=false,x=>x[3].active=false,
    x=>x[3].scope="live",x=>x[3].schema=2,x=>x[3].reads=NaN,
-   x=>x[x.length-1].terminal="PAUSED",x=>x[x.length-1].active=true,
-   x=>{x.pop();let z=x[x.length-1];z.event="finish";z.active=false;z.terminal="COMPLETED";}
+   x=>x[x.length-1].terminal="PAUSED",x=>x[x.length-1].active=true,x=>x[x.length-1].leaseHeld=true,x=>x[3].journalActive=false,x=>x[3].terminal="COMPLETED",x=>x[x.length-1].reads=0,
+   x=>{x.pop();let z=x[x.length-1];z.event="finish";z.active=false;z.leaseHeld=false;z.journalActive=false;z.terminal="COMPLETED";}
   ];
   function reject(mode,mutate){const x=fixture(mode);mutate(x);let rejected=false;try{verify(x,mode);}catch(e){rejected=true;}requireTrue(rejected,"negative accepted "+negative);negative++;}
   for(const mutate of bad)reject("foreground",mutate);
