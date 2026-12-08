@@ -101,11 +101,22 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   String reason=ResourcePolicy.pauseReason(core.settings.profile,battery,charging,thermal,false);if(!reason.isEmpty()){stop(reason);return false;}core.memoryGate.observe(low,SystemClock.elapsedRealtime());return true;
  }
  void memoryPressure(){core.memoryGate.signal(SystemClock.elapsedRealtime());RuntimeHealth.record(core.state,RuntimeHealth.Event.MEMORY_PRESSURE);}
+ void cancelOfflineRead(){
+  // These are read-only phases. Never roll back or reissue a pending fill/click.
+  RuntimeState.Phase next;
+  switch(core.runtime.phase()){
+   case INSPECT:case HANDOFF_INSPECT:next=RuntimeState.Phase.MONITOR;break;
+   case HANDOFF_HOME_INSPECT:next=RuntimeState.Phase.HANDOFF_HOME;break;
+   case HANDOFF_ACK_INSPECT:next=RuntimeState.Phase.HANDOFF_ACK;core.handoff.resetEvidence();break;
+   default:return;
+  }
+  core.inspectSerial++;move(next);invalidateActivity();put(core.state,"stableSince",0);
+ }
  boolean networkGate(long now){
   switch(core.connectivity.observe(networkAvailable(),now,core.settings.recover)){
    case WAIT:if(offlineAt<0){offlineAt=now;RuntimeHealth.record(core.state,RuntimeHealth.Event.NETWORK_WAIT);requireJournal("NETWORK_WAIT");}status("Χωρίς διαθέσιμο δίκτυο — αναμονή");return false;
    case TIMEOUT:stop("Χωρίς δίκτυο — παύση");return false;
-   case REVALIDATE:invalidateActivity();if(offlineAt>=0){long gap=now-offlineAt;if(loading){loadingAt=ViewHealth.shiftDeadlineBase(loadingAt,gap,now);if(recoveryRetryAt>=0)recoveryRetryAt=now+5000L;}if(core.runtime.handoff()>0)core.handoff.rolloverDeadline+=Math.min(gap,86400000L);}offlineAt=-1;resetReadTimers();put(core.state,"unknownSince",0);put(core.state,"staleSince",0);if(core.state.optBoolean("pending"))put(core.state,"sentAt",now);RuntimeHealth.record(core.state,RuntimeHealth.Event.NETWORK_RESTORED);requireJournal("NETWORK_RESTORED");return false;
+   case REVALIDATE:cancelOfflineRead();invalidateActivity();if(offlineAt>=0){long gap=now-offlineAt;if(loading){loadingAt=ViewHealth.shiftDeadlineBase(loadingAt,gap,now);if(recoveryRetryAt>=0)recoveryRetryAt=now+5000L;}if(core.runtime.handoff()>0)core.handoff.rolloverDeadline+=Math.min(gap,86400000L);}offlineAt=-1;resetReadTimers();put(core.state,"unknownSince",0);put(core.state,"staleSince",0);if(core.state.optBoolean("pending"))put(core.state,"sentAt",now);RuntimeHealth.record(core.state,RuntimeHealth.Event.NETWORK_RESTORED);requireJournal("NETWORK_RESTORED");return false;
    default:return true;
   }
  }
@@ -113,8 +124,8 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   if(!canRun()||!resourceGate())return;long now=SystemClock.elapsedRealtime();
   if(!projectBound()){stop("Η πολιτική ή ο σύνδεσμος έργου άλλαξε");return;}
   if(ViewHealth.driverGap(lastPulse,now)){resetReadTimers();invalidateActivity();if(core.runtime.phase()==RuntimeState.Phase.INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);}}lastPulse=now;
+  if(!networkAvailable())cancelOfflineRead();
   if(!networkGate(now)||!hasBrowser())return;
-  if(evaluating()&&core.runtime.phase()==RuntimeState.Phase.INSPECT&&!networkAvailable()){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);invalidateActivity();return;}
   if(loading&&!recoveryGate(now))return;
   if(evaluating()){
    if(ViewHealth.readWatchdog(evaluatingSince,now)){
