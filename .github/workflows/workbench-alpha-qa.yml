@@ -32,13 +32,14 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/core-qa
-          javac -encoding UTF-8 -d /tmp/core-qa app/src/main/java/gr/loopchat/app/{LoopDriverPort,DriverLease,DriverPulse,DriverStatus,DriverTicket,ClassicBrowser,CoreHandoffState,NightRecovery,ConnectivityGate,ProjectLinks,OwnedCoreSelection,LegacyArchive,LegacyArchivePage,LegacyArchiveIndex}.java tests/{DriverCoreTest,ClassicBrowserTest,ProjectLinksTest,HandoffHistoryTest,HandoffReceiptSequenceTest,RecoveryBoundaryTest,OwnedCoreSelectionTest,LegacyArchiveTest,LegacyArchivePageTest,LegacyArchiveRegressionTest,LegacyArchiveIndexTest,LegacyArchiveNavigationTest,LegacyArchiveCursorTest}.java
+          javac -encoding UTF-8 -d /tmp/core-qa app/src/main/java/gr/loopchat/app/{LoopDriverPort,DriverLease,DriverPulse,DriverStatus,DriverTicket,ClassicBrowser,CoreHandoffState,NightRecovery,ConnectivityGate,ViewHealth,ResourcePolicy,MemoryGate,ProjectLinks,OwnedCoreSelection,LegacyArchive,LegacyArchivePage,LegacyArchiveIndex}.java tests/{DriverCoreTest,ClassicBrowserTest,ProjectLinksTest,HandoffHistoryTest,HandoffReceiptSequenceTest,RecoveryBoundaryTest,ScreenPerformancePolicyTest,OwnedCoreSelectionTest,LegacyArchiveTest,LegacyArchivePageTest,LegacyArchiveRegressionTest,LegacyArchiveIndexTest,LegacyArchiveNavigationTest,LegacyArchiveCursorTest}.java
           java -cp /tmp/core-qa gr.loopchat.app.DriverCoreTest
           java -cp /tmp/core-qa gr.loopchat.app.ClassicBrowserTest
           java -cp /tmp/core-qa gr.loopchat.app.ProjectLinksTest
           java -cp /tmp/core-qa gr.loopchat.app.HandoffHistoryTest
           java -cp /tmp/core-qa gr.loopchat.app.HandoffReceiptSequenceTest
           java -cp /tmp/core-qa gr.loopchat.app.RecoveryBoundaryTest
+          java -cp /tmp/core-qa gr.loopchat.app.ScreenPerformancePolicyTest
           java -cp /tmp/core-qa gr.loopchat.app.OwnedCoreSelectionTest
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchiveTest
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchivePageTest
@@ -48,6 +49,10 @@ jobs:
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchiveCursorTest
           python3 tests/upgrade-evidence.py --self-test
           python3 tests/recovery-chain-evidence.py --self-test
+          node tests/endurance-evidence.js --self-test
+          node app/src/androidTest/assets/endurance-ledger.js
+          node tests/endurance-contract.test.js
+          node tests/endurance-smoke-log.js --self-test
           python3 tests/manifest-entrypoints.py app/src/main/AndroidManifest.xml --retired
           node --check app/src/main/assets/probe.js
           for test in engine send detection reliability dynamic; do node "tests/$test.test.js"; done
