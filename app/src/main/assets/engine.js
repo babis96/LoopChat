@@ -39,7 +39,11 @@ function decide(s,p,now,cfg){
   }
   // A full-chat banner can replace the next assistant turn after submission.
   // Never claim an uncertain old receipt, replay it, or delete its chat.
-  const interruptedCapacity=cfg.dynamic===true&&cfg.rollover===true&&cfg.dynamicRollover===true&&cfg.idleRollover===true&&!s.queueId&&!s.recoveryGuard&&p.conversationFull&&(p.pairedCapacity===true||p.directCapacity===true)&&p.documentReady&&p.documentStamp&&!p.busy&&!p.draft&&!p.error&&!p.alertUnconfirmed&&(s.pending||s.waitingNew||!p.complete);
+  // HANDOFF_COMMIT acknowledges the exact user before the assistant finishes.
+  // waitingNew alone is not proof of interruption when that same receipt now has
+  // a complete, identified answer. Preserve the normal stable handoff/terminal path.
+  const settledExactHandoff=s.sentDynamic===true&&s.waitingNew&&!s.pending&&s.count>0&&s.confirmed===s.count&&s.lastConfirmedAttempt===s.count&&s.operationStage==="ACK_OBSERVED"&&s.receiptEvidence==="exact_handoff_user"&&!!s.sentDocument&&p.documentStamp===s.sentDocument&&!!s.sentUser&&p.user===s.sentUser&&!String(p.user).startsWith("mounted:")&&p.latestUserMatches===true&&p.commandMatches===1&&p.complete===true&&!!p.turn&&!String(p.turn).startsWith("mounted:")&&p.turn!==s.sentTurn&&!!p.revision&&p.revision!==s.sentRevision&&(p.marker==="TB_COMPLETE"||(p.marker==="TB_CONTINUE"&&typeof p.nextPrompt==="string"&&!!p.nextPrompt.trim()&&p.nextPrompt.length<=8000));
+  const interruptedCapacity=!settledExactHandoff&&cfg.dynamic===true&&cfg.rollover===true&&cfg.dynamicRollover===true&&cfg.idleRollover===true&&!s.queueId&&!s.recoveryGuard&&p.conversationFull&&(p.pairedCapacity===true||p.directCapacity===true)&&p.documentReady&&p.documentStamp&&!p.busy&&!p.draft&&!p.error&&!p.alertUnconfirmed&&(s.pending||s.waitingNew||!p.complete);
   if(!interruptedCapacity&&s.capacityAt)s={...s,capacityAt:0};
   if(interruptedCapacity){
     if(cfg.max>0&&s.count+(s.retiredUnconfirmed||0)>=cfg.max)return out({...s,running:false},"none","Έφτασε το όριο αποστολών");

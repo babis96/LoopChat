@@ -253,3 +253,29 @@ console.log(n+' dynamic assertions including repeated renderer recovery PASS');
   delete ctx.document;delete ctx.location;delete ctx.getComputedStyle;delete ctx.window;
   console.log('27 cleanup final row identity assertions PASS');
  }
+
+ // Exact HANDOFF_COMMIT leaves waitingNew true. A completed response plus capacity
+ // notice must still follow the normal stable handoff lane, not reconciliation.
+ {
+  const page={...hp,pairedCapacity:false,directCapacity:true,user:'message:handoff-user',turn:'message:middle-answer',revision:'middle-revision',latestUserMatches:true,commandMatches:1,marker:'TB_CONTINUE',nextPrompt:'Verify final handoff.'};
+  const committed={...s,count:1,confirmed:1,lastConfirmedAttempt:1,pending:false,waitingNew:true,sentDynamic:true,operationStage:'ACK_OBSERVED',receiptEvidence:'exact_handoff_user',sentDocument:page.documentStamp,sentUser:page.user,sentTurn:'',sentRevision:'',sentMatches:1};
+  let x=decide(committed,page,100,ic);
+  eq(x.action,'none');eq(x.state.handoffAt,100);eq(x.state.capacityAt||0,0);
+  x=decide(x.state,page,8100,ic);
+  eq(x.action,'rollover');eq(x.state.handoffMode||'','');eq(x.state.confirmed,1);eq(x.state.waitingNew,false);
+  const terminal=decide(committed,{...page,marker:'TB_COMPLETE',nextPrompt:''},100,ic);
+  eq(terminal.state.phase,'COMPLETED');eq(terminal.action,'none');
+  for(const ob of [{complete:false},{latestUserMatches:false},{commandMatches:2},{user:'message:foreign'},{documentStamp:'other-doc'},{turn:'mounted:1'},{revision:''},{marker:'TB_CONTINUE',nextPrompt:''}]){
+   let y=decide(committed,{...page,...ob},100,ic);y=decide(y.state,{...page,...ob},8100,ic);
+   eq(y.action,'rollover');eq(y.state.handoffMode,'capacity-reconcile');eq(y.state.confirmed,1);
+  }
+  for(const change of [{confirmed:0,lastConfirmedAttempt:0},{receiptEvidence:'handoff_response_anchor'},{pending:true},{sentUser:'other'}]){
+   let y=decide({...committed,...change},page,100,ic);y=decide(y.state,page,8100,ic);
+   eq(y.action,'rollover');eq(y.state.handoffMode,'capacity-reconcile');
+  }
+  for(const ob of [{busy:true},{draft:true},{error:true},{alertUnconfirmed:true}]){
+   let y=decide(committed,{...page,...ob},100,ic);y=decide(y.state,{...page,...ob},8100,ic);
+   eq(y.action==='rollover',false);
+  }
+  console.log('45 exact-handoff capacity classification assertions PASS');
+ }
