@@ -1,4 +1,4 @@
-name: LoopChat 3.2 Core device QA
+name: LoopChat 3.2 integrated host device QA
 on:
   push:
     branches: [road-to-4.0]
