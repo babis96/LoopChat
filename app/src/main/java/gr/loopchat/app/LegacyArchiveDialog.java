@@ -24,7 +24,7 @@ final class LegacyArchiveDialog {
  private void store(String name){
   try{
    Map<String,Object> snapshot=read(activity,name);
-   index(name,new LegacyArchiveIndex(snapshot.keySet()),0,key->record(name,snapshot,key),this::stores);
+   keys(name,snapshot,new LegacyArchiveIndex(snapshot.keySet()),0);
   }catch(RuntimeException error){
    new AlertDialog.Builder(activity).setTitle("Αδυναμία ανάγνωσης")
     .setMessage("Τα δεδομένα δεν τροποποιήθηκαν.").setPositiveButton("Πίσω",(d,w)->stores()).show();
@@ -42,22 +42,29 @@ final class LegacyArchiveDialog {
   if(page+1<index.pages())dialog.setPositiveButton("Επόμ.",(d,w)->index(title,index,page+1,select,back));
   dialog.show();
  }
- private void record(String name,Map<String,Object> snapshot,String key){
-  Runnable back=()->record(name,snapshot,key);
+ private void keys(String name,Map<String,Object> snapshot,LegacyArchiveIndex index,int page){
+  index(name,index,page,key->record(name,snapshot,index,key),this::stores);
+ }
+ private void record(String name,Map<String,Object> snapshot,LegacyArchiveIndex index,String key){
+  if(activity.isFinishing()||activity.isDestroyed())return;
+  Runnable back=()->record(name,snapshot,index,key);
   Object value=snapshot.get(key);
   new AlertDialog.Builder(activity).setTitle("Εγγραφή · "+LegacyArchiveIndex.label(key))
    .setItems(new String[]{"Πλήρες κλειδί","Τιμή · "+type(value)},(d,i)->{
     if(i==0)text("Πλήρες κλειδί",key,0,back);
     else value(value,back);
-   }).setNegativeButton("Πίσω",(d,w)->index(name,new LegacyArchiveIndex(snapshot.keySet()),0,k->record(name,snapshot,k),this::stores)).show();
+   }).setNegativeButton("Πίσω",(d,w)->keys(name,snapshot,index,index.pageOf(key))).show();
  }
  private static String type(Object value){return value instanceof Set?"StringSet":value.getClass().getSimpleName();}
  private void value(Object value,Runnable back){
   if(value instanceof Set){
    List<String> values=new ArrayList<>();for(Object item:(Set<?>)value)values.add((String)item);
    LegacyArchiveIndex index=new LegacyArchiveIndex(values);
-   index("StringSet",index,0,item->text("Στοιχείο StringSet",item,0,()->value(value,back)),back);
+   members(index,0,back);
   }else text(type(value),String.valueOf(value),0,back);
+ }
+ private void members(LegacyArchiveIndex index,int page,Runnable back){
+  index("StringSet",index,page,item->text("Στοιχείο StringSet",item,0,()->members(index,index.pageOf(item),back)),back);
  }
  private void text(String title,String content,int page,Runnable back){
   if(activity.isFinishing()||activity.isDestroyed())return;

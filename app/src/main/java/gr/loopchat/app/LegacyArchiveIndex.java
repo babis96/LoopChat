@@ -14,6 +14,11 @@ final class LegacyArchiveIndex {
   if(page<0||page>=pages())throw new IllegalArgumentException("Invalid index page");
   int start=page*ROWS;return Collections.unmodifiableList(entries.subList(start,start+Math.min(ROWS,entries.size()-start)));
  }
+ int pageOf(String value){
+  int position=Collections.binarySearch(entries,value);
+  if(position<0)throw new IllegalArgumentException("Unknown archive entry");
+  return position/ROWS;
+ }
  static String label(String value){
   int points=value.codePointCount(0,value.length());
   String prefix=value.substring(0,value.offsetByCodePoints(0,Math.min(80,points)));
