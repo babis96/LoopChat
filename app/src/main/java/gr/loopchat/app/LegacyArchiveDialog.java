@@ -17,9 +17,13 @@ final class LegacyArchiveDialog {
   new AlertDialog.Builder(activity).setTitle("Παλαιά δεδομένα · μόνο ανάγνωση")
    .setItems(names,(d,i)->store(names[i])).setNegativeButton("Κλείσιμο",null).show();
  }
+ static Map<String,Object> read(Context context,String name){
+  if(!LegacyArchive.STORES.contains(name))throw new IllegalArgumentException("Unknown legacy store");
+  return LegacyArchive.snapshot(name,context.getSharedPreferences(name,Context.MODE_PRIVATE).getAll());
+ }
  private void store(String name){
   try{
-   Map<String,Object> snapshot=LegacyArchive.snapshot(name,activity.getSharedPreferences(name,Context.MODE_PRIVATE).getAll());
+   Map<String,Object> snapshot=read(activity,name);
    index(name,new LegacyArchiveIndex(snapshot.keySet()),0,key->record(name,snapshot,key),this::stores);
   }catch(RuntimeException error){
    new AlertDialog.Builder(activity).setTitle("Αδυναμία ανάγνωσης")
