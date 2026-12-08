@@ -1117,6 +1117,84 @@ public class ScreenOffTest {
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);});}
   }
  }
+ // Explicit offline benchmark only; never start the production session or send.
+ private static String performanceBlob(String source)throws Exception{
+  byte[] bytes=source.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-1");
+  md.update(("blob "+bytes.length+"\u0000").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  byte[] digest=md.digest(bytes);StringBuilder out=new StringBuilder();
+  for(byte b:digest)out.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
+  return out.toString();
+ }
+ private org.json.JSONObject performanceResource(String phase)throws Exception{
+  return new org.json.JSONObject().put("phase",phase).put("pid",android.os.Process.myPid())
+   .put("pssKiB",android.os.Debug.getPss()).put("elapsedMs",SystemClock.elapsedRealtime())
+   .put("cpuMs",android.os.Process.getElapsedCpuTime());
+ }
+ @Test public void testPairedOfflinePerformance()throws Exception{
+  android.os.Bundle args=InstrumentationRegistry.getArguments();
+  org.junit.Assume.assumeTrue("Explicit isolated performance only","paired-offline".equals(args.getString("performance_mode")));
+  Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  assertTrue((target.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0);
+  assertTrue(android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone"));
+  String commit=args.getString("performance_commit","");assertTrue(commit.matches("[a-f0-9]{40}"));
+  String run=SessionJournal.newId(),url="https://chatgpt.com/c/qa-performance-"+run;
+  String baseline=enduranceAsset("performance-baseline.js"),harness=enduranceAsset("performance-paired.js");
+  String page="<!doctype html><html><head><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'\"></head><body><form><textarea id='prompt-textarea' name='prompt'></textarea><button type='button' data-testid='send-button' onclick='window.qaSends++'>Send</button></form><button data-testid='stop-button'>Stop generating</button><script>window.qaSends=0</script></body></html>";
+  java.util.concurrent.atomic.AtomicInteger unexpected=new java.util.concurrent.atomic.AtomicInteger();
+  try{
+   try(ActivityScenario<MainActivity> scenario=launchRecoveryOffline()){
+    scenario.onActivity(x->activity=x);
+    try{
+     ui(()->{
+      activity.stop("Performance fixture");activity.web.stopLoading();
+      activity.web.setWebViewClient(new android.webkit.WebViewClient(){
+       @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView v,android.webkit.WebResourceRequest req){
+        boolean local=req.isForMainFrame()&&url.equals(req.getUrl().toString());
+        if(!local)unexpected.incrementAndGet();
+        return new android.webkit.WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream((local?page:"").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+       }
+      });activity.web.loadUrl(url);
+     });
+     waitFor("Isolated benchmark page",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+     assertTrue(recoveryStartupOffline());assertEquals("true",eval("document.readyState==='complete' && window.qaSends===0"));
+     final String current=activity.probe;
+     assertEquals(args.getString("performance_baseline_blob"),performanceBlob(baseline));
+     assertEquals(args.getString("performance_current_blob"),performanceBlob(current));
+     PowerManager power=target.getSystemService(PowerManager.class);
+     android.app.ActivityManager am=target.getSystemService(android.app.ActivityManager.class);
+     android.app.ActivityManager.MemoryInfo memory=new android.app.ActivityManager.MemoryInfo();am.getMemoryInfo(memory);
+     android.content.pm.PackageInfo webview=android.webkit.WebView.getCurrentWebViewPackage();assertNotNull(webview);
+     android.os.BatteryManager battery=target.getSystemService(android.os.BatteryManager.class);
+     assertNotNull(power);assertNotNull(battery);assertTrue(android.os.Build.VERSION.SDK_INT>=29);
+     double resolution=Double.parseDouble(eval("(()=>{let prev=performance.now(),min=Infinity;for(let i=0;i<100000;i++){let t=performance.now();if(t>prev)min=Math.min(min,t-prev);prev=t;}return Number.isFinite(min)?min:null;})()"));
+     assertTrue(resolution>0&&Double.isFinite(resolution));
+     org.json.JSONObject env=new org.json.JSONObject().put("commit",commit).put("baselineBlob",performanceBlob(baseline)).put("currentBlob",performanceBlob(current))
+      .put("api",android.os.Build.VERSION.SDK_INT).put("model",android.os.Build.MODEL).put("fingerprint",android.os.Build.FINGERPRINT).put("webview",webview.versionName)
+      .put("abi",android.os.Build.SUPPORTED_ABIS[0]).put("interactive",power.isInteractive()).put("foreground",onUi(()->activity.web.hasWindowFocus()))
+      .put("charging",battery.isCharging()).put("thermal",power.getCurrentThermalStatus()).put("totalRamKiB",memory.totalMem/1024).put("clockResolutionMs",resolution);
+     org.json.JSONArray resources=new org.json.JSONArray(),cases=new org.json.JSONArray();
+     resources.put(performanceResource("before"));
+     for(int pairs:new int[]{100,500,1000}){
+      assertTrue(recoveryStartupOffline());assertTrue(power.isInteractive());assertTrue(onUi(()->activity.web.hasWindowFocus()));
+      assertEquals("true",eval("(()=>{document.querySelectorAll('#qa-large').forEach(e=>e.remove());const v=document.createElement('div');v.id='qa-large';v.style.cssText='height:320px;overflow-y:auto';const f=document.createDocumentFragment();for(let i=0;i<"+pairs+";i++){const u=document.createElement('article');u.setAttribute('data-message-author-role','user');u.setAttribute('data-message-id','u'+i);u.textContent='continue';const a=document.createElement('article');a.setAttribute('data-message-author-role','assistant');a.setAttribute('data-message-id','a'+i);a.innerHTML='<div class=markdown><p>Example response '+i+'</p><p>TB_CONTINUE</p></div>';f.append(u,a);}v.append(f);document.body.prepend(v);return true;})()"));
+      String js="(function(){"+harness+"\nconst old=(function(){"+baseline+"\nreturn ()=>inspect('continue',false).p;})();const fresh=(function(){"+current+"\nreturn {full:()=>inspect('continue',false).p,prepare:()=>sampleActivity(inspect('continue',false),false),light:()=>lightActivity(false)};})();return measurePairCase("+pairs+",old,fresh.full,fresh.light,fresh.prepare,()=>performance.now(),"+resolution+");})()";
+      org.json.JSONObject row=benchmarkEval(js);cases.put(row);
+      if(pairs==500)resources.put(performanceResource("active"));
+      assertEquals("0",eval("window.qaSends"));
+     }
+     resources.put(performanceResource("after"));
+     assertTrue(recoveryStartupOffline());assertEquals(0,unexpected.get());assertEquals("0",eval("window.qaSends"));
+     org.json.JSONObject report=new org.json.JSONObject().put("schema",1).put("scope","offline-emulator").put("run",run).put("environment",env).put("sends",0).put("externalRequests",unexpected.get()).put("warmups",3).put("cases",cases)
+      .put("resources",new org.json.JSONObject().put("pid",android.os.Process.myPid()).put("samples",resources));
+     String json=report.toString();
+     // Chunk by UTF-16 code units without splitting surrogate pairs.
+     int index=0,seq=0;while(index<json.length()){int end=Math.min(json.length(),index+700);if(end<json.length()&&Character.isHighSurrogate(json.charAt(end-1)))end--;android.util.Log.i("LoopChatQA","PERFORMANCE_CHUNK "+seq+++" "+json.substring(index,end));index=end;}
+     android.util.Log.i("LoopChatQA","PERFORMANCE_REPORT_PASS "+run+" "+seq);
+    }finally{ui(()->activity.stop("Performance QA ended"));}
+   }
+  }finally{restoreRecoveryRadios();}
+ }
  @Test public void testLargeConversationPerformance()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);
