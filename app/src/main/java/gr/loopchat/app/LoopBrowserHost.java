@@ -7,10 +7,7 @@ import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.webkit.WebView;
 
-/** Experimental ownership boundary for exactly one WebView.
- * It never submits, navigates, or changes document visibility by itself.
- * Production migration is gated on offline device experiments.
- */
+/** Ownership boundary for exactly one WebView. No automatic navigation, submission or visibility changes. */
 final class LoopBrowserHost implements AutoCloseable {
  private final Context app;
  private final MutableContextWrapper context;
@@ -29,12 +26,13 @@ final class LoopBrowserHost implements AutoCloseable {
   mainThread();if(view==null)throw new IllegalStateException("Browser host closed");return view;
  }
  boolean attached(){return view().getParent()!=null;}
- void attach(ViewGroup parent,ViewGroup.LayoutParams params){
+ void attach(ViewGroup parent,ViewGroup.LayoutParams params){attach(parent,parent==null?0:parent.getChildCount(),params);}
+ void attach(ViewGroup parent,int index,ViewGroup.LayoutParams params){
   mainThread();if(parent==null||params==null)throw new IllegalArgumentException("Missing parent");
   WebView v=view();
   if(v.getParent()!=null)throw new IllegalStateException("Browser already attached");
   context.setBaseContext(parent.getContext());
-  try{parent.addView(v,params);}catch(RuntimeException e){context.setBaseContext(app);throw e;}
+  try{parent.addView(v,index,params);}catch(RuntimeException e){context.setBaseContext(app);throw e;}
  }
  void detach(){
   mainThread();WebView v=view();ViewParent p=v.getParent();
@@ -42,8 +40,12 @@ final class LoopBrowserHost implements AutoCloseable {
   finally{context.setBaseContext(app);}
  }
  boolean applicationContextOnly(){mainThread();return context.getBaseContext()==app;}
- @Override public void close(){
+ boolean owns(WebView candidate){mainThread();return view!=null&&view==candidate;}
+ boolean closed(){mainThread();return view==null;}
+ @Override public void close(){release(false);}
+ void rendererGone(){release(true);}
+ private void release(boolean dead){
   mainThread();if(view==null)return;WebView v=view;
-  try{detach();}finally{view=null;context.setBaseContext(app);try{v.stopLoading();}finally{v.destroy();}}
+  try{detach();}finally{view=null;context.setBaseContext(app);try{if(!dead)v.stopLoading();}finally{v.destroy();}}
  }
 }
