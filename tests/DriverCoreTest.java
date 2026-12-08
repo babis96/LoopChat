@@ -10,6 +10,7 @@ public final class DriverCoreTest {
   public boolean requested(){return requested;}
   public boolean hasWork(){return work;}
   public boolean active(){return work;}
+  public boolean evaluating(){return false;}
   public void tick(){ticks++;if(nested!=null)nested.run();if(fail)throw new IllegalStateException("fixture");}
   public boolean pulse(){return pulse.run(this);}
   public void fault(){faults++;work=false;}

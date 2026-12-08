@@ -9,7 +9,7 @@ import android.widget.*;
 public final class NativeWorkspaceActivity extends Activity {
  static boolean blocked(boolean active,boolean evaluating,boolean serviceRunning){return active||evaluating||serviceRunning;}
  private boolean classicBusy(){
-  MainActivity owner=LoopService.owner.get();
+  LoopDriverPort owner=LoopService.owner.get();
   return blocked(owner!=null&&owner.active(),owner!=null&&owner.evaluating(),LoopService.runningSession!=-1);
  }
  private boolean ready(){

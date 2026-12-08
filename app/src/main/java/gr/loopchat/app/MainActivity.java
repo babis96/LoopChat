@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
   public boolean requested(){return backgroundRequested;}
   public boolean hasWork(){return serviceWork();}
   public boolean active(){return MainActivity.this.active();}
+  public boolean evaluating(){return MainActivity.this.evaluating();}
   public void tick(){driveTick();}
   public boolean pulse(){return driverPulse.run(this);}
   public void fault(){driverFault();}

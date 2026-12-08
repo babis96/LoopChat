@@ -18,4 +18,4 @@ Current milestone: 3.2 Core Extraction, stage A. Not certified and not a release
 - Certification not earned: 8h foreground, 8h screen-off, 8h multitasking, 24h mixed, 100/100 4.0 handoffs, 20/20 renderer and network recovery, zero duplicates/wrong chats/data loss/manual recoveries under defined tests. Distinguish synthetic, emulator and real device. No claims based on compile alone.
 
 ## QA
-CI pending when this ledger was authored. Check final commit runs before any further changes. No intermediate signed APK requested.
+Run 48097896124: fast regressions PASS (6043 driver checks, 75 classic browser, 81 project links, existing JS suites including 1000 synthetic cycles and 100 handoffs). Android compile FAIL: three legacy Termux/Native consumers of the former Activity-valued LoopService.owner. Fixed via evaluating() in the port; rerun required. No intermediate signed APK requested.

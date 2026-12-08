@@ -8,6 +8,7 @@ interface LoopDriverPort {
  boolean requested();
  boolean hasWork();
  boolean active();
+ boolean evaluating();
  void tick();
  boolean pulse();
  void fault();
