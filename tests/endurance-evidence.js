@@ -2,8 +2,14 @@
 // Proposed offline evidence contract, not authentication or proof of continuous observation.
 function verifier(){
  const durations={foreground:28800000,"screen-off":28800000,multitasking:28800000,mixed:86400000,"foreground-smoke":60000,"screen-off-smoke":60000,"multitasking-smoke":60000,"foreground-repeat-pilot":180000};
+ // Separate pilot profiles; full 8h/24h gates are unchanged.
  const stages=["foreground","screen-off","multitasking"];
- const targetPhase=mode=>(mode==="foreground-smoke"||mode==="foreground-repeat-pilot")?"foreground":mode==="screen-off-smoke"?"screen-off":mode==="multitasking-smoke"?"multitasking":mode;
+ const profiles={};
+ for(const phase of stages)for(const [suffix,ms,receipts,gap] of [["pilot",180000,4,90000],["15m",900000,4,360000],["60m",3600000,13,360000]]){
+  const key=phase+"-repeat-"+suffix;
+  profiles[key]=Object.freeze({phase,ms,receipts,gap});durations[key]=ms;
+ }
+ const targetPhase=mode=>profiles[mode]?.phase||(mode==="foreground-smoke"?"foreground":mode==="screen-off-smoke"?"screen-off":mode==="multitasking-smoke"?"multitasking":mode);
  const maxGap=30000;
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
  const identity=["run","session","process","view","lease"];
@@ -53,16 +59,17 @@ function verifier(){
   requireTrue(mode!=="mixed"||(segment===2&&segmentMs>=durations.foreground),"mixed duration");
   requireTrue(last.terminal==="COMPLETED"&&last.confirmed>=1&&last.attempts===last.confirmed,"terminal receipt");
   requireTrue(!mode.endsWith("-smoke")||last.confirmed===1,"smoke requires exactly one receipt");
-  if(mode==="foreground-repeat-pilot"){
-   requireTrue(last.confirmed===4&&lastActive.confirmed>=3,"repeat pilot receipts");
+  if(profiles[mode]){
+   const profile=profiles[mode];
+   requireTrue(last.confirmed===profile.receipts&&lastActive.confirmed>=profile.receipts-1,"repeat pilot receipts");
    let lower=first.elapsed,activeReceipts=0;
    for(let i=1;i<rows.length;i++){
     const x=rows[i],p=rows[i-1],delta=x.confirmed-p.confirmed;
     requireTrue(delta<=1,"repeat pilot ambiguous receipt interval");
-    requireTrue(x.elapsed-lower<=90000,"repeat pilot progress gap");
+    requireTrue(x.elapsed-lower<=profile.gap,"repeat pilot progress gap");
     if(delta){lower=p.elapsed;if(i<rows.length-1)activeReceipts++;}
    }
-   requireTrue(activeReceipts>=3,"repeat pilot active progress");
+   requireTrue(activeReceipts>=profile.receipts-1,"repeat pilot active progress");
   }
   return {mode,elapsedMs:lastActive.elapsed-first.elapsed,samples:rows.length,confirmed:last.confirmed,scope:first.scope};
  }
@@ -72,7 +79,9 @@ function verifier(){
    const rows=[],steps=durations[mode]/maxGap+(mode==="mixed"?2:0);
    for(let i=0;i<=steps+1;i++){
     const m=mode==="mixed"?stages[Math.min(2,Math.floor(i/961))]:targetPhase(mode);
-    const done=i===steps+1,repeat=mode==="foreground-repeat-pilot",attempts=repeat?[0,1,1,2,2,3,4,4][i]:i===0?0:1,confirmed=repeat?[0,0,1,1,2,3,3,4][i]:i<=1?0:1;
+    const done=i===steps+1,profile=profiles[mode],short=profile?.ms===180000;
+    const planned=profile&&!short?Array.from({length:profile.receipts},(_,k)=>1+Math.floor(k*(steps-2)/(profile.receipts-1))).filter(step=>i>=step).length:0;
+    const attempts=short?[0,1,1,2,2,3,4,4][i]:profile?planned:i===0?0:1,confirmed=short?[0,0,1,1,2,3,3,4][i]:profile?planned:i<=1?0:1;
     rows.push({schema:1,scope:"offline-fixture",mode,seq:i,event:i===0?"start":done?"finish":"sample",run:id(1),session:id(2),process:id(3),view:id(4),lease:id(5),route:"/c/qa-endurance-"+id(6),elapsed:1000+i*maxGap,reads:Math.min(i,steps),attempts,confirmed,clicks:attempts,_observedClicks:Array.from({length:attempts},(_,j)=>id(7+j)),manualRecoveries:0,wrongRoutes:0,duplicateClicks:0,failures:0,journalSession:id(2),journalRoute:"/c/qa-endurance-"+id(6),journalAttempts:attempts,journalConfirmed:confirmed,interactive:m!=="screen-off",foreground:m==="foreground",leaseHeld:!done,active:!done,journalActive:!done,terminal:done?"COMPLETED":""});
    }
    return rows;
@@ -116,6 +125,12 @@ function verifier(){
   reject("foreground-repeat-pilot",x=>{x.forEach(r=>{r.attempts=r.clicks=r.journalAttempts=0;r.confirmed=r.journalConfirmed=0;r._observedClicks=[];});});
   reject("foreground-repeat-pilot",x=>{x[3].foreground=false;});
   reject("foreground-repeat-pilot",x=>{x[6].elapsed-=1;});
+  for(const mode of Object.keys(profiles).filter(x=>x!=="foreground-repeat-pilot")){
+   reject(mode,x=>{x[2].interactive=!x[2].interactive;});
+   reject(mode,x=>{x[x.length-2].elapsed-=1;});
+   reject(mode,x=>{for(const r of x){r.attempts=r.confirmed=r.clicks=r.journalAttempts=r.journalConfirmed=0;r._observedClicks=[];}});
+   reject(mode,x=>{const r=x[3];r.leaseHeld=false;});
+  }
   return {positive,negative,total:positive+negative};
  }
  return {verify,selfTest};
