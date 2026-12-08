@@ -31,7 +31,7 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/core-qa
-          javac -encoding UTF-8 -d /tmp/core-qa app/src/main/java/gr/loopchat/app/{LoopDriverPort,DriverLease,DriverPulse,DriverStatus,DriverTicket,ClassicBrowser,ProjectLinks,OwnedCoreSelection,LegacyArchive,LegacyArchivePage,LegacyArchiveIndex}.java tests/{DriverCoreTest,ClassicBrowserTest,ProjectLinksTest,OwnedCoreSelectionTest,LegacyArchiveTest,LegacyArchivePageTest,LegacyArchiveRegressionTest,LegacyArchiveIndexTest,LegacyArchiveNavigationTest}.java
+          javac -encoding UTF-8 -d /tmp/core-qa app/src/main/java/gr/loopchat/app/{LoopDriverPort,DriverLease,DriverPulse,DriverStatus,DriverTicket,ClassicBrowser,ProjectLinks,OwnedCoreSelection,LegacyArchive,LegacyArchivePage,LegacyArchiveIndex}.java tests/{DriverCoreTest,ClassicBrowserTest,ProjectLinksTest,OwnedCoreSelectionTest,LegacyArchiveTest,LegacyArchivePageTest,LegacyArchiveRegressionTest,LegacyArchiveIndexTest,LegacyArchiveNavigationTest,LegacyArchiveCursorTest}.java
           java -cp /tmp/core-qa gr.loopchat.app.DriverCoreTest
           java -cp /tmp/core-qa gr.loopchat.app.ClassicBrowserTest
           java -cp /tmp/core-qa gr.loopchat.app.ProjectLinksTest
@@ -41,6 +41,7 @@ jobs:
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchiveRegressionTest
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchiveIndexTest
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchiveNavigationTest
+          java -cp /tmp/core-qa gr.loopchat.app.LegacyArchiveCursorTest
           python3 tests/manifest-entrypoints.py app/src/main/AndroidManifest.xml
           node --check app/src/main/assets/probe.js
           for test in engine send detection reliability dynamic; do node "tests/$test.test.js"; done

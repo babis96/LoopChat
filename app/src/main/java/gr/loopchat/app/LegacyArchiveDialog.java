@@ -67,12 +67,15 @@ final class LegacyArchiveDialog {
   index("StringSet",index,page,item->text("Στοιχείο StringSet",item,0,()->members(index,index.pageOf(item),back)),back);
  }
  private void text(String title,String content,int page,Runnable back){
+  text(title,new LegacyArchivePage.Cursor(content),page,back);
+ }
+ private void text(String title,LegacyArchivePage.Cursor cursor,int page,Runnable back){
   if(activity.isFinishing()||activity.isDestroyed())return;
-  int pages=LegacyArchivePage.count(content);
+  int pages=cursor.pages();
   AlertDialog.Builder dialog=new AlertDialog.Builder(activity).setTitle(title+" · "+(page+1)+"/"+pages)
-   .setMessage(LegacyArchivePage.read(content,page)).setNeutralButton("Πίσω",(d,w)->back.run());
-  if(page>0)dialog.setNegativeButton("Προηγ.",(d,w)->text(title,content,page-1,back));
-  if(page+1<pages)dialog.setPositiveButton("Επόμ.",(d,w)->text(title,content,page+1,back));
+   .setMessage(cursor.read(page)).setNeutralButton("Πίσω",(d,w)->back.run());
+  if(page>0)dialog.setNegativeButton("Προηγ.",(d,w)->text(title,cursor,page-1,back));
+  if(page+1<pages)dialog.setPositiveButton("Επόμ.",(d,w)->text(title,cursor,page+1,back));
   dialog.show();
  }
 }
