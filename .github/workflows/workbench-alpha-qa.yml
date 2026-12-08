@@ -43,3 +43,5 @@ jobs:
           node --check app/src/main/assets/probe.js
           for test in engine send detection reliability dynamic; do node "tests/$test.test.js"; done
       - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Unsigned release source compilation (no APK)
+        run: gradle --no-daemon :app:compileReleaseJavaWithJavac
