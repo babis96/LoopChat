@@ -16,6 +16,22 @@ public class SessionJournalTest {
  @Before public void setUp()throws Exception{getContext().getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();journal=new SessionJournal(getContext());}
  @After public void tearDown()throws Exception{getContext().getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();}
  private JSONObject state(int count,boolean pending)throws JSONException{return new JSONObject().put("running",true).put("count",count).put("confirmed",Math.max(0,count-1)).put("pending",pending).put("project","QA");}
+ @Test public void coreDecisionCannotDispatchBeforeJournalOrAfterDeadline()throws Exception{
+  LoopCoreSession core=new LoopCoreSession();core.state=new JSONObject().put("running",true).put("sentTurn","turn-a");
+  JSONObject result=new JSONObject().put("reason","test").put("action","send").put("nextPrompt","fixture");
+  java.util.ArrayList<String> calls=new java.util.ArrayList<>();
+  final boolean[] saved={false};final long[] deadline={0};
+  CoreDecision.Port p=new CoreDecision.Port(){
+   public boolean persist(String reason,boolean running,boolean force){calls.add("journal");return saved[0];}
+   public void stop(String reason){calls.add("stop");}public boolean advanceBatch(){calls.add("batch");return false;}public void refreshHealth(){calls.add("health");}
+   public long deadline(){return deadline[0];}public void markNotSubmitted(String reason){calls.add("rollback");}
+   public void cleanup(String old){calls.add("cleanup");}public void recover(){calls.add("recover");}public void send(String turn,String next){assertEquals("turn-a",turn);assertEquals("fixture",next);calls.add("send");}public void rollover(){calls.add("rollover");}
+  };
+  CoreDecision.dispatch(core,result,"",100,p);assertEquals(java.util.Arrays.asList("journal","stop"),calls);
+  calls.clear();saved[0]=true;deadline[0]=100;CoreDecision.dispatch(core,result,"",100,p);assertEquals(java.util.Arrays.asList("journal","health","rollback","stop"),calls);
+  calls.clear();deadline[0]=0;CoreDecision.dispatch(core,result,"",100,p);assertEquals(java.util.Arrays.asList("journal","health","send"),calls);
+  calls.clear();core.state.put("running",false);CoreDecision.dispatch(core,result,"",100,p);assertEquals(java.util.Arrays.asList("journal","stop"),calls);
+ }
  @Test public void coreSettingsAndProgressRemainIndependentOfUi()throws Exception{
   LoopCoreSession core=new LoopCoreSession();core.sessionRoute="/c/qa";core.runtime.move(RuntimeState.Phase.MONITOR);
   CoreSettings cfg=new CoreSettings(3,30,true,true,true,true,false,ResourcePolicy.Profile.NORMAL,new ProjectPolicy(true,true,true,true));
