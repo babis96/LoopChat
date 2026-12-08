@@ -1,4 +1,4 @@
-name: LoopChat 3.2 fenced handoff controller QA
+name: LoopChat 3.2 production service core migration QA
 on:
   push:
     branches: [road-to-4.0]
@@ -43,7 +43,7 @@ jobs:
             adb shell pm grant gr.loopchat.app android.permission.POST_NOTIFICATIONS
             adb shell wm dismiss-keyguard
             adb logcat -c
-            adb shell am instrument -w -e class 'gr.loopchat.app.LoopBrowserHostTest,gr.loopchat.app.ServiceOwnedCoreTest,gr.loopchat.app.RuntimeStateTest,gr.loopchat.app.SessionJournalTest,gr.loopchat.app.ScreenOffTest#testLinkedSessionSurvivesTwoRendererDeathsWithoutReplay,gr.loopchat.app.ScreenOffTest#testSupervisorRestoresActiveActivityAfterRecreation,gr.loopchat.app.ScreenOffTest#testDynamicFullChatHandoffUpdatesProjectLink,gr.loopchat.app.ScreenOffTest#testHandoffWithoutRecognizedUserBubble,gr.loopchat.app.ScreenOffTest#testHandoffReceiptRevealNeverAuthorizesUnanchoredResponse,gr.loopchat.app.ScreenOffTest#testExactUnlabelledHandoffSelectionReceipt,gr.loopchat.app.ScreenOffTest#testTwoConsecutiveHandoffsKeepNewestProjectPointer,gr.loopchat.app.ScreenOffTest#testScreenOffLoopAndTerminalStop,gr.loopchat.app.ScreenOffTest#testBackgroundWhileScreenOn,gr.loopchat.app.ScreenOffTest#testForcedDozeThenResumeWithoutReplay,gr.loopchat.app.ScreenOffTest#testNetworkLossAndReturnWhileMonitoring,gr.loopchat.app.ScreenOffTest#testAndroidTrimMemoryDuringActiveLoop,gr.loopchat.app.ScreenOffTest#testRendererTerminationPausesUncertainSession' gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee rc7-qa.txt
+            adb shell am instrument -w -e class 'gr.loopchat.app.LoopBrowserHostTest,gr.loopchat.app.ServiceOwnedCoreTest,gr.loopchat.app.RuntimeStateTest,gr.loopchat.app.SessionJournalTest,gr.loopchat.app.ScreenOffTest#testLinkedSessionSurvivesTwoRendererDeathsWithoutReplay,gr.loopchat.app.ScreenOffTest#testProductionServiceCoreKeepsBrowserAcrossMainActivityRecreation,gr.loopchat.app.ScreenOffTest#testSupervisorRestoresActiveActivityAfterRecreation,gr.loopchat.app.ScreenOffTest#testDynamicFullChatHandoffUpdatesProjectLink,gr.loopchat.app.ScreenOffTest#testHandoffWithoutRecognizedUserBubble,gr.loopchat.app.ScreenOffTest#testHandoffReceiptRevealNeverAuthorizesUnanchoredResponse,gr.loopchat.app.ScreenOffTest#testExactUnlabelledHandoffSelectionReceipt,gr.loopchat.app.ScreenOffTest#testTwoConsecutiveHandoffsKeepNewestProjectPointer,gr.loopchat.app.ScreenOffTest#testScreenOffLoopAndTerminalStop,gr.loopchat.app.ScreenOffTest#testBackgroundWhileScreenOn,gr.loopchat.app.ScreenOffTest#testForcedDozeThenResumeWithoutReplay,gr.loopchat.app.ScreenOffTest#testNetworkLossAndReturnWhileMonitoring,gr.loopchat.app.ScreenOffTest#testAndroidTrimMemoryDuringActiveLoop,gr.loopchat.app.ScreenOffTest#testRendererTerminationPausesUncertainSession' gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner | tee rc7-qa.txt
             adb logcat -d -s LoopChatQA:I > rc7-logcat.txt
             grep -Eq 'OK \([0-9]+ tests\)' rc7-qa.txt
             grep -Fq 'DETACHED_BROWSER_HOST_PASS' rc7-logcat.txt
@@ -55,6 +55,7 @@ jobs:
             grep -Fq 'HANDOFF_READ_ONLY_REVEAL_PASS' rc7-logcat.txt
             grep -Fq 'HANDOFF_EXACT_SELECTION_PASS' rc7-logcat.txt
             grep -Fq 'SUPERVISOR_ACTIVITY_RECREATION_PASS' rc7-logcat.txt
+            grep -Fq 'PRODUCTION_SERVICE_CORE_RECREATION_PASS' rc7-logcat.txt
             grep -Fq 'REPEATED_RENDERER_NO_REPLAY_PASS' rc7-logcat.txt
             grep -Fq 'NETWORK_RESTORE_NO_REPLAY_PASS' rc7-logcat.txt
             grep -Fq 'DOZE_EXIT_NO_REPLAY_PASS' rc7-logcat.txt
