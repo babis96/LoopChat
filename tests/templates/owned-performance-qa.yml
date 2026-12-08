@@ -28,6 +28,7 @@ jobs:
       - run: node tests/performance-evidence.js --self-test
       - run: node app/src/androidTest/assets/performance-paired.js
       - run: node tests/performance-log.js --self-test
+      - run: node tests/performance-integration.test.js
       - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable KVM
         run: |
