@@ -1,0 +1,113 @@
+{
+  "expected": [
+    {
+      "workflowRun": 48186929795,
+      "job": 147904340438,
+      "commit": "38aa2f2b85153dd69411ee337a2e7a6efed15b45",
+      "mode": "foreground-repeat-pilot"
+    },
+    {
+      "workflowRun": 48188792037,
+      "job": 147910837245,
+      "commit": "462058bc625ba1969ab5e0e1b54b0d59f690ffca",
+      "mode": "screen-off-repeat-pilot"
+    }
+  ],
+  "registry": {
+    "pilots": [
+      {
+        "workflowRun": 48186929795,
+        "job": 147904340438,
+        "commit": "38aa2f2b85153dd69411ee337a2e7a6efed15b45",
+        "mode": "foreground-repeat-pilot",
+        "elapsedMs": 186054,
+        "samples": 23,
+        "confirmed": 4,
+        "scope": "offline-fixture",
+        "pid": 3226,
+        "run": "39baf814-b529-4234-9492-3fb3b528e325",
+        "session": "7d4664f1-87d0-43e4-9778-aad151d0359e",
+        "activeReceipts": 4,
+        "intervals": [
+          {
+            "receipt": 1,
+            "earliestMs": 23038,
+            "latestMs": 31054,
+            "active": true
+          },
+          {
+            "receipt": 2,
+            "earliestMs": 68031,
+            "latestMs": 76040,
+            "active": true
+          },
+          {
+            "receipt": 3,
+            "earliestMs": 113027,
+            "latestMs": 121037,
+            "active": true
+          },
+          {
+            "receipt": 4,
+            "earliestMs": 158026,
+            "latestMs": 166036,
+            "active": true
+          }
+        ],
+        "maxGapMs": 53009,
+        "maxSampleGapMs": 10021,
+        "totalReads": 72,
+        "terminal": "COMPLETED",
+        "limits": "Sampled offline fixture evidence, not continuous observation or live-device endurance."
+      },
+      {
+        "workflowRun": 48188792037,
+        "job": 147910837245,
+        "commit": "462058bc625ba1969ab5e0e1b54b0d59f690ffca",
+        "mode": "screen-off-repeat-pilot",
+        "elapsedMs": 186049,
+        "samples": 23,
+        "confirmed": 4,
+        "scope": "offline-fixture",
+        "pid": 3334,
+        "run": "f4cddc44-3dbf-4ea1-b715-219484203ce2",
+        "session": "2dfde9f7-de54-424a-a704-75375f2a6413",
+        "activeReceipts": 4,
+        "intervals": [
+          {
+            "receipt": 1,
+            "earliestMs": 23028,
+            "latestMs": 31080,
+            "active": true
+          },
+          {
+            "receipt": 2,
+            "earliestMs": 68032,
+            "latestMs": 76044,
+            "active": true
+          },
+          {
+            "receipt": 3,
+            "earliestMs": 113024,
+            "latestMs": 121037,
+            "active": true
+          },
+          {
+            "receipt": 4,
+            "earliestMs": 158021,
+            "latestMs": 166030,
+            "active": true
+          }
+        ],
+        "maxGapMs": 53016,
+        "maxSampleGapMs": 10017,
+        "totalReads": 53,
+        "terminal": "COMPLETED",
+        "limits": "Sampled offline fixture evidence, not continuous observation or live-device endurance."
+      }
+    ],
+    "distinctProfiles": 2,
+    "scope": "independent offline pilots",
+    "continuousEnduranceCertified": false
+  }
+}

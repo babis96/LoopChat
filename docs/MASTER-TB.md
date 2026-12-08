@@ -413,3 +413,7 @@ Compile 48184516843/job 147895893059 SUCCESS including release Java. Activated w
 
 ## TB-144 — foreground repeated-work pilot certified
 Run 48186929795/job 147904340438 SUCCESS; exact execution-commit verifier PASS, PID 3226, 23 samples, 186054ms active span, 200.453s instrumentation, four distinct confirmed local receipts all while active, conservative maximum gap 53009ms, no duplicate clicks, same session/process/view/lease/route. Evidence archived in docs/endurance-repeat-48186929795.json. Offline emulator only, not live service, device or 8h/24h certificate. Seven staged commits integrated with no active competing runs, HEAD 706e4a7, 210 integrated commits before archive. Estimate 53%. Compile before screen-off workflow activation.
+
+
+## TB-152–153 — screen-off repeat pilot certified
+Run 48188792037/job 147910837245 SUCCESS at 462058bc625ba1969ab5e0e1b54b0d59f690ffca. Exact-source native verifier PASS; 186049ms active span, 197.425s instrumentation, 23 samples all noninteractive, 4 distinct active local confirmations, max conservative receipt gap 53016ms, max sample gap 10017ms, 53 additional reads. PID 3334. Offline emulator only. Archived raw evidence in docs/endurance-repeat-48188792037.json. Two independent profiles verified in registry; not concatenated evidence and no continuous endurance certificate. Roadmap estimate 54%. Next multitasking 3m, then 15m/60m profiles serially.
