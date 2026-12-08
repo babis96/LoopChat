@@ -19,13 +19,13 @@ public class SessionJournalTest {
  static final class HandoffFixture implements CoreHandoffController.Port{
   final LoopCoreSession core=new LoopCoreSession();final CoreHandoffController controller=new CoreHandoffController(core,this);
   final java.util.ArrayList<String> events=new java.util.ArrayList<>();
-  String url="https://chatgpt.com/c/source",script="",stopped="";Object host=new Object();int epoch=1,clicks=0,links=0;boolean allowJournal=true;
+  String url="https://chatgpt.com/c/source",script="",stopped="";Object host=new Object();int epoch=1,clicks=0,links=0;boolean allowJournal=true,network=true;
   android.webkit.ValueCallback<String> pending;Runnable scheduled;
   HandoffFixture()throws Exception{
    core.sessionRoute="/c/source";core.sessionProject="QA";core.sessionId="fixture";core.sessionCommand="Offline only";core.state.put("count",1).put("confirmed",1).put("running",true);
    core.settings=new CoreSettings(0,0,true,true,true,true,false,ResourcePolicy.Profile.NORMAL,new ProjectPolicy(true,true,true,true));core.runtime.move(RuntimeState.Phase.MONITOR);
   }
-  public boolean active(){return core.runtime.active();}public boolean canRun(){return active();}public boolean evaluating(){return core.runtime.evaluating();}public boolean conversation(){return !ClassicBrowser.conversationRoute(url).isEmpty();}public boolean chat(){return url.startsWith("https://chatgpt.com/");}public boolean hasBrowser(){return host!=null;}public boolean dynamic(){return true;}public boolean dynamicHandoffAllowed(){return true;}public boolean freshRolloverTarget(String route){return "/c/target".equals(route);}public boolean resourceGate(){return true;}public boolean networkAvailable(){return true;}public boolean backgroundAllowed(){return true;}
+  public boolean active(){return core.runtime.active();}public boolean canRun(){return active();}public boolean evaluating(){return core.runtime.evaluating();}public boolean conversation(){return !ClassicBrowser.conversationRoute(url).isEmpty();}public boolean chat(){return url.startsWith("https://chatgpt.com/");}public boolean hasBrowser(){return host!=null;}public boolean dynamic(){return true;}public boolean dynamicHandoffAllowed(){return true;}public boolean freshRolloverTarget(String route){return "/c/target".equals(route);}public boolean resourceGate(){return true;}public boolean networkAvailable(){return network;}public boolean backgroundAllowed(){return true;}
   public int epoch(){return epoch;}public long deadline(){return 0;}public String protocol(){return "Offline fixture";}public String url(){return url;}public Object browserIdentity(){return host;}
   public void move(RuntimeState.Phase phase){core.runtime.move(phase);}public void eval(String js,android.webkit.ValueCallback<String> callback){assertNull(pending);script=js;pending=callback;if(js.startsWith("return JSON.stringify(clickFilled(")){assertTrue(events.contains("HANDOFF_CLICK_INTENT"));clicks++;}}
   public void post(Runnable work,long delay){assertNull(scheduled);scheduled=work;}public void resetReadTimers(){}
@@ -54,6 +54,19 @@ public class SessionJournalTest {
   HandoffFixture host=new HandoffFixture();host.prepare();host.host=new Object();host.runDelayed();assertEquals(0,host.clicks);assertNull(host.pending);
   HandoffFixture serial=new HandoffFixture();serial.prepare();serial.core.inspectSerial++;serial.runDelayed();assertEquals(0,serial.clicks);
   HandoffFixture journal=new HandoffFixture();journal.prepare();journal.allowJournal=false;journal.runDelayed();assertEquals(0,journal.clicks);assertEquals("journal failure",journal.stopped);
+ }
+ @Test public void handoffReadCallbacksWaitForNetworkBeforeNavigationFillOrCommit()throws Exception{
+  HandoffFixture source=new HandoffFixture();source.controller.beginRollover();source.network=false;
+  source.respond(new JSONObject().put("ok",true).put("text","Offline handoff only"));
+  assertEquals(RuntimeState.Phase.MONITOR,source.core.runtime.phase());assertEquals("https://chatgpt.com/c/source",source.url);assertEquals(0,source.clicks);
+  HandoffFixture home=new HandoffFixture();home.controller.beginRollover();home.respond(new JSONObject().put("ok",true).put("text","Offline handoff only"));
+  home.controller.tickRollover();home.network=false;home.respond(new JSONObject().put("ready",true));
+  assertEquals(RuntimeState.Phase.HANDOFF_HOME,home.core.runtime.phase());assertNull(home.pending);assertEquals(0,home.clicks);
+  HandoffFixture ack=new HandoffFixture();ack.prepare();ack.runDelayed();ack.respond(new JSONObject().put("ok",true).put("freshDocument","doc-a"));
+  ack.url="https://chatgpt.com/c/target";JSONObject receipt=new JSONObject().put("ready",true).put("exact",true).put("evidence","exact_handoff_user").put("user","user-a").put("document","doc-b").put("matches",1);
+  ack.controller.tickRollover();ack.respond(receipt);ack.controller.tickRollover();ack.network=false;ack.respond(receipt);
+  assertEquals(0,ack.links);assertEquals(1,ack.clicks);assertEquals(RuntimeState.Phase.HANDOFF_ACK,ack.core.runtime.phase());
+  ack.network=true;ack.controller.tickRollover();ack.respond(receipt);assertEquals(0,ack.links);ack.controller.tickRollover();ack.respond(receipt);assertEquals(1,ack.links);assertEquals(1,ack.clicks);
  }
  @Test public void coreHandoffEvidenceRequiresTwoMatchingNonemptyObservations()throws Exception{
   LoopCoreSession a=new LoopCoreSession(),b=new LoopCoreSession();
