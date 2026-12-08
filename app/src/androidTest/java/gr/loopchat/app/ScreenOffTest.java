@@ -255,6 +255,74 @@ public class ScreenOffTest {
    }finally{ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});shell("svc wifi enable");shell("svc data enable");}
   }
  }
+ private static String enduranceAsset(String name)throws Exception{
+  try(java.io.InputStream in=InstrumentationRegistry.getInstrumentation().getContext().getAssets().open(name);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+   byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+   return new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+  }
+ }
+ @Test public void testOwnedCoreEnduranceSmoke()throws Exception{
+  org.junit.Assume.assumeTrue("Explicit isolated smoke only","foreground-smoke".equals(InstrumentationRegistry.getArguments().getString("endurance_mode")));
+  Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  assertTrue("Debug emulator only",(target.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&(android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone")));
+  assertTrue(target.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
+  assertTrue(target.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE).getAll().isEmpty());
+  String template=enduranceAsset("endurance-smoke.html"),ledger=enduranceAsset("endurance-ledger.js"),placeholder="/*__ENDURANCE_LEDGER__*/";
+  assertTrue("Exactly one ledger insertion",template.indexOf(placeholder)>=0&&template.indexOf(placeholder)==template.lastIndexOf(placeholder));
+  final String page=template.replace(placeholder,ledger);
+  final String name="QA Endurance "+SessionJournal.newId(),route="/c/qa-endurance-"+SessionJournal.newId(),url="https://chatgpt.com"+route;
+  final AtomicReference<ServiceCoreDriver> driver=new AtomicReference<>();
+  final AtomicReference<EnduranceCollector> collector=new AtomicReference<>();
+  final java.io.StringWriter evidence=new java.io.StringWriter();
+  try{
+   // Avoid the Activity's initial real URL request during startup. The emulator
+   // must have no active network until its local interception is installed.
+   shell("svc wifi disable");shell("svc data disable");
+   android.net.ConnectivityManager cm=target.getSystemService(android.net.ConnectivityManager.class);
+   assertNotNull(cm);long offlineUntil=SystemClock.elapsedRealtime()+15000;
+   while(cm.getActiveNetwork()!=null&&SystemClock.elapsedRealtime()<offlineUntil)SystemClock.sleep(200);
+   assertNull("Startup isolation required",cm.getActiveNetwork());
+   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+    scenario.onActivity(a->activity=a);
+    android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE),prefs=activity.getPreferences(Context.MODE_PRIVATE);
+    final String oldProject=projects.getString("current","LoopChat");
+    try{
+     ui(()->{
+      activity.stop("Fixture");
+      assertTrue(activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
+      assertTrue(ProjectNotes.createLinkedClassic(activity,name,url));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
+      activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.autoDeleteRetired.setChecked(false);activity.strict.setChecked(true);activity.autoRecover.setChecked(true);activity.autoRollover.setChecked(true);activity.durationMinutes=0;activity.maxSends=0;
+      prefs.edit().putBoolean("qa_service_core",true).commit();installSupervisorFixture(url,page);
+     });
+     shell("svc wifi enable");shell("svc data enable");
+     waitFor("Local page ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+     assertEquals("true",eval("document.readyState==='complete' && window.qaEnduranceStage==='held' && window.qaSends===0"));
+     ui(()->{activity.startSession(null);ServiceCoreDriver d=activity.ownedDriver;assertNotNull(d);driver.set(d);d.installOfflineFixtures(java.util.Map.of(url,page));});
+     ServiceCoreDriver d=driver.get();
+     waitFor("Owned service acquired",15000,()->d.backgroundAllowed()&&d.foreground()&&d.networkAvailable());
+     ui(()->{try{collector.set(new EnduranceCollector(d,"foreground-smoke",evidence));}catch(Exception e){throw new AssertionError(e);}});
+     EnduranceCollector c=collector.get();assertNotNull(c);
+     c.sample(false);
+     long began=SystemClock.elapsedRealtime();
+     // Keep the actual service monitoring the held local response. Do not
+     // accelerate the production clock or polling; never tick the driver here.
+     do{SystemClock.sleep(12000);c.sample(false);}while(SystemClock.elapsedRealtime()-began<60000);
+     assertEquals("true",ownedEval(d,"window.qaRelease()"));
+     waitFor("One observed local click",20000,()->d.active()&&d.core.state.optInt("count")==1&&("CLICK_OBSERVED".equals(d.core.state.optString("operationStage"))||"ACK_OBSERVED".equals(d.core.state.optString("operationStage"))));
+     assertEquals("true",ownedEval(d,"window.qaSends===1 && window.qaEnduranceStage==='working' && window.qaEnduranceErrors===0"));
+     c.sample(false);
+     assertEquals("true",ownedEval(d,"window.qaFinish()"));
+     waitFor("Natural completion and released wake lease",20000,()->!d.active()&&"COMPLETED".equals(d.core.state.optString("phase"))&&LoopService.instance.get()==null);
+     c.sample(true);
+     String[] lines=evidence.toString().split("\n");assertTrue(lines.length>=4);
+     for(String line:lines){assertTrue("Evidence line too long",line.length()<3000);android.util.Log.i("LoopChatQA","ENDURANCE_SMOKE_ROW "+line);}
+     android.util.Log.i("LoopChatQA","OWNED_ENDURANCE_SMOKE_PASS");
+    }finally{
+     ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});
+    }
+   }
+  }finally{shell("svc wifi enable");shell("svc data enable");}
+ }
  private void requireFreshRecoveryFixture(String mode){
   org.junit.Assume.assumeTrue("Explicit isolated recovery test only",mode.equals(InstrumentationRegistry.getArguments().getString("recovery_chain")));
   Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
