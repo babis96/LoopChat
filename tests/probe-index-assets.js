@@ -1,0 +1,11 @@
+'use strict';
+const fs=require('fs'),crypto=require('crypto');
+const {buildCandidate,ORIGINAL_BLOB}=require('./probe-index-build.js');
+const read=p=>fs.readFileSync(p,'utf8');
+const original=read('app/src/main/assets/probe.js'),bytes=Buffer.from(original,'utf8');
+const blob=crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+if(blob!==ORIGINAL_BLOB||buildCandidate(original,blob)!==read('app/src/androidTest/assets/performance-index-candidate.js'))throw Error('candidate asset identity');
+if(read('tests/probe-index-parity.js')!==read('app/src/androidTest/assets/performance-index-parity.js'))throw Error('parity asset identity');
+const qualification=read('tests/probe-index-qualification.js').replace("const {compareProbeObservations}=require('./probe-index-parity.js');\n",'');
+if(qualification!==read('app/src/androidTest/assets/performance-index-qualification.js'))throw Error('qualification asset identity');
+console.log('PASS: exact source-derived candidate and parity/qualification assets');

@@ -1131,15 +1131,18 @@ public class ScreenOffTest {
    .put("pssKiB",android.os.Debug.getPss()).put("elapsedMs",SystemClock.elapsedRealtime())
    .put("cpuMs",android.os.Process.getElapsedCpuTime());
  }
- @Test public void testPairedOfflinePerformance()throws Exception{
+ @Test public void testPairedOfflinePerformance()throws Exception{runOfflinePerformance(false);}
+ @Test public void testFlatIndexOfflinePerformance()throws Exception{runOfflinePerformance(true);}
+ private void runOfflinePerformance(boolean indexMode)throws Exception{
   android.os.Bundle args=InstrumentationRegistry.getArguments();
-  org.junit.Assume.assumeTrue("Explicit isolated performance only","batch-offline".equals(args.getString("performance_mode")));
+  org.junit.Assume.assumeTrue("Explicit isolated performance only",(indexMode?"index-offline":"batch-offline").equals(args.getString("performance_mode")));
   Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
   assertTrue((target.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0);
   assertTrue(android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone"));
   String commit=args.getString("performance_commit","");assertTrue(commit.matches("[a-f0-9]{40}"));
-  String run=SessionJournal.newId(),url="https://chatgpt.com/c/qa-performance-"+run;
-  String baseline=enduranceAsset("performance-baseline.js"),harness=enduranceAsset("performance-adaptive-batch.js");
+  String run=SessionJournal.newId(),url="https://chatgpt.com/c/"+(indexMode?"qa-index-":"qa-performance-")+run;
+  String retainedBaseline=enduranceAsset("performance-baseline.js"),harness=enduranceAsset("performance-adaptive-batch.js");
+  String qualification=indexMode?enduranceAsset("performance-index-parity.js")+"\n"+enduranceAsset("performance-index-qualification.js"):"";
   String page="<!doctype html><html><head><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'\"></head><body><form><textarea id='prompt-textarea' name='prompt'></textarea><button type='button' data-testid='send-button' onclick='window.qaSends++'>Send</button></form><button data-testid='stop-button'>Stop generating</button><script>window.qaSends=0</script></body></html>";
   java.util.concurrent.atomic.AtomicInteger unexpected=new java.util.concurrent.atomic.AtomicInteger();
   try{
@@ -1158,7 +1161,8 @@ public class ScreenOffTest {
      });
      waitFor("Isolated benchmark page",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
      assertTrue(recoveryStartupOffline());assertEquals("true",eval("document.readyState==='complete' && window.qaSends===0"));
-     final String current=activity.probe;
+     final String baseline=indexMode?activity.probe:retainedBaseline;
+     final String current=indexMode?enduranceAsset("performance-index-candidate.js"):activity.probe;
      assertEquals(args.getString("performance_baseline_blob"),performanceBlob(baseline));
      assertEquals(args.getString("performance_current_blob"),performanceBlob(current));
      PowerManager power=target.getSystemService(PowerManager.class);
@@ -1179,6 +1183,7 @@ public class ScreenOffTest {
       assertTrue(recoveryStartupOffline());assertTrue(power.isInteractive());assertTrue(onUi(()->activity.web.hasWindowFocus()));
       assertEquals("true",eval("(()=>{document.querySelectorAll('#qa-large').forEach(e=>e.remove());const v=document.createElement('div');v.id='qa-large';v.style.cssText='height:320px;overflow-y:auto';const f=document.createDocumentFragment();for(let i=0;i<"+pairs+";i++){const u=document.createElement('article');u.setAttribute('data-message-author-role','user');u.setAttribute('data-message-id','u'+i);u.textContent='continue';const a=document.createElement('article');a.setAttribute('data-message-author-role','assistant');a.setAttribute('data-message-id','a'+i);a.innerHTML='<div class=markdown><p>Example response '+i+'</p><p>TB_CONTINUE</p></div>';f.append(u,a);}v.append(f);document.body.prepend(v);return true;})()"));
       String js="(function(){"+harness+"\nconst old=(function(){"+baseline+"\nreturn ()=>inspect('continue',false).p;})();const fresh=(function(){"+current+"\nreturn {full:()=>inspect('continue',false).p,prepare:()=>sampleActivity(inspect('continue',false),false),light:()=>lightActivity(false)};})();return measureAdaptiveBatchCase("+pairs+",old,fresh.full,fresh.light,fresh.prepare,()=>performance.now(),"+resolution+");})()";
+      if(indexMode)js="(function(){"+harness+"\n"+qualification+"\nconst original=(function(){"+baseline+"\nreturn inspect;})();const candidate=(function(){"+current+"\nreturn {observe:inspect,full:()=>inspect('continue',false).p,prepare:()=>sampleActivity(inspect('continue',false),false),light:()=>lightActivity(false)};})();const before=qualifyIndexCase(original,candidate.observe,"+pairs+",'before',location.pathname);const row=measureAdaptiveBatchCase("+pairs+",()=>original('continue',false).p,candidate.full,candidate.light,candidate.prepare,()=>performance.now(),"+resolution+");row.parity=before.concat(qualifyIndexCase(original,candidate.observe,"+pairs+",'after',location.pathname));return row;})()";
       // Return a bounded diagnostic object for JavaScript exceptions; never turn
       // an exception into a successful measurement or weaken the verifier.
       String guarded="(function(){try{return "+js+";}catch(e){return {qaError:String(e&&e.message||e).slice(0,240)};}})()";
@@ -1191,8 +1196,9 @@ public class ScreenOffTest {
      }
      resources.put(performanceResource("after"));
      assertTrue(recoveryStartupOffline());assertEquals(0,unexpected.get());assertEquals("0",eval("window.qaSends"));
-     org.json.JSONObject report=new org.json.JSONObject().put("schema",2).put("method","bounded-batches-v2").put("scope","offline-emulator").put("run",run).put("environment",env).put("sends",0).put("externalRequests",unexpected.get()).put("warmups",3).put("cases",cases)
+     org.json.JSONObject report=new org.json.JSONObject().put("schema",2).put("method",indexMode?"flat-index-batches-v1":"bounded-batches-v2").put("scope","offline-emulator").put("run",run).put("environment",env).put("sends",0).put("externalRequests",unexpected.get()).put("warmups",3).put("cases",cases)
       .put("resources",new org.json.JSONObject().put("pid",android.os.Process.myPid()).put("samples",resources));
+     if(indexMode)report.put("comparison","production-vs-flat-index-candidate");
      String json=report.toString();
      // Chunk by UTF-16 code units without splitting surrogate pairs.
      int index=0,seq=0;while(index<json.length()){int end=Math.min(json.length(),index+700);if(end<json.length()&&Character.isHighSurrogate(json.charAt(end-1)))end--;android.util.Log.i("LoopChatQA","PERFORMANCE_CHUNK "+seq+++" "+json.substring(index,end));index=end;}
