@@ -11,6 +11,8 @@ final class LoopCoreSession {
  String sessionRoute="",sessionId="",sessionProject="",sessionCommand="",receiptCommand="",journalSignature="",commandDigest="";
  boolean journalFault=false;
  CoreSettings settings;
+ final CoreHandoffState handoff=new CoreHandoffState();
+ int inspectSerial;
  final RuntimeState runtime=new RuntimeState();
  final ViewHealth viewHealth=new ViewHealth();
  final MemoryGate memoryGate=new MemoryGate();
