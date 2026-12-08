@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # One explicit smoke test on a fresh disposable emulator; no uploaded artifacts.
 set -euo pipefail
-[[ $# == 0 ]]
+[[ $# -le 1 ]]
+mode=${1:-foreground-smoke}
+[[ "$mode" == foreground-smoke || "$mode" == screen-off-smoke ]]
 serial=$(adb get-serialno)
 [[ "$serial" =~ ^emulator-[0-9]+$ ]]
 adbq(){ adb -s "$serial" "$@"; }
@@ -33,7 +35,7 @@ adbq logcat -c
 adb -s "$serial" logcat -v threadtime -s LoopChatQA:I > "$work/logcat.txt" &
 capture_pid=$!
 status=0
-adbq shell am instrument -w -e class 'gr.loopchat.app.ScreenOffTest#testOwnedCoreEnduranceSmoke' -e endurance_mode foreground-smoke gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tr -d '\r' | tee "$work/instrumentation.txt" || status=$?
+adbq shell am instrument -w -e class 'gr.loopchat.app.ScreenOffTest#testOwnedCoreEnduranceSmoke' -e endurance_mode "$mode" gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tr -d '\r' | tee "$work/instrumentation.txt" || status=$?
 if [[ "$status" == 0 ]]; then
  for ((i=0;i<25;i++)); do
   if grep -Eq ' I LoopChatQA: OWNED_ENDURANCE_SMOKE_PASS[[:space:]]*$' "$work/logcat.txt"; then break; fi
@@ -44,4 +46,4 @@ fi
 stop_capture
 cat "$work/logcat.txt"
 [[ "$status" == 0 ]]
-node tests/endurance-smoke-log.js "$work/instrumentation.txt" "$work/logcat.txt"
+node tests/endurance-smoke-log.js "$work/instrumentation.txt" "$work/logcat.txt" "$mode"

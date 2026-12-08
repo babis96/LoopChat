@@ -262,7 +262,9 @@ public class ScreenOffTest {
   }
  }
  @Test public void testOwnedCoreEnduranceSmoke()throws Exception{
-  org.junit.Assume.assumeTrue("Explicit isolated smoke only","foreground-smoke".equals(InstrumentationRegistry.getArguments().getString("endurance_mode")));
+  final String mode=InstrumentationRegistry.getArguments().getString("endurance_mode");
+  org.junit.Assume.assumeTrue("Explicit isolated smoke only","foreground-smoke".equals(mode)||"screen-off-smoke".equals(mode));
+  final boolean screenOff="screen-off-smoke".equals(mode);
   Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
   assertTrue("Debug emulator only",(target.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&(android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone")));
   assertTrue(target.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
@@ -301,8 +303,9 @@ public class ScreenOffTest {
      ui(()->{activity.startSession(null);ServiceCoreDriver d=activity.ownedDriver;assertNotNull(d);driver.set(d);d.installOfflineFixtures(java.util.Map.of(url,page));});
      ServiceCoreDriver d=driver.get();
      waitFor("Owned service acquired",15000,()->d.backgroundAllowed()&&d.foreground()&&d.networkAvailable());
-     ui(()->{try{collector.set(new EnduranceCollector(d,"foreground-smoke",evidence));}catch(Exception e){throw new AssertionError(e);}});
+     ui(()->{try{collector.set(new EnduranceCollector(d,mode,evidence));}catch(Exception e){throw new AssertionError(e);}});
      EnduranceCollector c=collector.get();assertNotNull(c);
+     if(screenOff){PowerManager power=target.getSystemService(PowerManager.class);assertNotNull(power);shell("input keyevent 223");waitFor("Actual noninteractive screen before sampling",10000,()->!power.isInteractive());}
      c.sample(false);
      long began=SystemClock.elapsedRealtime();
      // Keep the actual service monitoring the held local response. Do not
@@ -319,6 +322,7 @@ public class ScreenOffTest {
      for(String line:lines){assertTrue("Evidence line too long",line.length()<3000);android.util.Log.i("LoopChatQA","ENDURANCE_SMOKE_ROW "+line);}
      android.util.Log.i("LoopChatQA","OWNED_ENDURANCE_SMOKE_PASS");
     }finally{
+     if(screenOff){shell("input keyevent 224");shell("wm dismiss-keyguard");}
      ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});
     }
    }

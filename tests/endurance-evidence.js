@@ -1,8 +1,9 @@
 'use strict';
 // Proposed offline evidence contract, not authentication or proof of continuous observation.
 function verifier(){
- const durations={foreground:28800000,"screen-off":28800000,multitasking:28800000,mixed:86400000,"foreground-smoke":60000};
+ const durations={foreground:28800000,"screen-off":28800000,multitasking:28800000,mixed:86400000,"foreground-smoke":60000,"screen-off-smoke":60000};
  const stages=["foreground","screen-off","multitasking"];
+ const targetPhase=mode=>mode==="foreground-smoke"?"foreground":mode==="screen-off-smoke"?"screen-off":mode;
  const maxGap=30000;
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
  const identity=["run","session","process","view","lease"];
@@ -27,7 +28,7 @@ function verifier(){
    if(p)requireTrue(p._observedClicks.every((id,j)=>x._observedClicks[j]===id),"rewritten click history");
    requireTrue(x.journalSession===x.session&&x.journalRoute===x.route&&x.journalAttempts===x.attempts&&x.journalConfirmed===x.confirmed,"journal mismatch");
    requireTrue(typeof x.interactive==="boolean"&&typeof x.foreground==="boolean"&&x.leaseHeld===(i!==rows.length-1)&&x.active===(i!==rows.length-1)&&x.journalActive===x.active,"observation");
-   requireTrue(mode==="mixed"||phase(x)===(mode==="foreground-smoke"?"foreground":mode),"wrong phase");
+   requireTrue(mode==="mixed"||phase(x)===targetPhase(mode),"wrong phase");
    requireTrue(i===rows.length-1?x.terminal==="COMPLETED":x.terminal==="","premature terminal");
    if(p){
     const dt=x.elapsed-p.elapsed;
@@ -51,7 +52,7 @@ function verifier(){
   requireTrue(lastActive.elapsed-first.elapsed>=durations[mode],"duration");
   requireTrue(mode!=="mixed"||(segment===2&&segmentMs>=durations.foreground),"mixed duration");
   requireTrue(last.terminal==="COMPLETED"&&last.confirmed>=1&&last.attempts===last.confirmed,"terminal receipt");
-  requireTrue(mode!=="foreground-smoke"||last.confirmed===1,"smoke requires exactly one receipt");
+  requireTrue(!mode.endsWith("-smoke")||last.confirmed===1,"smoke requires exactly one receipt");
   return {mode,elapsedMs:lastActive.elapsed-first.elapsed,samples:rows.length,confirmed:last.confirmed,scope:first.scope};
  }
  function selfTest(){
@@ -59,7 +60,7 @@ function verifier(){
   function fixture(mode){
    const rows=[],steps=durations[mode]/maxGap+(mode==="mixed"?2:0);
    for(let i=0;i<=steps+1;i++){
-    const m=mode==="mixed"?stages[Math.min(2,Math.floor(i/961))]:mode==="foreground-smoke"?"foreground":mode;
+    const m=mode==="mixed"?stages[Math.min(2,Math.floor(i/961))]:targetPhase(mode);
     const done=i===steps+1,attempts=i===0?0:1,confirmed=i<=1?0:1;
     rows.push({schema:1,scope:"offline-fixture",mode,seq:i,event:i===0?"start":done?"finish":"sample",run:id(1),session:id(2),process:id(3),view:id(4),lease:id(5),route:"/c/qa-endurance-"+id(6),elapsed:1000+i*maxGap,reads:Math.min(i,steps),attempts,confirmed,clicks:attempts,_observedClicks:attempts?[id(7)]:[],manualRecoveries:0,wrongRoutes:0,duplicateClicks:0,failures:0,journalSession:id(2),journalRoute:"/c/qa-endurance-"+id(6),journalAttempts:attempts,journalConfirmed:confirmed,interactive:m!=="screen-off",foreground:m==="foreground",leaseHeld:!done,active:!done,journalActive:!done,terminal:done?"COMPLETED":""});
    }
@@ -92,6 +93,9 @@ function verifier(){
   reject("foreground-smoke",x=>{x[2].elapsed-=1;});
   reject("foreground-smoke",x=>{x[3].attempts=2;x[3].confirmed=2;x[3].clicks=2;x[3].journalAttempts=2;x[3].journalConfirmed=2;x[3]._observedClicks=[id(7),id(8)];});
   reject("foreground",x=>{x.forEach(r=>r.mode="foreground-smoke");});
+  reject("screen-off-smoke",x=>{x[1].interactive=true;});
+  reject("screen-off-smoke",x=>{x[2].elapsed-=1;});
+  reject("screen-off-smoke",x=>{x[3].attempts=2;x[3].confirmed=2;x[3].clicks=2;x[3].journalAttempts=2;x[3].journalConfirmed=2;x[3]._observedClicks=[id(7),id(8)];});
   return {positive,negative,total:positive+negative};
  }
  return {verify,selfTest};

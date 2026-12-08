@@ -1,6 +1,7 @@
 'use strict';
 // Verify raw native smoke logcat records, never infer an 8h endurance result.
-function smokeLog(verify, instrumentation, logcat) {
+function smokeLog(verify, instrumentation, logcat, mode="foreground-smoke") {
+ if(!["foreground-smoke","screen-off-smoke"].includes(mode))throw Error("invalid smoke mode");
  const summaries=[...instrumentation.matchAll(/^\s*OK \((\d+) tests?\)\s*$/gm)].map(m=>m[1]);
  if(summaries.length!==1||summaries[0]!=="1"||/FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|Process crashed/.test(instrumentation))throw Error("instrumentation not successful");
  const durations=[...instrumentation.matchAll(/^\s*Time: ((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,3})?)\s*$/gm)].map(m=>Number(m[1].replace(/,/g,"")));
@@ -28,7 +29,7 @@ function smokeLog(verify, instrumentation, logcat) {
   }
  }
  if(!terminal)throw Error("missing terminal marker");
- const result=verify(rows,"foreground-smoke");
+ const result=verify(rows,mode);
  if(rows[rows.length-1].elapsed-rows[0].elapsed>durations[0]*1000+1)throw Error("sample span exceeds instrumentation duration");
  return result;
 }
@@ -64,16 +65,20 @@ function selfTest(verify){
  [t,good.replace(startup+"\n","")+"\n"+startup],
  [t,good.replace(startup,startup.replace("  100  200 ","  101  200 "))]
  );
+ const screenRows=rows.map(r=>({...r,mode:"screen-off-smoke",interactive:false,foreground:false}));
+ const screen=[startup,...screenRows.map(line),last].join("\n");
+ if(smokeLog(verify,t,screen,"screen-off-smoke").confirmed!==1)throw Error("screen smoke");
+ let extra=0;for(const [log,mode] of [[screen,"foreground-smoke"],[good,"screen-off-smoke"],[screen.replace(line(screenRows[1]),line({...screenRows[1],interactive:true})),"screen-off-smoke"],[good,"mixed"]]){let rejected=false;try{smokeLog(verify,t,log,mode);}catch(e){rejected=true;}if(!rejected)throw Error("screen negative "+extra);extra++;}
  let passed=0;
  for(const [instrumentation,logcat] of bad){let rejected=false;try{smokeLog(verify,instrumentation,logcat);}catch(e){rejected=true;}if(!rejected)throw Error("negative "+passed);passed++;}
- return {positive:3,negative:passed,total:passed+3};
+ return {positive:4,negative:passed+extra,total:passed+extra+4};
 }
 if(typeof module!=='undefined'){
  const {verify}=require('./endurance-evidence.js');
  module.exports={smokeLog,selfTest};
  if(require.main===module){
   if(process.argv[2]==='--self-test')console.log('PASS: '+JSON.stringify(selfTest(verify)));
-  else if(process.argv.length===4){const fs=require('fs');console.log(JSON.stringify(smokeLog(verify,fs.readFileSync(process.argv[2],'utf8'),fs.readFileSync(process.argv[3],'utf8'))));}
+  else if(process.argv.length===4||process.argv.length===5){const fs=require('fs');console.log(JSON.stringify(smokeLog(verify,fs.readFileSync(process.argv[2],'utf8'),fs.readFileSync(process.argv[3],'utf8'),process.argv[4])));}
   else throw Error('usage: endurance-smoke-log.js --self-test | INSTRUMENTATION LOGCAT');
  }
 }
