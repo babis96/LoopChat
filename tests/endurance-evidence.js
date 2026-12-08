@@ -23,6 +23,8 @@ function verifier(){
    requireTrue(["elapsed",...counts].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0),"counter");
    requireTrue(["manualRecoveries","wrongRoutes","duplicateClicks","failures"].every(k=>x[k]===0),"failure");
    requireTrue(x.attempts===x.clicks&&x.confirmed<=x.attempts&&x.attempts-x.confirmed<=1,"click ledger");
+   requireTrue(Array.isArray(x._observedClicks)&&x._observedClicks.length===x.clicks&&x._observedClicks.every(id=>typeof id==="string"&&uuid.test(id))&&new Set(x._observedClicks).size===x.clicks,"click identities");
+   if(p)requireTrue(p._observedClicks.every((id,j)=>x._observedClicks[j]===id),"rewritten click history");
    requireTrue(x.journalSession===x.session&&x.journalRoute===x.route&&x.journalAttempts===x.attempts&&x.journalConfirmed===x.confirmed,"journal mismatch");
    requireTrue(typeof x.interactive==="boolean"&&typeof x.foreground==="boolean"&&x.leaseHeld===(i!==rows.length-1)&&x.active===(i!==rows.length-1)&&x.journalActive===x.active,"observation");
    requireTrue(mode==="mixed"||phase(x)===mode,"wrong phase");
@@ -57,7 +59,7 @@ function verifier(){
    for(let i=0;i<=steps+1;i++){
     const m=mode==="mixed"?stages[Math.min(2,Math.floor(i/960))]:mode;
     const done=i===steps+1,attempts=i===0?0:1,confirmed=i<=1?0:1;
-    rows.push({schema:1,scope:"offline-fixture",mode,seq:i,event:i===0?"start":done?"finish":"sample",run:id(1),session:id(2),process:id(3),view:id(4),lease:id(5),route:"/c/qa-endurance-"+id(6),elapsed:1000+i*maxGap,reads:Math.min(i,steps),attempts,confirmed,clicks:attempts,manualRecoveries:0,wrongRoutes:0,duplicateClicks:0,failures:0,journalSession:id(2),journalRoute:"/c/qa-endurance-"+id(6),journalAttempts:attempts,journalConfirmed:confirmed,interactive:m!=="screen-off",foreground:m==="foreground",leaseHeld:!done,active:!done,journalActive:!done,terminal:done?"COMPLETED":""});
+    rows.push({schema:1,scope:"offline-fixture",mode,seq:i,event:i===0?"start":done?"finish":"sample",run:id(1),session:id(2),process:id(3),view:id(4),lease:id(5),route:"/c/qa-endurance-"+id(6),elapsed:1000+i*maxGap,reads:Math.min(i,steps),attempts,confirmed,clicks:attempts,_observedClicks:attempts?[id(7)]:[],manualRecoveries:0,wrongRoutes:0,duplicateClicks:0,failures:0,journalSession:id(2),journalRoute:"/c/qa-endurance-"+id(6),journalAttempts:attempts,journalConfirmed:confirmed,interactive:m!=="screen-off",foreground:m==="foreground",leaseHeld:!done,active:!done,journalActive:!done,terminal:done?"COMPLETED":""});
    }
    return rows;
   }
@@ -66,6 +68,7 @@ function verifier(){
   const bad=[
    x=>x.pop(),x=>x.shift(),x=>x.splice(8,1),
    ...identity.map(k=>x=>x[3][k]=id(9)),
+   x=>delete x[3]._observedClicks,x=>x[3]._observedClicks=[],x=>x[3]._observedClicks=["invalid"],x=>x[3]._observedClicks=[id(8)],x=>{Object.assign(x[3],{attempts:2,clicks:2,journalAttempts:2,_observedClicks:[id(7),id(7)]});},
    x=>x[3].route="/c/foreign",x=>x[3].elapsed=x[2].elapsed,x=>x[3].elapsed+=1,
    x=>x[3].reads=x[2].reads,x=>x[3].clicks=2,x=>x[3].confirmed=2,x=>x[3].journalConfirmed=0,
    x=>x[3].journalSession=id(9),x=>x[3].journalRoute="/c/foreign",
