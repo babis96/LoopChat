@@ -853,12 +853,7 @@ public class MainActivity extends Activity {
   if(supervisorStarting&&!supervisorProven){put(core.state,"recoveryGuard",true);put(core.state,"projectRendererRecovery",true);put(core.state,"recoveryDocument",core.state.optString("sentDocument"));put(core.state,"recoveryTurn",core.state.optString("sentTurn"));put(core.state,"recoveryRevision",core.state.optString("sentRevision"));put(core.state,"recoveryUser",core.state.optString("sentUser"));put(core.state,"recoveryAt",0);put(core.state,"initialRecovery",core.state.optInt("count")==0);}
   resetActivityLane();fullReadCount=0;lightReadCount=0;lastFullReadMs=-1;lastLightReadMs=-1;core.state.remove("lastVisualActivity");put(core.state,"running",true);put(core.state,"route",core.sessionRoute);put(core.state,"phase","INITIALIZING");viewHealth.reset();memoryGate.reset();nightRecovery.reset();recoveryLoading=false;lastObservedNoDraft=false;observedAttempt=-1;observedDocument="";observedUser="";observedTurn="";observedRevision="";nativePulseAt=-1;rendererUnresponsiveAt=-1;recoveryCount=0;inspectionRetries=0;invalidReads=0;offlineAt=-1;staleObservations=0;inspectSerial++;connectivity.reset();epoch++;move(RuntimeState.Phase.MONITOR);sessionDeadline=durationMinutes>0?SystemClock.elapsedRealtime()+durationMinutes*60000L:0;
   if(!requireJournal(supervisorStarting?"SUPERVISOR_RESUME":saved==null?"SESSION_START":"SESSION_RESUME"))return;backgroundRequested=background.isChecked();backgroundStartAt=backgroundRequested?SystemClock.elapsedRealtime():-1;lastFollowAt=-1;if(backgroundRequested){try{if(reuseBatchService){if(!LoopService.transfer(driverPort,previousEpoch,epoch))throw new IllegalStateException("Lost batch service");}else{if(!foreground)throw new IllegalStateException("Foreground required");Intent i=new Intent(this,LoopService.class).putExtra("session",epoch);startForegroundService(i);}}catch(Exception e){if(foreground&&!batchActive())foregroundFallback("Αδυναμία υπηρεσίας παρασκηνίου — συνέχεια με ανοιχτή εφαρμογή");else{stop("Αδυναμία υπηρεσίας παρασκηνίου");return;}}}else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);background.setEnabled(false);autoRecover.setEnabled(false);autoRollover.setEnabled(false);autoDeleteRetired.setEnabled(false);attachProject.setEnabled(false);dynamicPrompt.setEnabled(false);duration.setEnabled(false);powerProfile.setEnabled(false);strict.setEnabled(false);limit.setEnabled(false);command.setEnabled(false);start.setEnabled(false);test.setEnabled(false);pause.setEnabled(true);status.setText("Αυτόματος βρόχος — παρακολούθηση…");((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}
- long driverInterval(){
-  boolean generating="GENERATING".equals(core.state.optString("phase")),offline=connectivity.offline();
-  long interval=ResourcePolicy.polling(resourceProfile,active()||evaluating(),generating,offline);
-  if(active()&&!offline&&ViewHealth.useLightLane(generating,core.state.optBoolean("recoveryGuard"),activitySample.optBoolean("valid"),lastFullAt,SystemClock.elapsedRealtime()))interval=ResourcePolicy.activityPolling(resourceProfile,foreground,interval);
-  return memoryGate.polling(ResourcePolicy.handoffPolling(interval,rolloverPhase(),core.state.optInt("rendererRetryStreak")));
- }
+ long driverInterval(){return CoreMonitor.interval(core,active()&&core.settings!=null?core.settings.profile:resourceProfile,foreground,lastFullAt,activitySample,SystemClock.elapsedRealtime());}
  void resetReadTimers(){
   for(String k:new String[]{"stableSince","idleAt","handoffAt","capacityAt","recoveryAt","staleHandoffAt","receiptCandidateAt"})put(core.state,k,0);
  }
@@ -971,14 +966,8 @@ public class MainActivity extends Activity {
  void serviceOwnsTicker(){h.removeCallbacks(ticker);}
  void resetActivityLane(){lastFullAt=-1;lastActivityAt=-1;activitySample=new JSONObject();}
  boolean acceptActivity(JSONObject sample,long now){
-  if(sample==null||!sample.optBoolean("valid")||!core.sessionRoute.equals(sample.optString("route"))||!observedDocument.equals(sample.optString("documentStamp"))){activitySample=new JSONObject();lastActivityAt=-1;return false;}
-  boolean same=activitySample.optBoolean("valid")&&sample.optString("key").equals(activitySample.optString("key"))&&sample.optString("documentStamp").equals(activitySample.optString("documentStamp"));
-  boolean content=same&&(sample.optLong("content")>activitySample.optLong("content")||sample.optLong("height")>activitySample.optLong("height")+1);
-  boolean scroll=same&&sample.optLong("scroll")>activitySample.optLong("scroll");
-  activitySample=sample;lastActivityAt=now;
-  if(content&&"GENERATING".equals(core.state.optString("phase"))){put(core.state,"busySince",now);}
-  if(scroll)put(core.state,"lastVisualActivity",now);
-  return content;
+  if(!CoreMonitor.valid(core,sample,observedDocument)){activitySample=new JSONObject();lastActivityAt=-1;return false;}
+  boolean progress=CoreMonitor.accept(core,activitySample,sample,now);activitySample=sample;lastActivityAt=now;return progress;
  }
  void lightTick(){
   move(RuntimeState.Phase.INSPECT);final int token=epoch,serial=++inspectSerial;final long requested=SystemClock.elapsedRealtime();
