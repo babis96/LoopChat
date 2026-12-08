@@ -518,7 +518,7 @@ function cleanupStart(oldRoute,newRoute,command){
  if(!row)return {status:"skip",reason:"row_missing"};
  const button=cleanupOne(row.querySelectorAll('button[aria-haspopup="menu"]'),cleanupVisible);
  if(!button||button.getAttribute("aria-expanded")==="true")return {status:"skip",reason:"button_invalid"};
- window.__loopchatCleanup={oldRoute,newRoute,document:p.documentStamp,turn:p.turn,revision:p.revision,title,button,row,stage:"menu",started:Date.now()};
+ window.__loopchatCleanup={oldRoute,newRoute,document:p.documentStamp,turn:p.turn,revision:p.revision,title,button,row,anchor,stage:"menu",started:Date.now()};
  button.click();return {status:"menu"};
 }
 function cleanupSameDocument(tx){
@@ -549,6 +549,11 @@ function cleanupStep(command){
   if(!item){cleanupAbort();return {status:"skip",reason:"delete_item_missing"};}tx.stage="dialog";item.click();return {status:"wait"};
  }
  if(tx.stage==="dialog"){
+  // A stale or replaced sidebar row cannot authorize a final destructive click.
+  const anchors=cleanupAnchors(tx.oldRoute),anchor=anchors.length===1?anchors[0]:null;
+  if(!anchor||anchor!==tx.anchor||!anchor.isConnected||!tx.row.isConnected||!tx.button.isConnected||!tx.row.contains(anchor)||!tx.row.contains(tx.button)||comparableText(anchor.innerText||anchor.textContent||"")!==tx.title){
+   window.__loopchatCleanup=null;return {status:"skip",reason:"row_changed"};
+  }
   const ds=cleanupDialogs();if(ds.length!==1)return {status:"wait"};const d=ds[0];
   if(!comparableText(d.innerText||"").includes(tx.title)){cleanupAbort();return {status:"skip",reason:"dialog_title_mismatch"};}
   const del=cleanupOne(d.querySelectorAll("button"),e=>cleanupVisible(e)&&cleanupDelete(e));

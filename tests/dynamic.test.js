@@ -219,3 +219,37 @@ console.log(n+' dynamic assertions including repeated renderer recovery PASS');
   delete ctx.document;delete ctx.location;delete ctx.getComputedStyle;delete ctx.window;
   console.log('16 cleanup abort identity assertions PASS');
  }
+
+ // A dialog must still belong to the exact original sidebar row before a destructive click.
+ {
+  function dialogCase(change){
+   let deletes=0,cancels=0;
+   const node=(label,href,click)=>({isConnected:true,disabled:false,innerText:label,getClientRects:()=>[{}],getAttribute:k=>k==='href'?href:null,click});
+   const original=node('Old conversation','/c/old');
+   const button=node('Options',null);
+   const other=node('Old conversation','/c/old');
+   const del=node('Delete',null,()=>deletes++),cancel=node('Cancel',null,()=>cancels++);
+   const dialog=node('Delete Old conversation?',null);
+   dialog.querySelectorAll=()=>[del,cancel];
+   const row={isConnected:true,contains:e=>e===original||e===button};
+   let anchors=[original];
+   if(change==='missing')anchors=[];
+   if(change==='replaced')anchors=[other];
+   if(change==='duplicate')anchors=[original,other];
+   if(change==='renamed')original.innerText='Different conversation';
+   if(change==='detached')row.isConnected=false;
+   if(change==='button_detached')button.isConnected=false;
+   ctx.document={querySelectorAll:q=>q==='nav a[href],aside a[href]'?anchors:q==='[role="alertdialog"],[role="dialog"]'?[dialog]:[]};
+   ctx.location={href:'https://chatgpt.com/c/new'};ctx.getComputedStyle=()=>({visibility:'visible'});
+   ctx.inspect=()=>({p:{ok:true,route:'/c/new',documentReady:true,documentStamp:'123',complete:true,busy:false,draft:false,error:false,alertUnconfirmed:false,latestUserMatches:true,commandMatches:1,user:'dom:u',turn:'message:t',revision:'r',marker:'TB_COMPLETE'},nextPrompt:()=>''});
+   ctx.window={performance:{timeOrigin:123},__loopchatCleanup:{oldRoute:'/c/old',newRoute:'/c/new',document:'123',turn:'message:t',revision:'r',stage:'dialog',title:'Old conversation',row,button,anchor:original,started:Date.now()}};
+   const result=ctx.cleanupStep('command');
+   eq(result.status,change==='none'?'clicked':'skip');
+   eq(deletes,change==='none'?1:0);
+   eq(cancels,0);
+   if(change!=='none')eq(ctx.window.__loopchatCleanup,null);
+  }
+  for(const change of ['none','missing','replaced','duplicate','renamed','detached','button_detached'])dialogCase(change);
+  delete ctx.document;delete ctx.location;delete ctx.getComputedStyle;delete ctx.window;
+  console.log('27 cleanup final row identity assertions PASS');
+ }
