@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ $# -le 1 ]]
 mode=${1:-foreground-smoke}
-[[ "$mode" == foreground-smoke || "$mode" == screen-off-smoke ]]
+[[ "$mode" == foreground-smoke || "$mode" == screen-off-smoke || "$mode" == multitasking-smoke ]]
 serial=$(adb get-serialno)
 [[ "$serial" =~ ^emulator-[0-9]+$ ]]
 adbq(){ adb -s "$serial" "$@"; }

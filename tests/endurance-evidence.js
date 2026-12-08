@@ -1,9 +1,9 @@
 'use strict';
 // Proposed offline evidence contract, not authentication or proof of continuous observation.
 function verifier(){
- const durations={foreground:28800000,"screen-off":28800000,multitasking:28800000,mixed:86400000,"foreground-smoke":60000,"screen-off-smoke":60000};
+ const durations={foreground:28800000,"screen-off":28800000,multitasking:28800000,mixed:86400000,"foreground-smoke":60000,"screen-off-smoke":60000,"multitasking-smoke":60000};
  const stages=["foreground","screen-off","multitasking"];
- const targetPhase=mode=>mode==="foreground-smoke"?"foreground":mode==="screen-off-smoke"?"screen-off":mode;
+ const targetPhase=mode=>mode==="foreground-smoke"?"foreground":mode==="screen-off-smoke"?"screen-off":mode==="multitasking-smoke"?"multitasking":mode;
  const maxGap=30000;
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
  const identity=["run","session","process","view","lease"];
@@ -95,6 +95,9 @@ function verifier(){
   reject("foreground",x=>{x.forEach(r=>r.mode="foreground-smoke");});
   reject("screen-off-smoke",x=>{x[1].interactive=true;});
   reject("screen-off-smoke",x=>{x[2].elapsed-=1;});
+  reject("multitasking-smoke",x=>{x[1].interactive=false;});
+  reject("multitasking-smoke",x=>{x[1].foreground=true;});
+  reject("multitasking-smoke",x=>{x[2].elapsed-=1;});
   reject("screen-off-smoke",x=>{x[3].attempts=2;x[3].confirmed=2;x[3].clicks=2;x[3].journalAttempts=2;x[3].journalConfirmed=2;x[3]._observedClicks=[id(7),id(8)];});
   return {positive,negative,total:positive+negative};
  }

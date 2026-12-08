@@ -261,9 +261,20 @@ public class ScreenOffTest {
    return new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
   }
  }
+ // Instrumentation-only observation of the foreground window, never production automation.
+ private boolean enduranceSettingsForeground(){
+  android.view.accessibility.AccessibilityNodeInfo root=InstrumentationRegistry.getInstrumentation().getUiAutomation().getRootInActiveWindow();
+  return root!=null&&"com.android.settings".contentEquals(root.getPackageName()==null?"":root.getPackageName());
+ }
+ private void enduranceSample(EnduranceCollector c,boolean terminal,boolean multitasking)throws Exception{
+  if(multitasking)assertTrue("Settings foreground before sample",enduranceSettingsForeground());
+  c.sample(terminal);
+  if(multitasking)assertTrue("Settings foreground after sample",enduranceSettingsForeground());
+ }
  @Test public void testOwnedCoreEnduranceSmoke()throws Exception{
   final String mode=InstrumentationRegistry.getArguments().getString("endurance_mode");
-  org.junit.Assume.assumeTrue("Explicit isolated smoke only","foreground-smoke".equals(mode)||"screen-off-smoke".equals(mode));
+  org.junit.Assume.assumeTrue("Explicit isolated smoke only","foreground-smoke".equals(mode)||"screen-off-smoke".equals(mode)||"multitasking-smoke".equals(mode));
+  final boolean multitasking="multitasking-smoke".equals(mode);
   final boolean screenOff="screen-off-smoke".equals(mode);
   Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
   assertTrue("Debug emulator only",(target.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&(android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone")));
@@ -306,23 +317,31 @@ public class ScreenOffTest {
      ui(()->{try{collector.set(new EnduranceCollector(d,mode,evidence));}catch(Exception e){throw new AssertionError(e);}});
      EnduranceCollector c=collector.get();assertNotNull(c);
      if(screenOff){PowerManager power=target.getSystemService(PowerManager.class);assertNotNull(power);shell("input keyevent 223");waitFor("Actual noninteractive screen before sampling",10000,()->!power.isInteractive());}
-     c.sample(false);
+     if(multitasking){
+      shell("am start -W -a android.settings.SETTINGS");
+      long until=SystemClock.elapsedRealtime()+15000;
+      while(SystemClock.elapsedRealtime()<until&&!enduranceSettingsForeground())SystemClock.sleep(250);
+      assertTrue("Actual Settings foreground",enduranceSettingsForeground());
+      waitFor("Detached or unfocused production browser",10000,()->!d.foreground());
+     }
+     enduranceSample(c,false,multitasking);
      long began=SystemClock.elapsedRealtime();
      // Keep the actual service monitoring the held local response. Do not
      // accelerate the production clock or polling; never tick the driver here.
-     do{SystemClock.sleep(12000);c.sample(false);}while(SystemClock.elapsedRealtime()-began<60000);
+     do{SystemClock.sleep(12000);enduranceSample(c,false,multitasking);}while(SystemClock.elapsedRealtime()-began<60000);
      assertEquals("true",ownedEval(d,"window.qaRelease()"));
      waitFor("One observed local click",20000,()->d.active()&&d.core.state.optInt("count")==1&&("CLICK_OBSERVED".equals(d.core.state.optString("operationStage"))||"ACK_OBSERVED".equals(d.core.state.optString("operationStage"))));
      assertEquals("true",ownedEval(d,"window.qaSends===1 && window.qaEnduranceStage==='working' && window.qaEnduranceErrors===0"));
-     c.sample(false);
+     enduranceSample(c,false,multitasking);
      assertEquals("true",ownedEval(d,"window.qaFinish()"));
      waitFor("Natural completion and released wake lease",20000,()->!d.active()&&"COMPLETED".equals(d.core.state.optString("phase"))&&LoopService.instance.get()==null);
-     c.sample(true);
+     enduranceSample(c,true,multitasking);
      String[] lines=evidence.toString().split("\n");assertTrue(lines.length>=4);
      for(String line:lines){assertTrue("Evidence line too long",line.length()<3000);android.util.Log.i("LoopChatQA","ENDURANCE_SMOKE_ROW "+line);}
      android.util.Log.i("LoopChatQA","OWNED_ENDURANCE_SMOKE_PASS");
     }finally{
      if(screenOff){shell("input keyevent 224");shell("wm dismiss-keyguard");}
+     if(multitasking)shell("am start -W -n gr.loopchat.app/.MainActivity");
      ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});
     }
    }

@@ -1,7 +1,7 @@
 'use strict';
 // Verify raw native smoke logcat records, never infer an 8h endurance result.
 function smokeLog(verify, instrumentation, logcat, mode="foreground-smoke") {
- if(!["foreground-smoke","screen-off-smoke"].includes(mode))throw Error("invalid smoke mode");
+ if(!["foreground-smoke","screen-off-smoke","multitasking-smoke"].includes(mode))throw Error("invalid smoke mode");
  const summaries=[...instrumentation.matchAll(/^\s*OK \((\d+) tests?\)\s*$/gm)].map(m=>m[1]);
  if(summaries.length!==1||summaries[0]!=="1"||/FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|Process crashed/.test(instrumentation))throw Error("instrumentation not successful");
  const durations=[...instrumentation.matchAll(/^\s*Time: ((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,3})?)\s*$/gm)].map(m=>Number(m[1].replace(/,/g,"")));
@@ -71,7 +71,11 @@ function selfTest(verify){
  let extra=0;for(const [log,mode] of [[screen,"foreground-smoke"],[good,"screen-off-smoke"],[screen.replace(line(screenRows[1]),line({...screenRows[1],interactive:true})),"screen-off-smoke"],[good,"mixed"]]){let rejected=false;try{smokeLog(verify,t,log,mode);}catch(e){rejected=true;}if(!rejected)throw Error("screen negative "+extra);extra++;}
  let passed=0;
  for(const [instrumentation,logcat] of bad){let rejected=false;try{smokeLog(verify,instrumentation,logcat);}catch(e){rejected=true;}if(!rejected)throw Error("negative "+passed);passed++;}
- return {positive:4,negative:passed+extra,total:passed+extra+4};
+ const multiRows=rows.map(r=>({...r,mode:"multitasking-smoke",interactive:true,foreground:false}));
+ const multi=[startup,...multiRows.map(line),last].join("\n");
+ if(smokeLog(verify,t,multi,"multitasking-smoke").confirmed!==1)throw Error("multitasking smoke");
+ for(const [log,mode] of [[multi,"foreground-smoke"],[multi,"screen-off-smoke"],[good,"multitasking-smoke"],[multi.replace(line(multiRows[1]),line({...multiRows[1],foreground:true})),"multitasking-smoke"],[multi.replace(line(multiRows[1]),line({...multiRows[1],interactive:false})),"multitasking-smoke"]]){let rejected=false;try{smokeLog(verify,t,log,mode);}catch(e){rejected=true;}if(!rejected)throw Error("multi negative "+extra);extra++;}
+ return {positive:5,negative:passed+extra,total:passed+extra+5};
 }
 if(typeof module!=='undefined'){
  const {verify}=require('./endurance-evidence.js');
