@@ -1,4 +1,4 @@
-name: LoopChat 3.2 service parity, handoff and renderer QA
+name: LoopChat 3.2 offline read and recovery parity QA
 on:
   push:
     branches: [road-to-4.0]
