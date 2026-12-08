@@ -307,3 +307,6 @@ TB-048 compatibility regression: exact stored JS ledger and verifier blobs re-ex
 
 ## TB-049 — staged local HTML smoke fixture
 Hundred handoff job still active; no ref update. Added test-only endurance-smoke.html using the exact ledger asset inline, no network/resource/form submission (restrictive CSP), real DOM send button, deterministic task identity and explicit synthetic user receipt, held initial busy state and controlled working/terminal state. One task only: tests collector wiring, not long endurance. Executed both assembled JS scripts in a mock DOM: 17/17 assertions PASS, including invalid/early click, wrong payload, duplicate finish, ledger copy and explicit terminal transition. No Android or browser engine execution yet. Fixture operations only change synthetic DOM; no production state or journal writes. Stage after 15 prior commits. Overall estimate 33%.
+
+
+TB-049 distinct foreground-smoke mode: independent verifier requires >=60,000ms measured ACTIVE span, same identity/journal/click constraints as normal foreground and exactly one terminal confirmed receipt. Mode is explicit and not interchangeable with 8h foreground; 8h/24h minima unchanged. Native collector accepts explicit mode. Executed exact revised JS verifier 5 positive + 46 negative cases PASS; no native compilation/execution. Stage only, no runner activation.
