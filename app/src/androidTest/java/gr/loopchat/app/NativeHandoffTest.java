@@ -35,9 +35,14 @@ public class NativeHandoffTest {
  @Test(expected=org.json.JSONException.class) public void rejectsPartialWithoutNext()throws Exception{QuickWorkReport.parse("M1",report("PARTIAL","").toString());}
  @Test(expected=org.json.JSONException.class) public void rejectsTrailingText()throws Exception{QuickWorkReport.parse("M1",report("REPORTED","").toString()+" extra");}
 
- @Test public void nativeWorkspaceBlocksBusyClassic(){
-  for(int i=0;i<8;i++)assertEquals(i!=0,NativeWorkspaceActivity.blocked((i&1)!=0,(i&2)!=0,(i&4)!=0));
+ private void assertClassRemoved(String name){
+  android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
+  try{
+   Class.forName(c.getPackageName()+"."+name,false,c.getClassLoader());
+   fail("Retired production class still loadable: "+name);
+  }catch(ClassNotFoundException expected){}
  }
+ @Test public void nativeWorkspaceClassRemoved(){assertClassRemoved("NativeWorkspaceActivity");}
  @Test public void ordinaryChatMarkers(){
   assertEquals(NativeChatPrompt.Marker.CONTINUE,NativeChatPrompt.marker(" TB_CONTINUE "));
   assertEquals(NativeChatPrompt.Marker.COMPLETE,NativeChatPrompt.marker("TB_COMPLETE"));
@@ -54,19 +59,15 @@ public class NativeHandoffTest {
  @Test public void ordinaryChatRejectsInvalidGoal(){
   for(String x:new String[]{null," ","x".repeat(4001)}){try{NativeChatPrompt.start(x,"");fail("Unexpected goal");}catch(IllegalArgumentException expected){}}
  }
- @Test public void acceptsExplicitMarkerSharing(){
-  for(String action:new String[]{android.content.Intent.ACTION_SEND,android.content.Intent.ACTION_PROCESS_TEXT}){
-   assertEquals(NativeChatPrompt.Marker.CONTINUE,NativeMarkerShare.received(action,"text/plain"," TB_CONTINUE "));
-   assertEquals(NativeChatPrompt.Marker.COMPLETE,NativeMarkerShare.received(action,"text/plain","TB_COMPLETE"));
-   assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(action,"text/plain","TB_BLOCKED"));
-  }
+ @Test public void nativeMarkerShareClassRemoved(){assertClassRemoved("NativeMarkerShare");}
+ @Test public void nativeChatScreenClassRemoved(){assertClassRemoved("NativeChatScreen");}
+ @Test public void noNativeSendHandler(){
+  assertNoShare(android.content.Intent.ACTION_SEND);
  }
- @Test public void rejectsNonMarkerContent(){
-  for(String s:new String[]{null,"","https://chatgpt.com/share/example","Answer\nTB_CONTINUE","TB_CONTINUE extra","x".repeat(65)})assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_SEND,"text/plain",s));
- }
- @Test public void rejectsUnrelatedIntent(){
-  assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_VIEW,"text/plain","TB_CONTINUE"));
-  assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_SEND,"text/html","TB_CONTINUE"));
+ private void assertNoShare(String action){
+  android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
+  android.content.Intent i=new android.content.Intent(action).addCategory(android.content.Intent.CATEGORY_DEFAULT).setType("text/plain").setPackage(c.getPackageName());
+  assertTrue(c.getPackageManager().queryIntentActivities(i,0).isEmpty());
  }
  private void assertRetired(String className){
   android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -77,18 +78,12 @@ public class NativeHandoffTest {
   }catch(android.content.pm.PackageManager.NameNotFoundException expected){}
  }
  @Test public void nativeWorkspaceNotRegistered(){
-  assertRetired(NativeWorkspaceActivity.class.getName());
+  assertRetired("gr.loopchat.app.NativeWorkspaceActivity");
  }
  @Test public void markerShareNotRegistered(){
-  assertRetired(NativeMarkerShare.class.getName());
+  assertRetired("gr.loopchat.app.NativeMarkerShare");
  }
- @Test public void sanitizedIntentRetainsIdentityNotPayload(){
-  android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
-  for(String action:new String[]{android.content.Intent.ACTION_SEND,android.content.Intent.ACTION_PROCESS_TEXT}){
-   android.content.Intent i=new android.content.Intent(c,NativeMarkerShare.class).setAction(action).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,"TB_CONTINUE").putExtra(android.content.Intent.EXTRA_PROCESS_TEXT,"TB_BLOCKED");
-   i.setClipData(android.content.ClipData.newPlainText("fixture","discard"));
-   android.content.Intent clean=NativeMarkerShare.sanitized(i);
-   assertTrue(i.filterEquals(clean));assertNull(clean.getExtras());assertNull(clean.getClipData());assertNotNull(i.getExtras());
-  }
+ @Test public void noNativeProcessTextHandler(){
+  assertNoShare(android.content.Intent.ACTION_PROCESS_TEXT);
  }
 }
