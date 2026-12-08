@@ -10,7 +10,7 @@ public class LoopService extends Service {
  static int runningSession=-1;
  static final String STOP="gr.loopchat.app.STOP";
  static final int NOTICE=101;
- final DriverLease lease=new DriverLease();
+ final DriverLease lease=new DriverLease();final DriverTicket ticket=new DriverTicket();
  int session=-1; long leaseRenewedAt=-1; String lastNotice=""; static WeakReference<LoopService> instance=new WeakReference<>(null);
  static void kick(int session){LoopService s=instance.get();if(s!=null&&s.session==session){s.leaseHandler.removeCallbacks(s.driver);s.leaseHandler.post(s.driver);}}
  final Runnable driver=new Runnable(){public void run(){
@@ -25,7 +25,7 @@ public class LoopService extends Service {
  static boolean transfer(LoopDriverPort a,int oldEpoch,int newEpoch){
   LoopService s=instance.get();
   if(s==null||owner.get()!=a||s.session!=oldEpoch||!runningFor(oldEpoch)||!s.lease.transfer(a,oldEpoch,newEpoch))return false;
-  s.session=newEpoch;runningSession=newEpoch;s.lastNotice="";
+  s.session=newEpoch;runningSession=newEpoch;s.lastNotice="";s.ticket.renew();
   s.updateNotice("Σειρά ΤΒ — συνέχεια με την ίδια υπηρεσία");
   s.leaseHandler.removeCallbacks(s.driver);s.leaseHandler.post(s.driver);return true;
  }
@@ -34,7 +34,7 @@ public class LoopService extends Service {
  Notification notice(String message){
    Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
    PendingIntent show=PendingIntent.getActivity(this,session,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-   Intent stop=new Intent(this,LoopService.class).setAction(STOP).putExtra("session",session);
+   Intent stop=new Intent(this,LoopService.class).setAction(STOP).setData(android.net.Uri.parse("loopchat://stop/"+ticket.token())).putExtra("session",session).putExtra("ticket",ticket.token());
    PendingIntent halt=PendingIntent.getService(this,session,stop,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
    return new Notification.Builder(this,"loop_running").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("LoopChat — ενεργός ΤΒ").setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message)).setContentIntent(show).setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,"Παύση",halt).build()).build();
  }
@@ -56,14 +56,14 @@ public class LoopService extends Service {
   if(i==null){stopSelf();return START_NOT_STICKY;}
   int requested=i.getIntExtra("session",-1);
   if(STOP.equals(i.getAction())){
-   if(requested==session&&lease.owns(a,session)){a.stop("Παύση από ειδοποίηση");stopSelf();}
+   if(requested==session&&ticket.matches(i.getStringExtra("ticket"))&&lease.owns(a,session)){a.stop("Παύση από ειδοποίηση");stopSelf();}
    return START_NOT_STICKY;
   }
   if(!DriverLease.eligible(a,requested)){if(lease.owner()==null)stopSelf();return START_NOT_STICKY;}
   if(lease.current(a,requested))return START_NOT_STICKY;
   if(lease.owner()!=null){stopSelf();return START_NOT_STICKY;}
   if(!lease.start(a,requested)){stopSelf();return START_NOT_STICKY;}
-  session=requested;instance=new WeakReference<>(this);lastNotice="";
+  session=requested;instance=new WeakReference<>(this);lastNotice="";ticket.renew();
   try{
    NotificationManager nm=getSystemService(NotificationManager.class);
    nm.createNotificationChannel(new NotificationChannel("loop_running","Ενεργός βρόχος",NotificationManager.IMPORTANCE_LOW));
@@ -76,5 +76,5 @@ public class LoopService extends Service {
   return START_NOT_STICKY;
  }
  @Override public void onTaskRemoved(Intent i){LoopDriverPort a=owner.get();if(lease.owns(a,session)&&a.epoch()==session)a.stop("Παύση: η εφαρμογή έκλεισε");stopSelf();super.onTaskRemoved(i);}
- @Override public void onDestroy(){LoopDriverPort a=lease.owner();boolean current=instance.get()==this;if(current){instance.clear();if(runningSession==session)runningSession=-1;}lease.clear();leaseHandler.removeCallbacksAndMessages(null);if(wake!=null&&wake.isHeld())wake.release();stopForeground(STOP_FOREGROUND_REMOVE);if(a!=null)a.serviceStopped(session);super.onDestroy();}
+ @Override public void onDestroy(){LoopDriverPort a=lease.owner();boolean current=instance.get()==this;if(current){instance.clear();if(runningSession==session)runningSession=-1;}lease.clear();ticket.clear();leaseHandler.removeCallbacksAndMessages(null);if(wake!=null&&wake.isHeld())wake.release();stopForeground(STOP_FOREGROUND_REMOVE);if(a!=null)a.serviceStopped(session);super.onDestroy();}
 }
