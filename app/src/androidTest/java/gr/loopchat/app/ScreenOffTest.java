@@ -150,8 +150,14 @@ public class ScreenOffTest {
   assertTrue("Endurance fixture ready",ready);return url;
  }
  private void startEnduranceFixture()throws Exception{
-  ui(()->{activity.background.setChecked(true);activity.autoRecover.setChecked(true);activity.strict.setChecked(true);activity.begin();});
-  waitFor("Service active",15000,()->activity.active()&&activity.backgroundAllowed());
+  ui(()->{
+   // This fixture uses a fixed command, not the dynamic handoff protocol.
+   // Previous tests persist their dynamic setting in MainActivity preferences.
+   activity.dynamicPrompt.setChecked(false);activity.autoDeleteRetired.setChecked(false);activity.durationMinutes=0;activity.maxSends=0;
+   activity.background.setChecked(true);activity.autoRecover.setChecked(true);activity.strict.setChecked(true);activity.begin();
+  });
+  try{waitFor("Service active",15000,()->activity.active()&&activity.backgroundAllowed());}
+  catch(AssertionError e){ui(()->android.util.Log.i("LoopChatQA","ENDURANCE_START_FAILURE active="+activity.active()+" background="+activity.backgroundAllowed()+" dynamic="+activity.dynamicPrompt.isChecked()+" status="+activity.status.getText()));throw e;}
  }
  private void releaseBusyFixture()throws Exception{eval("(()=>{document.getElementById('qa-busy')?.remove();return true;})()");}
  private void assertOneTerminal()throws Exception{
