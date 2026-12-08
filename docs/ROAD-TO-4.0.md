@@ -1,4 +1,6 @@
 # LoopChat 4.0 — Product & Engineering Roadmap
+
+**Superseded product scope:** see [MASTER-TB.md](MASTER-TB.md) for the current Core-first 3.2–4.0 roadmap. Mission, batch, Termux and extra workbench features are no longer target scope. Historical design below is retained for migration context.
 Status: proposed design decisions; implementation begins after 3.0 recovery QA.
 Goal: turn a mobile browser helper into a coherent local project workbench, not an unlimited autonomous agent.
 
