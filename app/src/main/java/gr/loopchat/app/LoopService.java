@@ -46,6 +46,14 @@ public class LoopService extends Service {
   catch(RuntimeException e){a.stop("Αδυναμία διατήρησης υπηρεσίας");stopSelf();return false;}
  }
  Runnable renewLease=new Runnable(){public void run(){LoopDriverPort a=lease.owner();if(!lease.current(a,session)){stopSelf();return;}if(ensureLease(a)){leaseHandler.removeCallbacks(this);leaseHandler.postDelayed(this,10*60*1000L);}}};
+ static LoopDriverPort currentDriver(){
+  LoopService service=instance.get();LoopDriverPort leased=service==null?null:service.lease.owner();
+  return leased!=null&&leased.hasWork()?leased:owner.get();
+ }
+ static boolean busyElsewhere(LoopDriverPort candidate){
+  LoopService service=instance.get();LoopDriverPort leased=service==null?null:service.lease.owner();
+  return leased!=null&&leased!=candidate&&leased.hasWork();
+ }
  static void attach(LoopDriverPort a){owner=new WeakReference<>(a);}
  static void detach(LoopDriverPort a){if(owner.get()==a)owner.clear();}
  static boolean runningFor(int s){return runningSession==s;}

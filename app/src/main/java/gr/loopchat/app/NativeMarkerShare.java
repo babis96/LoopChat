@@ -21,7 +21,7 @@ public final class NativeMarkerShare extends Activity {
   return clean;
  }
  private boolean busy(){
-  LoopDriverPort owner=LoopService.owner.get();
+  LoopDriverPort owner=LoopService.currentDriver();
   return NativeWorkspaceActivity.blocked(owner!=null&&owner.active(),owner!=null&&owner.evaluating(),LoopService.runningSession!=-1);
  }
  @Override public void onCreate(Bundle b){

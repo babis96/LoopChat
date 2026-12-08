@@ -87,7 +87,7 @@ final class TermuxActions {
  private static void run(Activity a,Action[] actions,TermuxResults.Snapshot expected){
   if(a.isFinishing()||a.isDestroyed())return;
   boolean granted=a.checkSelfPermission(PERMISSION)==PackageManager.PERMISSION_GRANTED;
-  LoopDriverPort owner=LoopService.owner.get();
+  LoopDriverPort owner=LoopService.currentDriver();
   if(!permitted(granted,owner!=null&&owner.active(),owner!=null&&owner.evaluating(),LoopService.runningSession!=-1)){
    String msg=granted?"Παύσε πρώτα την ενεργή συνεδρία.":"Απαιτείται εγκατεστημένο Termux, άδεια Run commands στις ρυθμίσεις του LoopChat και allow-external-apps στο Termux. Η άδεια έχει ευρύ πεδίο: ενεργοποίησέ την μόνο αν εμπιστεύεσαι την εγκατάσταση. Μετά επίλεξε ξανά την εντολή.";
    new AlertDialog.Builder(a).setTitle("Δεν εκτελέστηκε").setMessage(msg).setPositiveButton("OK",null).show();return;
