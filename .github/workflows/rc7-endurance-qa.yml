@@ -1,4 +1,4 @@
-name: LoopChat 3.2 production service core migration QA
+name: LoopChat 3.2 service parity and lifecycle QA
 on:
   push:
     branches: [road-to-4.0]
@@ -56,6 +56,7 @@ jobs:
             grep -Fq 'HANDOFF_EXACT_SELECTION_PASS' rc7-logcat.txt
             grep -Fq 'SUPERVISOR_ACTIVITY_RECREATION_PASS' rc7-logcat.txt
             grep -Fq 'PRODUCTION_SERVICE_CORE_RECREATION_PASS' rc7-logcat.txt
+            grep -Fq 'PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS' rc7-logcat.txt
             grep -Fq 'REPEATED_RENDERER_NO_REPLAY_PASS' rc7-logcat.txt
             grep -Fq 'NETWORK_RESTORE_NO_REPLAY_PASS' rc7-logcat.txt
             grep -Fq 'DOZE_EXIT_NO_REPLAY_PASS' rc7-logcat.txt
