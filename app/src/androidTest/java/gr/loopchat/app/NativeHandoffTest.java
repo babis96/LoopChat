@@ -68,22 +68,19 @@ public class NativeHandoffTest {
   assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_VIEW,"text/plain","TB_CONTINUE"));
   assertEquals(NativeChatPrompt.Marker.UNKNOWN,NativeMarkerShare.received(android.content.Intent.ACTION_SEND,"text/html","TB_CONTINUE"));
  }
- private boolean hasWebView(android.view.View v){
-  if(v instanceof android.webkit.WebView)return true;
-  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(hasWebView(g.getChildAt(i)))return true;}
-  return false;
- }
- @Test public void nativeWorkspaceLaunchesWithoutWebView(){
-  try(androidx.test.core.app.ActivityScenario<NativeWorkspaceActivity> s=androidx.test.core.app.ActivityScenario.launch(NativeWorkspaceActivity.class)){
-   s.onActivity(a->{assertFalse(a.isFinishing());assertFalse(hasWebView(a.getWindow().getDecorView()));assertEquals(-1,LoopService.runningSession);});
-  }
- }
- @Test public void markerShareClearsIncomingIntent(){
+ private void assertRetired(String className){
   android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
-  android.content.Intent i=new android.content.Intent(c,NativeMarkerShare.class).setAction(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,"TB_COMPLETE");
-  try(androidx.test.core.app.ActivityScenario<NativeMarkerShare> s=androidx.test.core.app.ActivityScenario.launch(i)){
-   s.onActivity(a->{assertFalse(a.isFinishing());assertEquals(android.content.Intent.ACTION_SEND,a.getIntent().getAction());assertEquals("text/plain",a.getIntent().getType());assertNull(a.getIntent().getExtras());assertNull(a.getIntent().getClipData());});
-  }
+  android.content.ComponentName component=new android.content.ComponentName(c.getPackageName(),className);
+  try{
+   c.getPackageManager().getActivityInfo(component,android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS);
+   fail("Retired Native activity still registered: "+className);
+  }catch(android.content.pm.PackageManager.NameNotFoundException expected){}
+ }
+ @Test public void nativeWorkspaceNotRegistered(){
+  assertRetired(NativeWorkspaceActivity.class.getName());
+ }
+ @Test public void markerShareNotRegistered(){
+  assertRetired(NativeMarkerShare.class.getName());
  }
  @Test public void sanitizedIntentRetainsIdentityNotPayload(){
   android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
