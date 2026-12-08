@@ -1179,7 +1179,13 @@ public class ScreenOffTest {
       assertTrue(recoveryStartupOffline());assertTrue(power.isInteractive());assertTrue(onUi(()->activity.web.hasWindowFocus()));
       assertEquals("true",eval("(()=>{document.querySelectorAll('#qa-large').forEach(e=>e.remove());const v=document.createElement('div');v.id='qa-large';v.style.cssText='height:320px;overflow-y:auto';const f=document.createDocumentFragment();for(let i=0;i<"+pairs+";i++){const u=document.createElement('article');u.setAttribute('data-message-author-role','user');u.setAttribute('data-message-id','u'+i);u.textContent='continue';const a=document.createElement('article');a.setAttribute('data-message-author-role','assistant');a.setAttribute('data-message-id','a'+i);a.innerHTML='<div class=markdown><p>Example response '+i+'</p><p>TB_CONTINUE</p></div>';f.append(u,a);}v.append(f);document.body.prepend(v);return true;})()"));
       String js="(function(){"+harness+"\nconst old=(function(){"+baseline+"\nreturn ()=>inspect('continue',false).p;})();const fresh=(function(){"+current+"\nreturn {full:()=>inspect('continue',false).p,prepare:()=>sampleActivity(inspect('continue',false),false),light:()=>lightActivity(false)};})();return measurePairCase("+pairs+",old,fresh.full,fresh.light,fresh.prepare,()=>performance.now(),"+resolution+");})()";
-      org.json.JSONObject row=benchmarkEval(js);cases.put(row);
+      // Return a bounded diagnostic object for JavaScript exceptions; never turn
+      // an exception into a successful measurement or weaken the verifier.
+      String guarded="(function(){try{return "+js+";}catch(e){return {qaError:String(e&&e.message||e).slice(0,240)};}})()";
+      org.json.JSONObject row=benchmarkEval(guarded);
+      assertFalse("Performance pairs="+pairs+" JS failure: "+row.optString("qaError"),row.has("qaError"));
+      assertEquals("Performance pairs mismatch",pairs,row.optInt("pairs"));
+      cases.put(row);
       if(pairs==500)resources.put(performanceResource("active"));
       assertEquals("0",eval("window.qaSends"));
      }
@@ -1220,6 +1226,7 @@ public class ScreenOffTest {
   AtomicReference<String> result=new AtomicReference<>("");CountDownLatch done=new CountDownLatch(1);
   ui(()->activity.web.evaluateJavascript(code,v->{result.set(v);done.countDown();}));
   assertTrue("Benchmark WebView timeout",done.await(120,TimeUnit.SECONDS));
+  assertTrue("Benchmark WebView returned no JSON object",result.get()!=null&&result.get().startsWith("{"));
   return new org.json.JSONObject(result.get());
  }
  @Test public void testForcedDozeThenResumeWithoutReplay()throws Exception{

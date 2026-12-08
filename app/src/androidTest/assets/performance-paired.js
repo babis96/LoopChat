@@ -2,17 +2,17 @@
 // Test-only timing harness; callers supply real probe closures and monotonic clock.
 function measurePairCase(pairs,oldRead,fullRead,lightRead,prepareLight,now,resolution){
  if(![100,500,1000].includes(pairs)||![oldRead,fullRead,lightRead,prepareLight,now].every(x=>typeof x==='function')||!Number.isFinite(resolution)||resolution<=0)throw Error('arguments');
- function parity(p){if(!p||p.turnCount!==2*pairs||p.commandMatches!==pairs||p.busy!==true)throw Error('probe semantics');}
+ function parity(p){if(!p||p.turnCount!==2*pairs||p.commandMatches!==pairs||p.busy!==true)throw Error('probe semantics: pairs='+pairs+' turns='+p?.turnCount+' matches='+p?.commandMatches+' busy='+p?.busy);}
  function light(p){if(!p||p.valid!==true)throw Error('light sample invalid');}
- function timed(fn,check){const t=now(),value=fn(),end=now();check(value);const dt=end-t;if(!Number.isFinite(t)||!Number.isFinite(end)||!Number.isFinite(dt)||dt<resolution)throw Error('unresolved timing');return dt;}
+ function timed(fn,check,lane){const t=now(),value=fn(),end=now();check(value);const dt=end-t;if(!Number.isFinite(t)||!Number.isFinite(end)||!Number.isFinite(dt)||dt<resolution)throw Error('unresolved timing: pairs='+pairs+' lane='+lane+' delta='+dt+' resolution='+resolution);return dt;}
  function ready(){const p=prepareLight();if(!p||p.valid!==true)throw Error('light preparation invalid');}
  for(let i=0;i<3;i++){parity(oldRead());parity(fullRead());ready();light(lightRead());}
  const rounds=[];
  for(let seq=0;seq<9;seq++){
   const order=seq%2?'full-old-light':'old-full-light';let old,full;
-  if(seq%2){full=timed(fullRead,parity);old=timed(oldRead,parity);}
-  else{old=timed(oldRead,parity);full=timed(fullRead,parity);}
-  ready();const l=timed(lightRead,light);
+  if(seq%2){full=timed(fullRead,parity,'full');old=timed(oldRead,parity,'old');}
+  else{old=timed(oldRead,parity,'old');full=timed(fullRead,parity,'full');}
+  ready();const l=timed(lightRead,light,'light');
   rounds.push({seq,order,old,full,light:l});
  }
  return {pairs,articles:pairs*2,baselineMatches:pairs,currentMatches:pairs,busy:true,lightValid:true,rounds};
