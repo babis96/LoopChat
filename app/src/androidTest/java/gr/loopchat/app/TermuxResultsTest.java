@@ -28,47 +28,79 @@ public class TermuxResultsTest {
   if(base!=null&&original!=null)assertEquals(original,base.getSharedPreferences("tb_actions_results_v1",Context.MODE_PRIVATE).getAll());
  }
  Bundle result(int err,int exit){Bundle b=new Bundle();b.putInt("err",err);b.putInt("exitCode",exit);b.putString("stdout","TB_ACTION_OK");return b;}
- @Test public void outcomesAndMissingData(){assertEquals("SUCCESS",TermuxResults.state(result(-1,0)));assertEquals("FAILED",TermuxResults.state(result(-1,1)));assertEquals("ERROR",TermuxResults.state(result(1,0)));assertEquals("UNKNOWN",TermuxResults.state(new Bundle()));assertEquals("UNKNOWN",TermuxResults.state(null));}
+ private void seed(String action,String token,String state,long revision){
+  assertTrue(isolated.edit().putString(action+":id",token).putString(action+":state",state).putLong("revision",revision).commit());
+ }
+ @Test public void outcomesAndMissingData(){
+  assertEquals("SUCCESS",TermuxResults.state(result(-1,0)));assertEquals("FAILED",TermuxResults.state(result(-1,1)));
+  assertEquals("ERROR",TermuxResults.state(result(1,0)));assertEquals("UNKNOWN",TermuxResults.state(new Bundle()));assertEquals("UNKNOWN",TermuxResults.state(null));
+ }
  @Test public void batchAndStaleResults(){
-  TermuxActions.Action[] first={TermuxActions.Action.TEST},rest={TermuxActions.Action.ARCH,TermuxActions.Action.DISK,TermuxActions.Action.SYSTEM};
+  seed("TEST",id,"PENDING",1);
   String second="22222222-2222-2222-2222-222222222222";
-  assertTrue(TermuxResults.begin(c,first,id,TermuxResults.snapshot(c)));
-  assertFalse(TermuxResults.begin(c,rest,second,TermuxResults.snapshot(c)));
-  assertFalse(TermuxResults.finish(c,TermuxActions.Action.TEST,"other",result(-1,0)));
+  seed("ARCH",second,"UNKNOWN",1);seed("DISK",second,"PENDING",1);seed("SYSTEM",second,"PENDING",1);
+  assertTrue(isolated.edit().putString("ARCH:output","prior uncertainty").commit());
+  java.util.Map<String,?> before=isolated.getAll();
+  assertFalse(TermuxResults.finish(c,TermuxActions.Action.TEST,second,result(-1,0)));
+  assertFalse(TermuxResults.finish(c,TermuxActions.Action.ARCH,second,result(-1,0)));
+  assertEquals(before,isolated.getAll());
   assertTrue(TermuxResults.finish(c,TermuxActions.Action.TEST,id,result(-1,0)));
   assertFalse(TermuxResults.finish(c,TermuxActions.Action.TEST,id,result(-1,0)));
-  assertTrue(TermuxResults.begin(c,rest,second,TermuxResults.snapshot(c)));
-  assertTrue(TermuxResults.pending(c));assertTrue(TermuxResults.abandon(c,TermuxResults.snapshot(c)));
-  assertFalse(TermuxResults.pending(c));assertFalse(TermuxResults.finish(c,TermuxActions.Action.ARCH,second,result(-1,0)));
+  assertTrue(TermuxResults.pending(c));
+  assertTrue(TermuxResults.finish(c,TermuxActions.Action.DISK,second,result(-1,1)));
+  assertTrue(TermuxResults.finish(c,TermuxActions.Action.SYSTEM,second,null));
+  assertFalse(TermuxResults.pending(c));
+  assertEquals("UNKNOWN",isolated.getString("ARCH:state",""));
+  assertEquals("prior uncertainty",isolated.getString("ARCH:output",""));
+  assertEquals("FAILED",isolated.getString("DISK:state",""));
+  assertEquals("UNKNOWN",isolated.getString("SYSTEM:state",""));
+  assertEquals(4L,isolated.getLong("revision",0));
   assertTrue(TermuxResults.report(c).contains("TB_ACTION_OK"));
  }
- @Test public void callbackIdentityAndBoundedOutput(){Intent a=TermuxActions.callback(c,TermuxActions.Action.TEST,id),b=TermuxActions.callback(c,TermuxActions.Action.ARCH,id);assertFalse(a.filterEquals(b));assertEquals(TermuxResultReceiver.class.getName(),a.getComponent().getClassName());assertTrue(TermuxResults.bounded("x".repeat(9000)).endsWith("[truncated]"));}
- @Test public void receiverProcessesOnlyMatchingPendingResult(){assertTrue(TermuxResults.begin(c,new TermuxActions.Action[]{TermuxActions.Action.TEST},id,TermuxResults.snapshot(c)));Intent i=TermuxActions.callback(c,TermuxActions.Action.TEST,id).putExtra("result",result(-1,0));new TermuxResultReceiver().onReceive(c,i);assertFalse(TermuxResults.pending(c));assertTrue(TermuxResults.report(c).contains("SUCCESS"));}
-
+ @Test public void callbackIdentityAndBoundedOutput(){
+  Intent a=TermuxActions.callback(c,TermuxActions.Action.TEST,id),b=TermuxActions.callback(c,TermuxActions.Action.ARCH,id);
+  assertFalse(a.filterEquals(b));assertEquals(TermuxResultReceiver.class.getName(),a.getComponent().getClassName());
+  assertTrue(TermuxResults.bounded("x".repeat(9000)).endsWith("[truncated]"));
+ }
+ @Test public void receiverProcessesOnlyMatchingPendingResult(){
+  seed("TEST",id,"PENDING",1);
+  Intent i=TermuxActions.callback(c,TermuxActions.Action.TEST,id).putExtra("result",result(-1,0));
+  new TermuxResultReceiver().onReceive(c,i);
+  assertFalse(TermuxResults.pending(c));assertTrue(TermuxResults.report(c).contains("SUCCESS"));
+ }
  @Test public void connectionTestRequiresExpectedOutput(){
-  assertTrue(TermuxResults.begin(c,new TermuxActions.Action[]{TermuxActions.Action.TEST},id,TermuxResults.snapshot(c)));
-  Bundle b=result(-1,0);b.putString("stdout","different");
+  seed("TEST",id,"PENDING",1);Bundle b=result(-1,0);b.putString("stdout","different");
   assertTrue(TermuxResults.finish(c,TermuxActions.Action.TEST,id,b));
   assertEquals("FAILED",TermuxResults.states(c)[0]);
   assertEquals(ActionRouter.Next.REVIEW_FAILURE,ActionRouter.choose(TermuxResults.states(c)));
  }
-
- @Test public void rejectsUnapprovedSelectionAndStaleRevision(){
-  TermuxResults.Snapshot old=TermuxResults.snapshot(c);
-  TermuxActions.Action[] first={TermuxActions.Action.TEST};
-  assertFalse(TermuxResults.begin(c,new TermuxActions.Action[]{TermuxActions.Action.ARCH},id,old));
-  assertTrue(TermuxResults.begin(c,first,id,old));
-  TermuxResults.Snapshot pending=TermuxResults.snapshot(c);
-  assertTrue(TermuxResults.finish(c,TermuxActions.Action.TEST,id,result(-1,1)));
-  assertFalse(TermuxResults.abandon(c,pending));
-  assertFalse(TermuxResults.begin(c,first,"22222222-2222-2222-2222-222222222222",old));
-  assertFalse(TermuxResults.begin(c,first,id,TermuxResults.snapshot(c)));
+ @Test public void missingIdentityAndExhaustedRevisionPreserveRecords(){
+  seed("TEST",id,"PENDING",Long.MAX_VALUE);
+  java.util.Map<String,?> before=isolated.getAll();
+  assertFalse(TermuxResults.finish(c,TermuxActions.Action.TEST,id,result(-1,0)));
+  assertEquals(before,isolated.getAll());
+  seed("TEST",id,"PENDING",-1);
+  before=isolated.getAll();
+  assertFalse(TermuxResults.finish(c,TermuxActions.Action.TEST,id,result(-1,0)));
+  assertEquals(before,isolated.getAll());
+  seed("TEST",id,"PENDING",1);
+  before=isolated.getAll();
+  assertFalse(TermuxResults.finish(c,TermuxActions.Action.TEST,null,result(-1,0)));
+  assertFalse(TermuxResults.finish(c,null,id,result(-1,0)));
+  assertFalse(TermuxResults.finish(c,TermuxActions.Action.ARCH,id,result(-1,0)));
+  assertEquals(before,isolated.getAll());
  }
  @Test public void snapshotArraysAreDefensiveAndSameStatesDoNotRestoreApproval(){
-  TermuxActions.Action[] first={TermuxActions.Action.TEST};String second="22222222-2222-2222-2222-222222222222",third="33333333-3333-3333-3333-333333333333";
-  assertTrue(TermuxResults.begin(c,first,id,TermuxResults.snapshot(c)));assertTrue(TermuxResults.finish(c,TermuxActions.Action.TEST,id,result(-1,1)));
-  TermuxResults.Snapshot failed=TermuxResults.snapshot(c);String[] copy=failed.states();copy[0]="SUCCESS";assertEquals("FAILED",failed.states()[0]);
-  assertTrue(TermuxResults.begin(c,first,second,failed));assertTrue(TermuxResults.finish(c,TermuxActions.Action.TEST,second,result(-1,1)));
-  assertArrayEquals(failed.states(),TermuxResults.states(c));assertFalse(TermuxResults.begin(c,first,third,failed));
+  seed("TEST",id,"PENDING",1);
+  assertTrue(TermuxResults.finish(c,TermuxActions.Action.TEST,id,result(-1,1)));
+  TermuxResults.Snapshot failed=TermuxResults.snapshot(c);String[] copy=failed.states();copy[0]="SUCCESS";
+  assertEquals("FAILED",failed.states()[0]);
+  String second="22222222-2222-2222-2222-222222222222";
+  seed("TEST",second,"PENDING",3);
+  assertTrue(TermuxResults.finish(c,TermuxActions.Action.TEST,second,result(-1,1)));
+  assertArrayEquals(failed.states(),TermuxResults.states(c));assertFalse(TermuxResults.matches(c,failed));
+  java.util.Map<String,?> before=isolated.getAll();
+  assertFalse(TermuxResults.finish(c,TermuxActions.Action.TEST,id,result(-1,0)));
+  assertEquals(before,isolated.getAll());
  }
 }

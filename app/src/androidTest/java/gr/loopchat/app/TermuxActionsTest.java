@@ -37,6 +37,9 @@ public class TermuxActionsTest {
   Set<String> names=new HashSet<>();
   for(java.lang.reflect.Method method:TermuxActions.class.getDeclaredMethods())names.add(method.getName());
   assertEquals(Collections.singleton("callback"),names);
+  for(java.lang.reflect.Method method:TermuxResults.class.getDeclaredMethods()){
+   assertNotEquals("begin",method.getName());assertNotEquals("abandon",method.getName());
+  }
   android.util.Log.i("LoopChatQA","TERMUX_DISPATCH_REMOVED_PASS");
  }
 }

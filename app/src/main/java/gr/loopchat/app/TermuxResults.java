@@ -3,7 +3,7 @@ import android.content.*;
 import android.os.Bundle;
 import java.util.*;
 
-/** One batch at a time; a callback cannot dispatch work. Only latest per-action result is retained. */
+/** Passive legacy result correlation. No new batch creation or abandonment. */
 final class TermuxResults {
  static final int LIMIT=4096;
  private static final String NS="tb_actions_results_v1";
@@ -31,18 +31,6 @@ final class TermuxResults {
   SharedPreferences p=prefs(c);for(TermuxActions.Action a:TermuxActions.Action.values())if("PENDING".equals(p.getString(key(a,"state"),"")))return true;
   return false;
  }
- static synchronized boolean begin(Context c,TermuxActions.Action[] actions,String id,Snapshot expected){
-  SharedPreferences p=prefs(c);
-  if(!matches(c,expected)||!canAdvance(p)||pending(c)||id==null||actions==null||actions.length==0)return false;
-  try{if(!UUID.fromString(id).toString().equals(id))return false;}catch(IllegalArgumentException ex){return false;}
-  ActionRouter.Plan plan=ActionRouter.plan(expected.states());
-  List<String> proposed=new ArrayList<>();for(TermuxActions.Action a:actions){if(a==null)return false;proposed.add(a.name());}
-  if(!plan.ids.equals(proposed))return false;
-  for(TermuxActions.Action a:TermuxActions.Action.values())if(id.equals(p.getString(key(a,"id"),"")))return false;
-  SharedPreferences.Editor e=change(p);
-  for(TermuxActions.Action a:actions)e.putString(key(a,"id"),id).putString(key(a,"state"),"PENDING").remove(key(a,"output"));
-  return e.commit();
- }
  static String bounded(String s){if(s==null)return "";return s.length()>LIMIT?s.substring(0,LIMIT)+"\n[truncated]":s;}
  static String state(Bundle b){
   if(b==null||!(b.get("err") instanceof Integer))return "UNKNOWN";
@@ -59,10 +47,6 @@ final class TermuxResults {
    for(String k:new String[]{"stdout","stderr","errmsg"}){Object v=b.get(k);if(v instanceof String&&!((String)v).isEmpty())output+=k+": "+bounded((String)v)+"\n";}
   }
   return change(p).putString(key(a,"state"),status).putString(key(a,"output"),output).commit();
- }
- static synchronized boolean abandon(Context c,Snapshot expected){
-  SharedPreferences p=prefs(c);if(!matches(c,expected)||!canAdvance(p)||!pending(c))return false;
-  SharedPreferences.Editor e=change(p);for(TermuxActions.Action a:TermuxActions.Action.values())if("PENDING".equals(p.getString(key(a,"state"),"")))e.putString(key(a,"state"),"UNKNOWN");return e.commit();
  }
  static synchronized String report(Context c){
   SharedPreferences p=prefs(c);StringBuilder b=new StringBuilder("Τοπικά αποτελέσματα — όχι ανεξάρτητη πιστοποίηση.\n");
