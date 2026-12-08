@@ -245,6 +245,40 @@ public class ScreenOffTest {
    }finally{ui(()->{activity.stop("QA ended");activity.dynamicPrompt.setChecked(false);activity.background.setChecked(true);projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});shell("svc wifi enable");shell("svc data enable");}
   }
  }
+ @Test public void testProductionServiceCoreKeepsBrowserAcrossMainActivityRecreation()throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   final String name="QA Owned "+SessionJournal.newId(),route="/c/qa-owned-production",url="https://chatgpt.com"+route;
+   final String page=FIXTURE.replace("data-chatgpt-selection-message-id='qa-first'","style='white-space:pre-wrap' data-chatgpt-selection-message-id='qa-first'").replace("TB_CONTINUE</p>","Result\nTB_NEXT_PROMPT_BEGIN\nVerify owned project.\nTB_NEXT_PROMPT_END\nTB_CONTINUE</p>");
+   final String busyPage=page.replace("</body>","<button id='qa-busy' data-testid='stop-button'>Stop generating</button></body>");
+   android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE);
+   String oldProject=projects.getString("current","LoopChat");
+   android.content.SharedPreferences prefs=activity.getPreferences(Context.MODE_PRIVATE);
+   AtomicReference<ServiceCoreDriver> driver=new AtomicReference<>();AtomicReference<android.webkit.WebView> view=new AtomicReference<>();
+   try{
+    ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();
+     assertTrue(ProjectNotes.createLinkedClassic(activity,name,url));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
+     activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.autoRecover.setChecked(true);activity.autoRollover.setChecked(true);activity.autoDeleteRetired.setChecked(false);activity.durationMinutes=0;
+     prefs.edit().putBoolean("qa_service_core",true).commit();installSupervisorFixture(url,busyPage);
+    });
+    waitFor("Local page ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+    assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    ui(()->{activity.web.getSettings().setBlockNetworkLoads(true);view.set(activity.web);activity.startSession(null);});
+    waitFor("Production service acquired core",15000,()->activity.ownedDriver!=null&&activity.ownedDriver.backgroundAllowed());
+    ui(()->{driver.set(activity.ownedDriver);assertSame(view.get(),driver.get().host.view());assertSame(driver.get(),LoopService.currentDriver());assertNull(activity.web);});
+    scenario.recreate();scenario.onActivity(a->{activity=a;assertSame(driver.get(),a.ownedDriver);assertSame(view.get(),a.ownedDriver.host.view());});
+    ServiceCoreDriver d=driver.get();
+    waitFor("Same view attached",10000,()->d.hasBrowser()&&d.host.attached());
+    ui(()->d.host.view().evaluateJavascript("document.getElementById('qa-busy').remove()",null));
+    waitFor("One verified submission",100000,()->!d.active()&&d.core.state.optInt("confirmed")==1);
+    AtomicReference<String> result=new AtomicReference<>();CountDownLatch latch=new CountDownLatch(1);
+    ui(()->d.host.view().evaluateJavascript("window.qaSends",r->{result.set(r);latch.countDown();}));
+    assertTrue(latch.await(15,TimeUnit.SECONDS));assertEquals("1",result.get());
+    ui(()->{assertSame(view.get(),d.host.view());assertEquals(route,d.core.sessionRoute);assertEquals("COMPLETED",d.core.state.optString("phase"));assertFalse(d.journal.load().optBoolean("active"));assertEquals(d.core.sessionId,d.journal.load().optString("id"));});
+    android.util.Log.i("LoopChatQA","PRODUCTION_SERVICE_CORE_RECREATION_PASS");
+   }finally{ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
+  }
+ }
  @Test public void testSupervisorRestoresActiveActivityAfterRecreation()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);
