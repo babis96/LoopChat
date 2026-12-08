@@ -1,4 +1,4 @@
-name: LoopChat 3.2 service-owned offline core QA
+name: LoopChat 3.2 settings and core monitoring QA
 on:
   push:
     branches: [road-to-4.0]

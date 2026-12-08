@@ -16,6 +16,24 @@ public class SessionJournalTest {
  @Before public void setUp()throws Exception{getContext().getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();journal=new SessionJournal(getContext());}
  @After public void tearDown()throws Exception{getContext().getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();}
  private JSONObject state(int count,boolean pending)throws JSONException{return new JSONObject().put("running",true).put("count",count).put("confirmed",Math.max(0,count-1)).put("pending",pending).put("project","QA");}
+ @Test public void coreSettingsAndProgressRemainIndependentOfUi()throws Exception{
+  LoopCoreSession core=new LoopCoreSession();core.sessionRoute="/c/qa";core.runtime.move(RuntimeState.Phase.MONITOR);
+  CoreSettings cfg=new CoreSettings(3,30,true,true,true,true,false,ResourcePolicy.Profile.NORMAL,new ProjectPolicy(true,true,true,true));
+  core.settings=cfg;
+  JSONObject decision=cfg.decisionConfig(false,true,false,false,true,true);
+  assertEquals(3,decision.getInt("max"));assertTrue(decision.getBoolean("strict"));assertTrue(decision.getBoolean("rollover"));assertTrue(decision.getBoolean("dynamicRollover"));assertTrue(decision.getBoolean("idleRollover"));
+  decision.put("max",99);assertEquals(3,cfg.decisionConfig(false,false,false,false,false,false).getInt("max"));
+  assertFalse(cfg.decisionConfig(false,false,true,true,false,false).getBoolean("dynamicRollover"));
+  CoreSettings denied=new CoreSettings(0,0,true,true,true,true,false,ResourcePolicy.Profile.NORMAL,new ProjectPolicy(true,true,false,true));
+  assertFalse(denied.decisionConfig(false,false,false,false,false,false).getBoolean("rollover"));
+  JSONObject first=new JSONObject().put("valid",true).put("route","/c/qa").put("documentStamp","doc").put("key","answer").put("content",4).put("height",10).put("scroll",0);
+  assertTrue(CoreMonitor.valid(core,first,"doc"));assertFalse(CoreMonitor.valid(core,first,"other"));assertFalse(CoreMonitor.valid(core,null,"doc"));
+  CoreJournalWriter.put(core.state,"phase","GENERATING");
+  JSONObject next=new JSONObject(first.toString()).put("content",5).put("scroll",1);
+  assertTrue(CoreMonitor.accept(core,first,next,1000));assertEquals(1000L,core.state.optLong("busySince"));assertEquals(1000L,core.state.optLong("lastVisualActivity"));
+  assertFalse(CoreMonitor.accept(core,next,next,2000));assertEquals(1000L,core.state.optLong("busySince"));
+  assertTrue(CoreMonitor.interval(core,ResourcePolicy.Profile.NORMAL,false,1000,next,2000)>0);
+ }
  @Test public void extractedCoreSessionsAndJournalWriterPreserveIsolationAndSchema()throws Exception{
   LoopCoreSession a=new LoopCoreSession(),b=new LoopCoreSession();
   assertNotSame(a.state,b.state);assertNotSame(a.runtime,b.runtime);assertNotSame(a.pulse,b.pulse);
