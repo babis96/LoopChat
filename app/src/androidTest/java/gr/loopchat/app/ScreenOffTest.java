@@ -1121,7 +1121,7 @@ public class ScreenOffTest {
  private static String performanceBlob(String source)throws Exception{
   byte[] bytes=source.getBytes(java.nio.charset.StandardCharsets.UTF_8);
   java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-1");
-  md.update(("blob "+bytes.length+"\u0000").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  md.update(("blob "+bytes.length).getBytes(java.nio.charset.StandardCharsets.UTF_8));md.update((byte)0);
   byte[] digest=md.digest(bytes);StringBuilder out=new StringBuilder();
   for(byte b:digest)out.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
   return out.toString();
