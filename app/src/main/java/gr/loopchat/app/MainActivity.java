@@ -210,13 +210,12 @@ public class MainActivity extends Activity {
   return runtime.phase()==RuntimeState.Phase.MONITOR||runtime.phase()==RuntimeState.Phase.INSPECT||runtime.phase()==RuntimeState.Phase.AUTO_CLICK||runtime.phase()==RuntimeState.Phase.AUTO_FILL;
  }
  boolean prepareRecovery(String event){
-  final boolean repeated=core.state.optBoolean("recoveryGuard")&&core.state.optBoolean("projectRendererRecovery")&&"NIGHT_PROJECT_RENDERER_LOST".equals(event);
   resetActivityLane();
   core.inspectSerial++;if(runtime.phase()==RuntimeState.Phase.INSPECT||runtime.phase()==RuntimeState.Phase.AUTO_CLICK)move(RuntimeState.Phase.MONITOR);
   if(runtime.phase()==RuntimeState.Phase.AUTO_FILL&&"NIGHT_PROJECT_RENDERER_LOST".equals(event)){runtime.reset();move(RuntimeState.Phase.MONITOR);}
   if(runtime.phase()!=RuntimeState.Phase.MONITOR)return false;
   recoveryLoading=true;recoveryPageFinished=false;recoveryViewRebuilt=false;recoveryRetryAt=-1;recoveryLoadRetries=0;recoveryStarted=SystemClock.elapsedRealtime();recoveryReadyAt=0;lastObservedNoDraft=false;recoveryCount++;RuntimeHealth.record(core.state,RuntimeHealth.Event.RECOVERY);
-  put(core.state,"recoveryGuard",true);put(core.state,"projectRendererRecovery",sessionDynamic&&dynamicHandoffAllowed());put(core.state,"recoveryAt",0);if(!repeated||!observedDocument.isEmpty())put(core.state,"recoveryDocument",observedDocument);if(!repeated){put(core.state,"initialRecovery",core.state.optInt("count")==0);put(core.state,"recoveryUser",observedUser);put(core.state,"recoveryTurn",observedTurn);put(core.state,"recoveryRevision",observedRevision);put(core.state,"recoverySawBusy",core.state.optBoolean("sawBusy"));}put(core.state,"stableSince",0);put(core.state,"unknownSince",0);put(core.state,"staleSince",0);put(core.state,"busySince",0);
+  CoreRecovery.prepareEvidence(core,event,sessionDynamic&&dynamicHandoffAllowed(),observedDocument,observedUser,observedTurn,observedRevision);
   return requireJournal(event);
  }
  boolean maybeRecoverStale(){
@@ -862,7 +861,7 @@ public class MainActivity extends Activity {
   for(String k:new String[]{"stableSince","idleAt","handoffAt","capacityAt","recoveryAt","staleHandoffAt","receiptCandidateAt"})put(core.state,k,0);
  }
  boolean handoffReadWatchdog(long now){
-  if(!ViewHealth.readWatchdog(evaluatingSince,now))return false;
+  if(!CoreRecovery.handoffReadExpired(core,evaluatingSince,now))return false;
   RuntimeState.Phase phase=runtime.phase();
   if(phase==RuntimeState.Phase.HANDOFF_INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);resetReadTimers();}
   else if(phase==RuntimeState.Phase.HANDOFF_HOME_INSPECT){core.inspectSerial++;move(RuntimeState.Phase.HANDOFF_HOME);}
