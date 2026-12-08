@@ -26,7 +26,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   journal=new SessionJournal(app);sender=new CoreSendController(core,this);handoff=new CoreHandoffController(core,this);
   if(!eligible(core)||host==null||host.closed()||!core.sessionRoute.equals(route()))throw new IllegalArgumentException("Invalid ownership migration");
  }
- static boolean eligible(LoopCoreSession c){return c!=null&&c.settings!=null&&c.settings.dynamic&&c.settings.strict&&!c.settings.deleteRetired&&!c.state.has("queueId")&&!c.state.optBoolean("recoveryGuard")&&!c.state.optBoolean("pending")&&!c.state.optBoolean("waitingNew")&&c.runtime.phase()==RuntimeState.Phase.MONITOR&&!c.sessionId.isEmpty()&&!ClassicBrowser.reopenUrl(c.sessionRoute).isEmpty();}
+ static boolean eligible(LoopCoreSession c){return c!=null&&c.settings!=null&&c.settings.dynamic&&c.settings.strict&&!c.state.has("queueId")&&!c.state.optBoolean("recoveryGuard")&&!c.state.optBoolean("pending")&&!c.state.optBoolean("waitingNew")&&c.runtime.phase()==RuntimeState.Phase.MONITOR&&!c.sessionId.isEmpty()&&!ClassicBrowser.reopenUrl(c.sessionRoute).isEmpty();}
  void adopt(){installClients();}
  void awaitLease(){post(()->{if(!backgroundAllowed())stop("Η υπηρεσία δεν επιβεβαιώθηκε — καμία νέα αποστολή");},15000);}
  static void put(JSONObject state,String key,Object value){CoreJournalWriter.put(state,key,value);}
@@ -69,7 +69,9 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public void serviceStopped(int epoch){if(epoch==generation&&running)stop("Η υπηρεσία τερματίστηκε — χωρίς επανάληψη");if(hasBrowser()&&!host.attached())closeBrowser(false);}
  public void fault(){RuntimeHealth.record(core.state,RuntimeHealth.Event.DRIVER_EXCEPTION);stop("Αστοχία οδηγού — ασφαλής παύση χωρίς επανάληψη");}
  public void stop(String reason){
-  if(!running)return;boolean serviceOwned=LoopService.ownedCore()==this;running=false;core.inspectSerial++;handler.removeCallbacksAndMessages(null);message=reason;
+  if(!running)return;boolean serviceOwned=LoopService.ownedCore()==this;
+  if(cleanupRunning){cleanupRunning=false;if(hasBrowser()&&cleanupHost==host)eval("cleanupAbort();return JSON.stringify({ok:true});",ignored->{});cleanupHost=null;cleanupCommand="";}
+  running=false;core.inspectSerial++;handler.removeCallbacksAndMessages(null);message=reason;
   put(core.state,"running",false);String phase=core.state.optString("phase");
   if(!"COMPLETED".equals(phase)&&!"NEEDS_USER".equals(phase)&&!"STOPPED".equals(phase))put(core.state,"phase","PAUSED");
   if(!core.journalFault&&!persist("STOP: "+reason,false,true))message="Αδυναμία αποθήκευσης — έλεγξε τη συνεδρία";
@@ -91,7 +93,43 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public void markNotSubmitted(String reason){sender.markNotSubmitted(reason);}
  public void send(String turn,String next){if(!projectRouteAllowed()){stop("Ο σύνδεσμος έργου άλλαξε");return;}sender.performSend(false,turn,next);}
  public void rollover(){handoff.beginRollover();}
- public void cleanup(String old){stop("Απαιτείται έλεγχος παλιάς συνομιλίας — καμία διαγραφή");}
+ boolean cleanupRunning;long cleanupDeadline;String cleanupSource="",cleanupTarget="",cleanupCommand="";Object cleanupHost;
+ String cleanupCandidate(){
+  String old=core.state.optString("cleanupOldRoute");
+  try{return CoreCleanupPolicy.candidate(core,old,foreground(),projectBound(),ProjectLinks.retire(ProjectNotes.links(app),core.sessionProject,old,core.sessionRoute)!=null)?old:"";}catch(RuntimeException e){return "";}
+ }
+ public void cleanup(String old){
+  if(cleanupRunning||old.isEmpty()||!old.equals(cleanupCandidate())||!networkAvailable())return;
+  cleanupSource=old;cleanupTarget=core.sessionRoute;cleanupCommand=core.receiptCommand;cleanupHost=host;
+  // Consume the authority before opening the menu. Never retry a deletion after uncertain outcome.
+  core.state.remove("cleanupOldRoute");core.state.remove("cleanupExactAuthorized");
+  if(!requireJournal("CLEANUP_ATTEMPT"))return;
+  cleanupRunning=true;cleanupDeadline=SystemClock.elapsedRealtime()+12000L;
+  eval("return JSON.stringify(cleanupStart("+JSONObject.quote(cleanupSource)+","+JSONObject.quote(cleanupTarget)+","+JSONObject.quote(cleanupCommand)+"));",raw->{
+   if(!cleanupRunning||!running||cleanupHost!=host)return;
+   try{if("menu".equals(CoreSendController.parse(raw).optString("status")))post(this::cleanupStep,350);else finishCleanup(false);}catch(Exception e){finishCleanup(false);}
+  });
+ }
+ boolean cleanupSafe(){
+  return active()&&cleanupHost==host&&hasBrowser()&&foreground()&&networkAvailable()&&projectRouteAllowed()&&cleanupTarget.equals(core.sessionRoute)&&SystemClock.elapsedRealtime()<cleanupDeadline&&(sessionDeadline<=0||SystemClock.elapsedRealtime()<sessionDeadline);
+ }
+ void cleanupStep(){
+  if(!cleanupRunning)return;if(!cleanupSafe()){finishCleanup(false);return;}
+  eval("return JSON.stringify(cleanupStep("+JSONObject.quote(cleanupCommand)+"));",raw->{
+   if(!cleanupRunning||!running||cleanupHost!=host)return;
+   try{String result=CoreSendController.parse(raw).optString("status");if("deleted".equals(result)){finishCleanup(true);return;}if("skip".equals(result)){finishCleanup(false);return;}post(this::cleanupStep,350);}catch(Exception e){finishCleanup(false);}
+  });
+ }
+ void finishCleanup(boolean deleted){
+  if(!cleanupRunning)return;cleanupRunning=false;
+  if(!deleted&&hasBrowser()&&cleanupHost==host)eval("cleanupAbort();return JSON.stringify({ok:true});",ignored->{});
+  boolean pruned=false;
+  if(deleted&&projectRouteAllowed()&&cleanupTarget.equals(core.sessionRoute))try{pruned=ProjectNotes.retireClassic(app,core.sessionProject,cleanupSource,cleanupTarget);}catch(RuntimeException ignored){}
+  cleanupHost=null;cleanupSource="";cleanupTarget="";cleanupCommand="";
+  if(!requireJournal(deleted?"CLEANUP_CONFIRMED":"CLEANUP_UNCONFIRMED"))return;
+  status(deleted?(pruned?"Παλιά συνομιλία διαγράφηκε":"Διαγραφή επιβεβαιώθηκε · ιστορικό διατηρήθηκε"):"Διαγραφή μη επιβεβαιωμένη · ο ΤΒ συνεχίζει");
+ }
+
  public void openHome(){if(hasBrowser())host.view().loadUrl("https://chatgpt.com/");}
  public void observed(long requested){lastFullAt=SystemClock.elapsedRealtime();core.viewHealth.observed(lastFullAt);}
  long rendererUnresponsiveAt=-1;
@@ -128,6 +166,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  }
  public void tick(){
   if(!canRun()||!resourceGate())return;long now=SystemClock.elapsedRealtime();
+  if(cleanupRunning){if(!cleanupSafe())finishCleanup(false);return;}
   if(!projectBound()){stop("Η πολιτική ή ο σύνδεσμος έργου άλλαξε");return;}
   if(ViewHealth.driverGap(lastPulse,now)){RuntimeHealth.record(core.state,RuntimeHealth.Event.DRIVER_GAP);resetReadTimers();invalidateActivity();if(core.runtime.phase()==RuntimeState.Phase.INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);}}lastPulse=now;
   if(!networkAvailable())cancelOfflineRead();
@@ -177,8 +216,9 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   JSONObject cfg=core.settings.decisionConfig(false,true,false,false,dynamicHandoffAllowed(),core.settings.recover&&!core.state.optBoolean("recoveryGuard"));
   // Same production JS engine and probe. No synthetic page visibility or extra submissions.
   final boolean follow=foreground()&&ViewHealth.followDue(true,core.memoryGate.waiting(),lastFollowAt,now);if(follow)lastFollowAt=now;
+  final String cleanupOld=cleanupCandidate();
   String cmd=core.receiptCommand.isEmpty()?core.sessionCommand:core.receiptCommand;
-  eval(engine+"\nvar snap=inspect("+JSONObject.quote(cmd)+",false),p=snap.p;p.nextPrompt=snap.nextPrompt();var activity=sampleActivity(snap,"+follow+"&&p.route==="+JSONObject.quote(core.sessionRoute)+");if(!activity.valid&&"+follow+"&&p.route==="+JSONObject.quote(core.sessionRoute)+")followLatest(snap);var r=decide("+core.state+",p,"+now+","+cfg+");r.noDraft=!p.draft&&p.ok&&!p.error&&!p.alertUnconfirmed;r.documentStamp=p.documentStamp;r.user=p.user;r.turn=p.turn;r.revision=p.revision;r.activity=activity;if(r.action==='send')r.nextPrompt=p.nextPrompt;return JSON.stringify(r);",raw->{
+  eval(engine+"\nvar snap=inspect("+JSONObject.quote(cmd)+",false),p=snap.p;p.nextPrompt=snap.nextPrompt();var activity=sampleActivity(snap,"+follow+"&&p.route==="+JSONObject.quote(core.sessionRoute)+");if(!activity.valid&&"+follow+"&&p.route==="+JSONObject.quote(core.sessionRoute)+")followLatest(snap);var r=("+(!cleanupOld.isEmpty())+"&&cleanupReady(p,"+JSONObject.quote(cleanupOld)+","+JSONObject.quote(core.sessionRoute)+"))?{state:"+core.state+",action:\"cleanup\",reason:\"Επιβεβαιωμένη συνέχεια — καθαρισμός παλιού chat\"}:decide("+core.state+",p,"+now+","+cfg+");r.noDraft=!p.draft&&p.ok&&!p.error&&!p.alertUnconfirmed;r.documentStamp=p.documentStamp;r.user=p.user;r.turn=p.turn;r.revision=p.revision;r.activity=activity;if(r.action==='send')r.nextPrompt=p.nextPrompt;return JSON.stringify(r);",raw->{
    if(!canRun()||host!=expected||serial!=core.inspectSerial||core.runtime.phase()!=RuntimeState.Phase.INSPECT)return;
    move(RuntimeState.Phase.MONITOR);
    if(!ViewHealth.freshObservation(now,SystemClock.elapsedRealtime())){resetReadTimers();if(++staleReads>=4)recover();return;}
@@ -189,7 +229,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
     document=result.optString("documentStamp");user=result.optString("user");turn=result.optString("turn");revision=result.optString("revision");
     CoreDecision.accept(core,result);observedNoDraft=result.optBoolean("noDraft");observedAttempt=core.state.optInt("count");invalidReads=0;staleReads=0;inspectionRetries=0;observed(now);fullReads++;
     JSONObject next=result.optJSONObject("activity");if(CoreMonitor.valid(core,next,document)){CoreMonitor.accept(core,sample,next,lastFullAt);sample=next;lastActivityAt=lastFullAt;}else{sample=new JSONObject();lastActivityAt=-1;}
-    status(result.optString("reason"));CoreDecision.dispatch(core,result,"",SystemClock::elapsedRealtime,this);
+    status(result.optString("reason"));CoreDecision.dispatch(core,result,cleanupOld,SystemClock::elapsedRealtime,this);
    }catch(Exception e){stop("Αδυναμία ανάλυσης — χωρίς επανάληψη");}
   });
  }
@@ -298,7 +338,9 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  void rendererGone(String oldUrl,RenderProcessGoneDetail detail){
   RuntimeHealth.record(core.state,RuntimeHealth.Event.RENDERER_LOSS);put(core.state,"lastRendererExit",detail.didCrash()?"CRASH":"KILLED");
   String restore=core.sessionRoute;boolean ack=false,ok=false;
+  boolean cleanupInterrupted=cleanupRunning;cleanupRunning=false;cleanupHost=null;cleanupCommand="";
   closeBrowser(true); // A dead view must never pass through normal stopLoading teardown.
+  if(cleanupInterrupted&&!requireJournal("CLEANUP_UNCONFIRMED"))return;
   if(running&&core.settings.recover&&dynamicHandoffAllowed()){
    if(core.runtime.handoff()>=2&&core.state.optBoolean("handoffClickRequested")){
     navigation(oldUrl);String candidate=core.state.optString("handoffCandidate");
