@@ -151,6 +151,7 @@ public class MainActivity extends Activity {
   LinearLayout advancedActions=row();test=btn("Δοκιμή 1",advancedActions,()->manual());btn("Τερματισμός",advancedActions,()->finishSession());
   LinearLayout settings=row();btn("Ρύθμιση εντολής",settings,()->editCommand());btn("Αντιγραφή εντολής",settings,()->{try{copy(activeCommand());}catch(Exception e){status.setText("Το πλαίσιο έργου είναι υπερβολικά μεγάλο");}});controls.addView(settings);
   LinearLayout tools=row();btn("Ιστορικό",tools,()->showHistory());btn("Ανάκτηση",tools,()->openSaved());btn("Έργο",tools,()->editProject());controls.addView(tools);
+  LinearLayout legacy=row();btn("Παλαιά δεδομένα",legacy,()->{if(active()||evaluating()||batchActive()||LoopService.instance.get()!=null){status.setText("Η προβολή αρχείου είναι διαθέσιμη όταν δεν εκτελείται συνεδρία");return;}LegacyArchiveDialog.open(this);});controls.addView(legacy);
   ScrollView settingsScroll=new ScrollView(this);classicSettings=settingsScroll;settingsScroll.setFillViewport(false);settingsScroll.addView(controls,new ScrollView.LayoutParams(-1,-2));
   panel.addView(settingsScroll,new LinearLayout.LayoutParams(-1,dp(ClassicBrowser.optionsHeight(getResources().getConfiguration().screenHeightDp))));settingsScroll.setVisibility(View.GONE);
   LinearLayout destinations=row();destinations.setPadding(0,dp(2),0,0);
