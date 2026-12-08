@@ -222,8 +222,26 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   String r=ClassicBrowser.conversationRoute(target);
   if(core.runtime.handoff()>=2&&core.state.optBoolean("handoffClickRequested")&&freshRolloverTarget(r)&&!r.equals(core.state.optString("handoffCandidate"))){put(core.state,"handoffCandidate",r);put(core.state,"handoffTarget","");put(core.state,"handoffReceiptVerified",false);requireJournal("HANDOFF_NAVIGATION_HINT");}
  }
+ // Instrumentation-only local pages; no network fallback while this fixture is installed.
+ private volatile java.util.Map<String,String> offlinePages;
+ void installOfflineFixtures(java.util.Map<String,String> pages){
+  if((app.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)==0||leased||!hasBrowser()||pages==null||pages.isEmpty())throw new IllegalStateException("Offline QA only before lease");
+  java.util.HashMap<String,String> copy=new java.util.HashMap<>();
+  for(java.util.Map.Entry<String,String> e:pages.entrySet()){
+   if(!"https://chatgpt.com/".equals(e.getKey())&&ClassicBrowser.conversationRoute(e.getKey()).isEmpty())throw new IllegalArgumentException("Invalid fixture route");
+   if(e.getValue()==null)throw new IllegalArgumentException("Missing fixture");
+   copy.put(e.getKey(),e.getValue());
+  }
+  offlinePages=java.util.Collections.unmodifiableMap(copy);installClients();
+ }
  void installClients(){
   host.installClients(new WebViewClient(){
+   @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
+    java.util.Map<String,String> local=offlinePages;if(local==null)return null;
+    String page=r.isForMainFrame()?local.get(r.getUrl().toString()):null;
+    byte[] bytes=(page==null?"":page).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    return new WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream(bytes));
+   }
    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;if(allowed(r.getUrl().toString()))return false;stop("Εξωτερική ή μη εγκεκριμένη πλοήγηση — παύση");return true;}
    @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(hasBrowser()&&host.owns(v))navigation(url);}
    @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload){if(hasBrowser()&&host.owns(v))navigation(url);}
