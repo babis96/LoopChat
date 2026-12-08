@@ -1,4 +1,4 @@
-name: LoopChat 3.2 service production send controller QA
+name: LoopChat 3.2 handoff and recovery controller QA
 on:
   push:
     branches: [road-to-4.0]
