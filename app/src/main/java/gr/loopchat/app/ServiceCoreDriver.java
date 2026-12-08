@@ -19,7 +19,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  final String engine,probe;final CoreSendController sender;final CoreHandoffController handoff;
  final int generation;final long sessionDeadline;final boolean resumeAuthorized;
  LoopBrowserHost host;boolean running=true,leased=false,loading=false;long loadingAt=-1,readyAt=0,evaluatingSince=0,offlineAt=-1,lastFullAt=-1,lastPulse=-1;
- int invalidReads,staleReads;String message="Παρακολούθηση",document="",user="",turn="",revision="";JSONObject sample=new JSONObject();
+ int invalidReads,staleReads,fullReads,lightReads;long lastFollowAt=-1,lastActivityAt=-1;String message="Παρακολούθηση",document="",user="",turn="",revision="";JSONObject sample=new JSONObject();
  ServiceCoreDriver(Context context,LoopCoreSession core,LoopBrowserHost host,String engine,String probe,int epoch,long deadline,boolean resume){
   this.app=context.getApplicationContext();this.core=core;this.host=host;this.engine=engine;this.probe=probe;generation=epoch;sessionDeadline=deadline;resumeAuthorized=resume;
   journal=new SessionJournal(app);sender=new CoreSendController(core,this);handoff=new CoreHandoffController(core,this);
@@ -34,7 +34,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public boolean pulse(){return core.pulse.run(this);}
  public boolean canRun(){return active()&&backgroundAllowed();}
  public boolean backgroundAllowed(){return leased&&LoopService.runningFor(this,generation);}
- public boolean foreground(){return host!=null&&!host.closed()&&host.attached();}
+ public boolean foreground(){return hasBrowser()&&host.attached()&&host.view().isShown()&&host.view().hasWindowFocus();}
  public boolean hasBrowser(){return host!=null&&!host.closed();}
  public Object browserIdentity(){return host;}
  public String url(){return hasBrowser()?host.view().getUrl():null;}
@@ -60,10 +60,10 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public String initialTask(){return "";}public boolean queueBound(){return false;}public boolean batchActive(){return false;}public boolean batchInitial(){return false;}public boolean advanceBatch(){return false;}
  public long deadline(){return sessionDeadline;}
  public void move(RuntimeState.Phase phase){core.runtime.move(phase);evaluatingSince=core.runtime.evaluating()?SystemClock.elapsedRealtime():0;}
- public void sending(boolean manual){}public void matches(int matches){}public void clearInitialTask(){}public void resetFollow(){}public void hideSubmittedKeyboard(){}
+ public void sending(boolean manual){}public void matches(int matches){}public void clearInitialTask(){}public void resetFollow(){lastFollowAt=-1;}public void hideSubmittedKeyboard(){}
  public void status(String text){message=text;}
  public String notification(){return message+" • "+core.state.optInt("confirmed")+"/"+core.state.optInt("count");}
- public long interval(){return CoreMonitor.interval(core,core.settings.profile,false,lastFullAt,sample,SystemClock.elapsedRealtime());}
+ public long interval(){return CoreMonitor.interval(core,core.settings.profile,foreground(),lastFullAt,sample,SystemClock.elapsedRealtime());}
  public void serviceOwnsTicker(){leased=true;}
  public void serviceStopped(int epoch){if(epoch==generation&&running)stop("Η υπηρεσία τερματίστηκε — χωρίς επανάληψη");if(hasBrowser()&&!host.attached())closeBrowser(false);}
  public void fault(){stop("Αστοχία οδηγού — ασφαλής παύση χωρίς επανάληψη");}
@@ -112,7 +112,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public void tick(){
   if(!canRun()||!resourceGate())return;long now=SystemClock.elapsedRealtime();
   if(!projectBound()){stop("Η πολιτική ή ο σύνδεσμος έργου άλλαξε");return;}
-  if(ViewHealth.driverGap(lastPulse,now)){resetReadTimers();sample=new JSONObject();if(core.runtime.phase()==RuntimeState.Phase.INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);}}lastPulse=now;
+  if(ViewHealth.driverGap(lastPulse,now)){resetReadTimers();invalidateActivity();if(core.runtime.phase()==RuntimeState.Phase.INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);}}lastPulse=now;
   if(!networkGate(now)||!hasBrowser())return;
   if(loading){if(NightRecovery.loadTimedOut(loadingAt,now)){stop("Η ανάκτηση δεν επιβεβαιώθηκε");return;}if(readyAt<=0||now<readyAt)return;loading=false;if(!requireJournal("NIGHT_PAGE_READY"))return;}
   if(evaluating()){
@@ -134,14 +134,31 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   if(sessionDeadline>0&&now>=sessionDeadline){stop("Προγραμματισμένη παύση");return;}
   if(core.runtime.handoff()>0){handoff.tickRollover();return;}
   if(!projectRouteAllowed()){stop("Αλλαγή συνομιλίας — παύση");return;}
-  inspect(now);
+  if(ViewHealth.useLightLane("GENERATING".equals(core.state.optString("phase")),core.state.optBoolean("recoveryGuard"),sample.optBoolean("valid"),lastFullAt,now))lightTick(now);else inspect(now);
+ }
+ void invalidateActivity(){sample=new JSONObject();lastFullAt=-1;lastActivityAt=-1;}
+ void lightTick(long requested){
+  move(RuntimeState.Phase.INSPECT);final int serial=++core.inspectSerial;final LoopBrowserHost expected=host;
+  final boolean follow=foreground()&&ViewHealth.followDue(true,core.memoryGate.waiting(),lastFollowAt,requested);if(follow)lastFollowAt=requested;
+  expected.evaluate("JSON.stringify(window.__loopchatActivity?.sample("+follow+")||{valid:false})",raw->{
+   if(!canRun()||host!=expected||serial!=core.inspectSerial||core.runtime.phase()!=RuntimeState.Phase.INSPECT)return;
+   move(RuntimeState.Phase.MONITOR);long now=SystemClock.elapsedRealtime();
+   if(!ViewHealth.freshObservation(requested,now)||!networkAvailable()||!projectRouteAllowed()){invalidateActivity();return;}
+   try{
+    JSONObject next=CoreSendController.parse(raw);
+    if(!CoreMonitor.valid(core,next,document)){invalidateActivity();put(core.state,"stableSince",0);LoopService.kick(generation);return;}
+    boolean progress=CoreMonitor.accept(core,sample,next,now);sample=next;lastActivityAt=now;lightReads++;
+    if(progress)status("Παραγωγή — νέα δραστηριότητα");
+   }catch(Exception e){invalidateActivity();}
+  });
  }
  void inspect(long now){
   move(RuntimeState.Phase.INSPECT);final int serial=++core.inspectSerial;final LoopBrowserHost expected=host;
   JSONObject cfg=core.settings.decisionConfig(false,true,false,false,dynamicHandoffAllowed(),core.settings.recover&&!core.state.optBoolean("recoveryGuard"));
   // Same production JS engine and probe. No synthetic page visibility or extra submissions.
+  final boolean follow=foreground()&&ViewHealth.followDue(true,core.memoryGate.waiting(),lastFollowAt,now);if(follow)lastFollowAt=now;
   String cmd=core.receiptCommand.isEmpty()?core.sessionCommand:core.receiptCommand;
-  eval(engine+"\nvar snap=inspect("+JSONObject.quote(cmd)+",false),p=snap.p;p.nextPrompt=snap.nextPrompt();var activity=sampleActivity(snap,false);var r=decide("+core.state+",p,"+now+","+cfg+");r.noDraft=!p.draft&&p.ok&&!p.error&&!p.alertUnconfirmed;r.documentStamp=p.documentStamp;r.user=p.user;r.turn=p.turn;r.revision=p.revision;r.activity=activity;if(r.action==='send')r.nextPrompt=p.nextPrompt;return JSON.stringify(r);",raw->{
+  eval(engine+"\nvar snap=inspect("+JSONObject.quote(cmd)+",false),p=snap.p;p.nextPrompt=snap.nextPrompt();var activity=sampleActivity(snap,"+follow+"&&p.route==="+JSONObject.quote(core.sessionRoute)+");if(!activity.valid&&"+follow+"&&p.route==="+JSONObject.quote(core.sessionRoute)+")followLatest(snap);var r=decide("+core.state+",p,"+now+","+cfg+");r.noDraft=!p.draft&&p.ok&&!p.error&&!p.alertUnconfirmed;r.documentStamp=p.documentStamp;r.user=p.user;r.turn=p.turn;r.revision=p.revision;r.activity=activity;if(r.action==='send')r.nextPrompt=p.nextPrompt;return JSON.stringify(r);",raw->{
    if(!canRun()||host!=expected||serial!=core.inspectSerial||core.runtime.phase()!=RuntimeState.Phase.INSPECT)return;
    move(RuntimeState.Phase.MONITOR);
    if(!ViewHealth.freshObservation(now,SystemClock.elapsedRealtime())){resetReadTimers();if(++staleReads>=4)recover();return;}
@@ -150,8 +167,8 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
    try{
     if(!projectRouteAllowed()){stop("Αλλαγή συνομιλίας — παύση");return;}
     document=result.optString("documentStamp");user=result.optString("user");turn=result.optString("turn");revision=result.optString("revision");
-    CoreDecision.accept(core,result);invalidReads=0;staleReads=0;observed(now);
-    JSONObject next=result.optJSONObject("activity");if(CoreMonitor.valid(core,next,document)){CoreMonitor.accept(core,sample,next,lastFullAt);sample=next;}else sample=new JSONObject();
+    CoreDecision.accept(core,result);invalidReads=0;staleReads=0;observed(now);fullReads++;
+    JSONObject next=result.optJSONObject("activity");if(CoreMonitor.valid(core,next,document)){CoreMonitor.accept(core,sample,next,lastFullAt);sample=next;lastActivityAt=lastFullAt;}else{sample=new JSONObject();lastActivityAt=-1;}
     status(result.optString("reason"));CoreDecision.dispatch(core,result,"",SystemClock::elapsedRealtime,this);
    }catch(Exception e){stop("Αδυναμία ανάλυσης — χωρίς επανάληψη");}
   });
@@ -161,7 +178,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   if(!prepareRecovery("NIGHT_TIMEOUT_RELOAD"))return;host.view().reload();
  }
  boolean prepareRecovery(String event){
-  core.inspectSerial++;core.runtime.reset();move(RuntimeState.Phase.MONITOR);sample=new JSONObject();
+  core.inspectSerial++;core.runtime.reset();move(RuntimeState.Phase.MONITOR);invalidateActivity();
   CoreRecovery.prepareEvidence(core,event,true,document,user,turn,revision);loading=true;loadingAt=SystemClock.elapsedRealtime();readyAt=0;RuntimeHealth.record(core.state,RuntimeHealth.Event.RECOVERY);return requireJournal(event);
  }
  boolean allowed(String target){
