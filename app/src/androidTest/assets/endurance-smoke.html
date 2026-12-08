@@ -1,0 +1,38 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; connect-src 'none'"></head>
+<body>
+<article id="qa-answer" data-chatgpt-assistant-response><div data-response-body><p id="qa-response" style="white-space:pre-wrap" data-chatgpt-selection-message-id="qa-endurance-first"></p></div><div><button>A</button><button>B</button><button>C</button></div></article>
+<form id="qa-form"><textarea id="prompt-textarea" name="prompt"></textarea><button type="button" id="qa-send" data-testid="send-button">Send</button></form>
+<button id="qa-busy" data-testid="stop-button">Stop generating</button>
+<script>/*__ENDURANCE_LEDGER__*/</script>
+<script>
+'use strict';
+const qa=fixtureLedger(),response=document.getElementById('qa-response'),answer=document.getElementById('qa-answer'),editor=document.getElementById('prompt-textarea'),busy=document.getElementById('qa-busy');
+let stage='held',extraErrors=0;
+Object.defineProperties(window,{qaEnduranceLedger:{get:()=>qa.ledger.slice()},qaSends:{get:()=>qa.sendCount},qaEnduranceErrors:{get:()=>qa.errors+extraErrors},qaEnduranceStage:{get:()=>stage}});
+response.innerText=['Local fixture ready','TB_NEXT_PROMPT_BEGIN',qa.prompt(1),'TB_NEXT_PROMPT_END','TB_CONTINUE'].join('\n');
+document.getElementById('qa-form').onsubmit=e=>{e.preventDefault();extraErrors++;};
+window.qaRelease=()=>{
+ if(stage!=='held'){extraErrors++;return false;}
+ busy.remove();stage='ready';return true;
+};
+document.getElementById('qa-send').onclick=()=>{
+ const payload=editor.value;
+ const valid=qa.click(payload);
+ if(!valid||stage!=='ready'){extraErrors++;return;}
+ editor.value='';
+ const u=document.createElement('article');
+ u.setAttribute('data-message-author-role','user');u.setAttribute('data-message-id','qa-endurance-user-1');u.innerText=payload;
+ document.body.insertBefore(u,answer);
+ response.setAttribute('data-chatgpt-selection-message-id','qa-endurance-working');
+ response.innerText='Local response in progress';
+ document.body.appendChild(busy);stage='working';
+};
+window.qaFinish=()=>{
+ if(stage!=='working'||qa.sendCount!==1||qa.errors||extraErrors){extraErrors++;return false;}
+ response.setAttribute('data-chatgpt-selection-message-id','qa-endurance-final');
+ response.innerText='TB_COMPLETE';
+ busy.remove();stage='complete';return true;
+};
+</script>
+</body></html>
