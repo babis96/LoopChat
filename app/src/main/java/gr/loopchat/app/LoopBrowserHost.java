@@ -40,6 +40,11 @@ final class LoopBrowserHost implements AutoCloseable {
   finally{context.setBaseContext(app);}
  }
  boolean applicationContextOnly(){mainThread();return context.getBaseContext()==app;}
+ /** Result belongs only to the same live view. A detached UI does not invalidate a read. */
+ void evaluate(String script,android.webkit.ValueCallback<String> callback){
+  mainThread();WebView expected=view();
+  expected.evaluateJavascript(script,raw->{if(owns(expected)&&callback!=null)callback.onReceiveValue(raw);});
+ }
  boolean owns(WebView candidate){mainThread();return view!=null&&view==candidate;}
  boolean closed(){mainThread();return view==null;}
  @Override public void close(){release(false);}
