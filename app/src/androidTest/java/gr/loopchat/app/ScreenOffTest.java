@@ -541,6 +541,87 @@ public class ScreenOffTest {
    }finally{ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
   }
  }
+ @Test public void testOwnedCoreHandoffPilot()throws Exception{
+  org.junit.Assume.assumeTrue("Explicit isolated pilot only","pilot".equals(InstrumentationRegistry.getArguments().getString("handoff_chain")));
+  ownedLongChain(5);
+ }
+ @Test public void testOwnedCoreHundredHandoffs()throws Exception{
+  org.junit.Assume.assumeTrue("Explicit isolated endurance only","hundred".equals(InstrumentationRegistry.getArguments().getString("handoff_chain")));
+  ownedLongChain(100);
+ }
+ private void ownedLongChain(int limit)throws Exception{
+  Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  assertTrue("Fresh emulator only",android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone"));
+  assertTrue("Fresh journal required",target.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
+  assertTrue("Fresh project registry required",target.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE).getAll().isEmpty());
+  final int cleanupMode=2;
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   final String prefix="/c/qa-long-"+SessionJournal.newId()+"-",oldRoute=prefix+"source",midRoute=prefix+"1",newRoute=prefix+limit,oldUrl="https://chatgpt.com"+oldRoute,newUrl="https://chatgpt.com"+newRoute;
+   final String name="QA Long Handoff "+SessionJournal.newId();
+   android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE);
+   final String oldProject=projects.getString("current","LoopChat");
+   final String source=FIXTURE.replace("</body>","<div role='alert'>This conversation is too long.</div><script>sessionStorage.setItem('qaOldHandoffClicks','0');sessionStorage.setItem('qaChainHandoffs','0');sessionStorage.setItem('qaChainLedger','[]');sessionStorage.setItem('qaDeletionClicks','0');document.querySelector('[data-response-body] p').innerText='Verified result\\nTB_NEXT_PROMPT_BEGIN\\nVerify the handoff target.\\nTB_NEXT_PROMPT_END\\nTB_CONTINUE';window.sent=function(){window.qaSends++;sessionStorage.setItem('qaOldHandoffClicks',String(qaSends));};</script></body>");
+   final String home="<html><body><form><textarea id='prompt-textarea' name='prompt'></textarea><button type='button' data-testid='send-button' onclick='sent()'>Send</button></form><script>window.qaSends=0;window.qaPayload='';function sent(){window.qaSends++;const ed=document.getElementById('prompt-textarea');qaPayload=ed.value;ed.value='';const n=Number(sessionStorage.getItem('qaChainHandoffs')||0)+1;sessionStorage.setItem('qaChainHandoffs',String(n));const prefix="+org.json.JSONObject.quote(prefix)+",limit="+limit+",previous=n===1?"+org.json.JSONObject.quote(oldRoute)+":prefix+(n-1),target=prefix+n;const ledger=JSON.parse(sessionStorage.getItem('qaChainLedger')||'[]');ledger.push({n:n,route:target,ok:qaSends===1&&n<=limit&&location.pathname==='/'&&qaPayload.includes('https://chatgpt.com'+previous)&&qaPayload.includes(n===1?'Verify the handoff target.':'Verify handoff '+n+'.')});sessionStorage.setItem('qaChainLedger',JSON.stringify(ledger));history.pushState({},'',previous);const u=document.createElement('article');u.setAttribute('data-message-author-role','user');u.setAttribute('data-message-id','qa-owned-chain-user-'+n);u.innerText=qaPayload;document.body.insertBefore(u,document.querySelector('form'));const a=document.createElement('article');a.setAttribute('data-chatgpt-assistant-response','');a.innerHTML=\"<div data-response-body><p data-chatgpt-selection-message-id='qa-owned-chain-placeholder'>Result</p></div><div><button>A</button><button>B</button><button>C</button></div>\";const p=a.querySelector('p');p.setAttribute('data-chatgpt-selection-message-id','qa-owned-chain-answer-'+n);p.innerText=n<limit?'Verified hop '+n+'\\nTB_NEXT_PROMPT_BEGIN\\nVerify handoff '+(n+1)+'.\\nTB_NEXT_PROMPT_END\\nTB_CONTINUE':'TB_COMPLETE';document.body.insertBefore(a,document.querySelector('form'));setTimeout(()=>{history.replaceState({},'',target);if(n<limit){const alert=document.createElement('div');alert.setAttribute('role','alert');alert.innerText='This conversation is too long.';document.body.appendChild(alert);}},12000);}</script></body></html>";
+   final String cleanupFixture="if(n===2){const nav=document.createElement('nav'),row=document.createElement('li'),link=document.createElement('a'),menuButton=document.createElement('button');link.href="+org.json.JSONObject.quote(midRoute)+";link.innerText='Retired fixture conversation';menuButton.innerText='Options';menuButton.setAttribute('aria-haspopup','menu');menuButton.setAttribute('aria-controls','qa-cleanup-menu');menuButton.setAttribute('aria-expanded','false');row.append(link,menuButton);nav.append(row);document.body.prepend(nav);menuButton.onclick=()=>{const existing=document.getElementById('qa-cleanup-menu');if(existing){existing.remove();menuButton.setAttribute('aria-expanded','false');return;}const menu=document.createElement('div'),item=document.createElement('button');menu.id='qa-cleanup-menu';menu.setAttribute('role','menu');item.setAttribute('role','menuitem');item.innerText='Delete';menu.append(item);document.body.append(menu);menuButton.setAttribute('aria-expanded','true');item.onclick=()=>{menu.remove();menuButton.setAttribute('aria-expanded','false');const dialog=document.createElement('div'),title=document.createElement('p'),del=document.createElement('button'),cancel=document.createElement('button');dialog.setAttribute('role','dialog');title.innerText='Delete Retired fixture conversation?';del.innerText='Delete';cancel.innerText='Cancel';dialog.append(title,del,cancel);document.body.append(dialog);cancel.onclick=()=>dialog.remove();del.onclick=()=>{sessionStorage.setItem('qaDeletionClicks',String(Number(sessionStorage.getItem('qaDeletionClicks')||0)+1));row.remove();dialog.remove();const receipt=document.createElement('div');receipt.setAttribute('role','status');receipt.innerText='Chat deleted';document.body.append(receipt);};};};}";
+   final String localHome=cleanupMode==2?home.replace("if(n<limit){const alert=",cleanupFixture+"if(n<limit){const alert="):home;
+   android.content.SharedPreferences prefs=activity.getPreferences(Context.MODE_PRIVATE);
+   AtomicReference<ServiceCoreDriver> driver=new AtomicReference<>();
+   try{
+    ui(()->{activity.stop("Fixture");assertTrue(activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());activity.web.stopLoading();
+     assertTrue(ProjectNotes.createLinkedClassic(activity,name,oldUrl));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
+     android.webkit.WebViewClient production=activity.web.getWebViewClient();
+     activity.web.setWebViewClient(new android.webkit.WebViewClient(){
+      @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView v,android.webkit.WebResourceRequest r){
+       String u=r.getUrl().toString(),page=r.isForMainFrame()?(oldUrl.equals(u)?source:"https://chatgpt.com/".equals(u)?localHome:""):"";
+       return new android.webkit.WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream(page.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+      }
+      @Override public void onPageStarted(android.webkit.WebView v,String u,android.graphics.Bitmap icon){production.onPageStarted(v,u,icon);}
+      @Override public void onPageFinished(android.webkit.WebView v,String u){production.onPageFinished(v,u);}
+      @Override public void doUpdateVisitedHistory(android.webkit.WebView v,String u,boolean reload){production.doUpdateVisitedHistory(v,u,reload);}
+      @Override public void onReceivedError(android.webkit.WebView v,android.webkit.WebResourceRequest r,android.webkit.WebResourceError e){production.onReceivedError(v,r,e);}
+     });activity.web.loadUrl(oldUrl);
+    });
+    waitFor("Full source loaded",30000,()->oldUrl.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+    assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    ui(()->{activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.autoRecover.setChecked(true);activity.autoDeleteRetired.setChecked(cleanupMode!=0);activity.autoRollover.setChecked(true);activity.strict.setChecked(true);activity.maxSends=0;activity.durationMinutes=0;
+     prefs.edit().putBoolean("qa_service_core",true).commit();activity.startSession(null);
+     ServiceCoreDriver d=activity.ownedDriver;assertNotNull(d);driver.set(d);
+     d.installOfflineFixtures(java.util.Map.of(oldUrl,source,"https://chatgpt.com/",localHome));
+    });
+    ServiceCoreDriver d=driver.get();
+    waitFor("Owned service acquired",15000,d::backgroundAllowed);
+    for(int hop=1;hop<=limit;hop++){
+     final int expected=hop;final String route=prefix+hop;
+     waitFor("Durable handoff "+hop,90000,()->d.core.handoff.rolloverCount>=expected||!d.active());
+     ui(()->{
+      assertEquals(expected,d.core.handoff.rolloverCount);
+      assertEquals(expected,d.core.state.optInt("count"));assertEquals(expected,d.core.state.optInt("confirmed"));
+      assertEquals(route,d.core.sessionRoute);assertEquals("https://chatgpt.com"+route,ProjectNotes.linkedUrl(activity,name));
+      assertEquals(name,ProjectLinks.owner(ProjectNotes.links(activity),route));
+      assertEquals(route,d.journal.load().optString("route"));
+      assertEquals(expected,d.journal.load().optInt("rollovers"));
+      assertEquals(expected,d.journal.load().optJSONObject("state").optInt("confirmed"));
+      assertEquals("exact_handoff_user",d.core.state.optString("receiptEvidence"));
+      android.util.Log.i("LoopChatQA","OWNED_HANDOFF_STEP "+expected+"/"+limit+" "+route);
+     });
+    }
+    waitFor("Terminal response",30000,()->!d.active()&&newUrl.equals(d.url()));
+    assertEquals("1",ownedEval(d,"window.qaSends"));
+    assertEquals(org.json.JSONObject.quote(String.valueOf(limit)),ownedEval(d,"sessionStorage.getItem('qaChainHandoffs')"));
+    assertEquals(org.json.JSONObject.quote("0"),ownedEval(d,"sessionStorage.getItem('qaOldHandoffClicks')"));
+    assertEquals("1",ownedEval(d,"Number(sessionStorage.getItem('qaDeletionClicks')||0)"));
+    assertEquals("true",ownedEval(d,"(()=>{const a=JSON.parse(sessionStorage.getItem('qaChainLedger')||'[]');return a.length==="+limit+"&&a.every((x,i)=>x.ok===true&&x.n===i+1&&x.route==="+org.json.JSONObject.quote(prefix)+"+(i+1));})()"));
+    ui(()->{
+     java.util.List<String> expected=new java.util.ArrayList<>();expected.add(oldRoute);for(int i=2;i<=limit;i++)expected.add(prefix+i);
+     assertEquals(expected,ProjectNotes.links(activity).get(name));
+     assertEquals("COMPLETED",d.core.state.optString("phase"));assertEquals(limit,d.core.state.optInt("confirmed"));
+     assertFalse(d.journal.load().optBoolean("active"));
+    });
+    android.util.Log.i("LoopChatQA",limit==100?"OWNED_HANDOFF_HUNDRED_PASS":"OWNED_HANDOFF_PILOT_PASS");
+   }finally{ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
+  }
+ }
  @Test public void testTwoConsecutiveHandoffsKeepNewestProjectPointer()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);
