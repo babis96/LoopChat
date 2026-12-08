@@ -36,8 +36,9 @@ function verifier(){
     if(i===rows.length-1){requireTrue(phase(x)===phase(p),"terminal phase");continue;}
     if(mode==="mixed"){
      requireTrue(phase(p)===stages[segment],"mixed phase");
-     segmentMs+=dt;
-     if(phase(x)!==phase(p)){
+     // Transition time is unknown between samples; do not credit it to either phase.
+     if(phase(x)===phase(p))segmentMs+=dt;
+     else{
       requireTrue(segment<2&&phase(x)===stages[segment+1]&&segmentMs>=durations.foreground,"mixed segment");
       segment++;segmentMs=0;
      }
@@ -56,9 +57,9 @@ function verifier(){
  function selfTest(){
   const id=n=>"12345678-1234-1234-1234-"+String(n).padStart(12,"0");
   function fixture(mode){
-   const rows=[],steps=durations[mode]/maxGap;
+   const rows=[],steps=durations[mode]/maxGap+(mode==="mixed"?2:0);
    for(let i=0;i<=steps+1;i++){
-    const m=mode==="mixed"?stages[Math.min(2,Math.floor(i/960))]:mode==="foreground-smoke"?"foreground":mode;
+    const m=mode==="mixed"?stages[Math.min(2,Math.floor(i/961))]:mode==="foreground-smoke"?"foreground":mode;
     const done=i===steps+1,attempts=i===0?0:1,confirmed=i<=1?0:1;
     rows.push({schema:1,scope:"offline-fixture",mode,seq:i,event:i===0?"start":done?"finish":"sample",run:id(1),session:id(2),process:id(3),view:id(4),lease:id(5),route:"/c/qa-endurance-"+id(6),elapsed:1000+i*maxGap,reads:Math.min(i,steps),attempts,confirmed,clicks:attempts,_observedClicks:attempts?[id(7)]:[],manualRecoveries:0,wrongRoutes:0,duplicateClicks:0,failures:0,journalSession:id(2),journalRoute:"/c/qa-endurance-"+id(6),journalAttempts:attempts,journalConfirmed:confirmed,interactive:m!=="screen-off",foreground:m==="foreground",leaseHeld:!done,active:!done,journalActive:!done,terminal:done?"COMPLETED":""});
    }
@@ -81,9 +82,13 @@ function verifier(){
   ];
   function reject(mode,mutate){const x=fixture(mode);mutate(x);let rejected=false;try{verify(x,mode);}catch(e){rejected=true;}requireTrue(rejected,"negative accepted "+negative);negative++;}
   for(const mutate of bad)reject("foreground",mutate);
-  reject("mixed",x=>{x[960].interactive=true;x[960].foreground=true;});
-  reject("mixed",x=>{x[959].interactive=false;x[959].foreground=false;});
-  reject("mixed",x=>{x[1920].interactive=false;x[1920].foreground=false;});
+  reject("mixed",x=>{x[961].interactive=true;x[961].foreground=true;});
+  reject("mixed",x=>{x[960].interactive=false;x[960].foreground=false;});
+  reject("mixed",x=>{x[1922].interactive=false;x[1922].foreground=false;});
+  // Old contract credited transition intervals, despite insufficient same-phase evidence.
+  reject("mixed",x=>{for(let i=0;i<x.length;i++){let m=stages[Math.min(2,Math.floor(i/960))];x[i].interactive=m!=="screen-off";x[i].foreground=m==="foreground";}});
+  reject("mixed",x=>{x[1921].interactive=true;x[1921].foreground=false;});
+  reject("mixed",x=>{x[2882].elapsed-=1;});
   reject("foreground-smoke",x=>{x[2].elapsed-=1;});
   reject("foreground-smoke",x=>{x[3].attempts=2;x[3].confirmed=2;x[3].clicks=2;x[3].journalAttempts=2;x[3].journalConfirmed=2;x[3]._observedClicks=[id(7),id(8)];});
   reject("foreground",x=>{x.forEach(r=>r.mode="foreground-smoke");});
