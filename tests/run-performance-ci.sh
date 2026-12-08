@@ -8,6 +8,7 @@ current=$(git rev-parse --verify HEAD:app/src/main/assets/probe.js)
 [[ "$commit" =~ ^[0-9a-f]{40}$ && "$baseline" =~ ^[0-9a-f]{40}$ && "$current" =~ ^[0-9a-f]{40}$ && "$baseline" != "$current" ]]
 [[ "$(git hash-object app/src/androidTest/assets/performance-baseline.js)" == "$baseline" ]]
 [[ "$(git hash-object app/src/main/assets/probe.js)" == "$current" ]]
+[[ "$(git hash-object app/src/androidTest/assets/performance-batch.js)" == "$(git rev-parse HEAD:tests/performance-batch-candidate.js)" ]]
 [[ -z "$(git status --porcelain --untracked-files=no)" ]]
 if [[ -n "${GITHUB_SHA:-}" ]]; then [[ "$GITHUB_SHA" == "$commit" ]]; fi
 serial=$(adb get-serialno)
@@ -41,7 +42,7 @@ adbq logcat -c
 adb -s "$serial" logcat -v threadtime -s LoopChatQA:I > "$work/logcat.txt" &
 capture_pid=$!
 status=0
-adbq shell am instrument -w -e class 'gr.loopchat.app.ScreenOffTest#testPairedOfflinePerformance' -e performance_mode paired-offline -e performance_commit "$commit" -e performance_baseline_blob "$baseline" -e performance_current_blob "$current" gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tr -d '\r' | tee "$work/instrumentation.txt" || status=$?
+adbq shell am instrument -w -e class 'gr.loopchat.app.ScreenOffTest#testPairedOfflinePerformance' -e performance_mode batch-offline -e performance_commit "$commit" -e performance_baseline_blob "$baseline" -e performance_current_blob "$current" gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tr -d '\r' | tee "$work/instrumentation.txt" || status=$?
 if [[ "$status" == 0 ]]; then
  for ((i=0;i<25;i++)); do
   if grep -Eq ' I LoopChatQA: PERFORMANCE_REPORT_PASS [a-f0-9-]{36} [1-9][0-9]*[[:space:]]*$' "$work/logcat.txt"; then break; fi
@@ -52,4 +53,4 @@ fi
 stop_capture
 cat "$work/logcat.txt"
 [[ "$status" == 0 ]]
-node tests/performance-log.js "$work/instrumentation.txt" "$work/logcat.txt" "$commit" "$baseline" "$current"
+node tests/performance-batch-log.js "$work/instrumentation.txt" "$work/logcat.txt" "$commit" "$baseline" "$current"
