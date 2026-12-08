@@ -10,6 +10,7 @@ final class LoopCoreSession {
  JSONObject state=new JSONObject();
  String sessionRoute="",sessionId="",sessionProject="",sessionCommand="",receiptCommand="",journalSignature="",commandDigest="";
  boolean journalFault=false;
+ CoreSettings settings;
  final RuntimeState runtime=new RuntimeState();
  final ViewHealth viewHealth=new ViewHealth();
  final MemoryGate memoryGate=new MemoryGate();
