@@ -43,14 +43,7 @@ public class MainActivity extends Activity {
   public void serviceStopped(int epoch){MainActivity.this.serviceStopped(epoch);}
   public void serviceOwnsTicker(){MainActivity.this.serviceOwnsTicker();}
   public long interval(){return driverInterval();}
-  public String notification(){
-   if(!active()&&batchActive())return "Σειρά ΤΒ — μετάβαση έργου χωρίς αποστολή";
-   if(recoveryLoading)return "Ανάκτηση προβολής — χωρίς επανάληψη αποστολής";
-   if(state.optBoolean("recoveryGuard"))return "Αναμονή επιβεβαίωσης μετά την ανάκτηση";
-   if(idleBlocksNetwork())return "Doze — αναμονή διαθέσιμου δικτύου";
-   if(connectivity.offline())return "Χωρίς δίκτυο — αναμονή";
-   if(!memoryGate.waiting()&&rendererUnresponsiveAt<0)return "Επιβεβαιωμένες αποστολές: "+state.optInt("confirmed")+" / "+state.optInt("count");
-   return null;
+  public String notification(){return DriverStatus.message(active(),batchActive(),recoveryLoading,state.optBoolean("recoveryGuard"),idleBlocksNetwork(),connectivity.offline(),memoryGate.waiting(),rendererUnresponsiveAt>=0,state.optInt("confirmed"),state.optInt("count"));
   }
  };
  boolean serviceWork(){return active()||(batchActive()&&batchBackground);}
