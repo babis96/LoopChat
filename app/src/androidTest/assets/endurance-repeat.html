@@ -8,7 +8,7 @@
 <script>/*__ENDURANCE_REPEAT__*/</script>
 <script>
 'use strict';
-const qa=repeatedFixture(4),editor=document.getElementById('prompt-textarea'),busy=document.getElementById('qa-busy'),form=document.getElementById('qa-form');
+const qa=repeatedFixture(/*__REPEAT_LIMIT__*/),editor=document.getElementById('prompt-textarea'),busy=document.getElementById('qa-busy'),form=document.getElementById('qa-form');
 let response=document.getElementById('qa-response'),extraErrors=0;
 Object.defineProperties(window,{qaEnduranceLedger:{get:()=>qa.observed},qaSends:{get:()=>qa.sends},qaEnduranceErrors:{get:()=>qa.errors+extraErrors},qaEnduranceStage:{get:()=>qa.stage}});
 function continuation(){response.innerText=['Local fixture ready','TB_NEXT_PROMPT_BEGIN',qa.prompt(),'TB_NEXT_PROMPT_END','TB_CONTINUE'].join('\n');}

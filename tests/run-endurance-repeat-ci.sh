@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # One explicit smoke test on a fresh disposable emulator; no uploaded artifacts.
 set -euo pipefail
-[[ $# == 0 ]]
-mode=foreground-repeat-pilot
+[[ $# -le 1 ]]
+mode=${1:-foreground-repeat-pilot}
+[[ "$mode" =~ ^(foreground|screen-off|multitasking)-repeat-(pilot|15m|60m)$ ]]
 node tests/endurance-repeat-assets.js
 serial=$(adb get-serialno)
 [[ "$serial" =~ ^emulator-[0-9]+$ ]]
@@ -46,4 +47,4 @@ fi
 stop_capture
 cat "$work/logcat.txt"
 [[ "$status" == 0 ]]
-node tests/endurance-repeat-log.js "$work/instrumentation.txt" "$work/logcat.txt"
+node tests/endurance-repeat-log.js "$work/instrumentation.txt" "$work/logcat.txt" "$mode"

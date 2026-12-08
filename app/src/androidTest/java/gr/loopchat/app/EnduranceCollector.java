@@ -56,7 +56,7 @@ final class EnduranceCollector {
  /** Construct on Android main thread, after the actual service acquires the lease. */
  EnduranceCollector(ServiceCoreDriver d,String mode,Writer output)throws Exception{
   main();
-  require(java.util.Arrays.asList("foreground","screen-off","multitasking","mixed","foreground-smoke","screen-off-smoke","multitasking-smoke","foreground-repeat-pilot").contains(mode),"unknown mode");
+  require(java.util.Arrays.asList("foreground","screen-off","multitasking","mixed","foreground-smoke","screen-off-smoke","multitasking-smoke").contains(mode)||mode.matches("(foreground|screen-off|multitasking)-repeat-(pilot|15m|60m)"),"unknown mode");
   require(output!=null&&d!=null&&d.active()&&d.backgroundAllowed()&&d.hasBrowser(),"active leased driver required");
   this.driver=d;this.mode=mode;this.output=output;this.route=d.core.sessionRoute;this.session=d.core.sessionId;
   require(route.startsWith("/c/qa-endurance-")&&uuid(route.substring("/c/qa-endurance-".length()))&&uuid(session),"synthetic route and session required");
