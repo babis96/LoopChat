@@ -48,4 +48,6 @@ fi
 stop_capture
 cat recovery-chain-logcat.txt
 [[ "$status" == 0 ]]
+startup_count=$(grep -Ec '^[[:space:]]*[0-9]{2}-[0-9]{2} [0-9:.]+[[:space:]]+[0-9]+[[:space:]]+[0-9]+[[:space:]]+I[[:space:]]+LoopChatQA: RECOVERY_STARTUP_ISOLATED_PASS[[:space:]]*$' recovery-chain-logcat.txt || true)
+[[ "$startup_count" == 1 ]]
 python3 tests/recovery-chain-evidence.py --instrumentation recovery-chain-qa.txt --logcat recovery-chain-logcat.txt --mode "$1"

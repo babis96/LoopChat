@@ -255,16 +255,53 @@ public class ScreenOffTest {
    }finally{ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});shell("svc wifi enable");shell("svc data enable");}
   }
  }
+ private android.net.ConnectivityManager recoveryConnectivity(){
+  android.net.ConnectivityManager cm=InstrumentationRegistry.getInstrumentation().getTargetContext().getSystemService(android.net.ConnectivityManager.class);
+  assertNotNull("ConnectivityManager unavailable",cm);return cm;
+ }
+ private boolean recoveryStartupOffline(){
+  android.net.ConnectivityManager cm=recoveryConnectivity();
+  if(cm.getActiveNetwork()!=null)return false;
+  for(android.net.Network n:cm.getAllNetworks()){
+   android.net.NetworkCapabilities c=cm.getNetworkCapabilities(n);
+   if(c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET))return false;
+  }
+  return true;
+ }
+ private ActivityScenario<MainActivity> launchRecoveryOffline()throws Exception{
+  shell("svc wifi disable");shell("svc data disable");
+  waitFor("No active or internet-capable network before Activity launch",30000,this::recoveryStartupOffline);
+  return ActivityScenario.launch(MainActivity.class);
+ }
+ private void restoreRecoveryRadios()throws Exception{
+  try{shell("svc wifi enable");}finally{shell("svc data enable");}
+ }
+ private void connectRecoveryFixture(String url)throws Exception{
+  // installSupervisorFixture has stopped the original load and intercepts all
+  // WebView requests. Confirm the local document while radios are still off.
+  assertTrue("Startup still isolated",recoveryStartupOffline());
+  assertTrue("Expected local document",onUi(()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100));
+  assertEquals("true",eval("document.readyState==='complete' && window.qaSends===0"));
+  android.util.Log.i("LoopChatQA","RECOVERY_STARTUP_ISOLATED_PASS");
+  restoreRecoveryRadios();
+  waitFor("Network available before starting service",60000,()->{
+   android.net.ConnectivityManager cm=recoveryConnectivity();
+   android.net.Network n=cm.getActiveNetwork();
+   android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);
+   return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+  });
+ }
  private void requireFreshRecoveryFixture(String mode){
   org.junit.Assume.assumeTrue("Explicit isolated recovery test only",mode.equals(InstrumentationRegistry.getArguments().getString("recovery_chain")));
   Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  assertTrue("Debug build required",(target.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0);
   assertTrue("Fresh emulator only",android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone"));
   assertTrue("Fresh journal required",target.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
   assertTrue("Fresh project registry required",target.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE).getAll().isEmpty());
  }
  @Test public void testOwnedCoreTwentyRendererReplacements()throws Exception{
   requireFreshRecoveryFixture("renderer");
-  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+  try(ActivityScenario<MainActivity> scenario=launchRecoveryOffline()){
    scenario.onActivity(a->activity=a);
    final String name="QA Owned Renderer "+SessionJournal.newId(),route="/c/qa-recovery-renderer-"+SessionJournal.newId(),url="https://chatgpt.com"+route;
    final String page=FIXTURE.replace("data-chatgpt-selection-message-id='qa-first'","style='white-space:pre-wrap' data-chatgpt-selection-message-id='qa-first'").replace("TB_CONTINUE</p>","Result\nTB_NEXT_PROMPT_BEGIN\nVerify one task.\nTB_NEXT_PROMPT_END\nTB_CONTINUE</p>").replace("p.innerText='TB_COMPLETE';","p.innerText='Working';const b=document.createElement('button');b.setAttribute('data-testid','stop-button');b.innerText='Stop generating';document.body.appendChild(b);");
@@ -281,6 +318,7 @@ public class ScreenOffTest {
     });
     waitFor("Original view ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
     assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    connectRecoveryFixture(url);
     ui(()->{prefs.edit().putBoolean("qa_service_core",true).commit();activity.startSession(null);ServiceCoreDriver d=activity.ownedDriver;assertNotNull(d);driver.set(d);d.installOfflineFixtures(java.util.Map.of(url,busyPage));});
     ServiceCoreDriver d=driver.get();waitFor("Owned service acquired",15000,d::backgroundAllowed);
     waitFor("One observed click and live response anchor",45000,()->d.active()&&d.core.state.optInt("count")==1&&"CLICK_OBSERVED".equals(d.core.state.optString("operationStage"))&&!d.core.state.optString("liveResponseTurn").isEmpty());
@@ -310,11 +348,11 @@ public class ScreenOffTest {
     ui(()->{assertTrue(d.active());assertTrue(d.journal.history().contains("RENDERER_RECREATE_WAIT"));assertEquals(1,d.core.state.optInt("count"));d.stop("QA ended");});
     android.util.Log.i("LoopChatQA","OWNED_RECOVERY_RENDERER_PASS");
    }finally{ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});shell("svc wifi enable");shell("svc data enable");}
-  }
+  }finally{restoreRecoveryRadios();}
  }
  @Test public void testOwnedCoreTwentyNetworkRestorations()throws Exception{
   requireFreshRecoveryFixture("network");
-  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+  try(ActivityScenario<MainActivity> scenario=launchRecoveryOffline()){
    scenario.onActivity(a->activity=a);
    final String name="QA Network Chain "+SessionJournal.newId(),route="/c/qa-recovery-network-"+SessionJournal.newId(),url="https://chatgpt.com"+route;
    final String page=FIXTURE.replace("data-chatgpt-selection-message-id='qa-first'","style='white-space:pre-wrap' data-chatgpt-selection-message-id='qa-first'").replace("TB_CONTINUE</p>","Result\nTB_NEXT_PROMPT_BEGIN\nVerify owned project.\nTB_NEXT_PROMPT_END\nTB_CONTINUE</p>");
@@ -331,6 +369,7 @@ public class ScreenOffTest {
     });
     waitFor("Local page ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
     assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    connectRecoveryFixture(url);
     ui(()->{view.set(activity.web);activity.startSession(null);ServiceCoreDriver d=activity.ownedDriver;assertNotNull(d);driver.set(d);d.installOfflineFixtures(java.util.Map.of(url,busyPage));});
     ServiceCoreDriver d=driver.get();
     waitFor("Owned service acquired",15000,d::backgroundAllowed);
@@ -362,7 +401,7 @@ public class ScreenOffTest {
     ui(()->{assertEquals(1,d.core.state.optInt("count"));assertEquals("COMPLETED",d.core.state.optString("phase"));assertFalse(d.journal.load().optBoolean("active"));assertEquals(d.core.sessionId,d.journal.load().optString("id"));assertSame(view.get(),d.host.view());});
     android.util.Log.i("LoopChatQA","OWNED_RECOVERY_NETWORK_PASS");
    }finally{shell("svc wifi enable");shell("svc data enable");ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
-  }
+  }finally{restoreRecoveryRadios();}
  }
  @Test public void testOwnedCoreRendererReceiptResolution()throws Exception{
   requireFreshRecoveryFixture("renderer-resolved");
@@ -373,7 +412,7 @@ public class ScreenOffTest {
   ownedRecoveryAfterClick(false);
  }
  private void ownedRecoveryAfterClick(boolean replaceRenderer)throws Exception{
-  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+  try(ActivityScenario<MainActivity> scenario=launchRecoveryOffline()){
    scenario.onActivity(a->activity=a);
    final String name="QA Receipt Recovery "+SessionJournal.newId(),route="/c/qa-recovery-receipt-"+SessionJournal.newId(),url="https://chatgpt.com"+route;
    final String prompt="Verify one task.";
@@ -393,6 +432,7 @@ public class ScreenOffTest {
     });
     waitFor("Original view ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
     assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    connectRecoveryFixture(url);
     ui(()->{view.set(activity.web);activity.startSession(null);ServiceCoreDriver d=activity.ownedDriver;assertNotNull(d);driver.set(d);d.installOfflineFixtures(java.util.Map.of(url,busyPage));});
     ServiceCoreDriver d=driver.get();
     waitFor("Owned service acquired",15000,d::backgroundAllowed);
@@ -438,7 +478,7 @@ public class ScreenOffTest {
     });
     android.util.Log.i("LoopChatQA",replaceRenderer?"OWNED_RECOVERY_RENDERER_RESOLVED_PASS":"OWNED_RECOVERY_NETWORK_AFTER_CLICK_PASS");
    }finally{shell("svc wifi enable");shell("svc data enable");ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
-  }
+  }finally{restoreRecoveryRadios();}
  }
  @Test public void testLinkedSessionSurvivesTwoRendererDeathsWithoutReplay()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
