@@ -69,6 +69,12 @@ public class NativeHandoffTest {
   assertEquals(java.util.Collections.singleton("prompt"),quickMethods);
   assertEquals(java.util.Collections.singleton("isPromptLabel"),handoffMethods);
   assertClassRemoved("NativeWorkspaceActivity");assertClassRemoved("NativeMarkerShare");assertClassRemoved("NativeChatScreen");
+  for(java.lang.reflect.Method method:EvidenceStore.class.getDeclaredMethods()){
+   assertFalse(java.util.Arrays.asList("add","load","report","summary","prefs").contains(method.getName()));
+  }
+  for(java.lang.reflect.Method method:MainActivity.class.getDeclaredMethods()){
+   assertFalse(java.util.Arrays.asList("pickEvidence","showEvidence","showReport","onActivityResult").contains(method.getName()));
+  }
   android.util.Log.i("LoopChatQA","LEGACY_NATIVE_UI_REMOVED_PASS");
  }
  @Test public void noNativeSendHandler(){
