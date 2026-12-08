@@ -1,4 +1,4 @@
-name: LoopChat 3.9 repeated-work foreground pilot QA
+name: LoopChat 3.9 screen-off-repeat-pilot QA
 on:
   push:
     branches: [road-to-4.0]
@@ -37,11 +37,11 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Three-minute production-driver repeated-work pilot on local fixture
+      - name: Isolated screen-off-repeat-pilot on local fixture
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash tests/run-endurance-repeat-ci.sh
+          script: bash tests/run-endurance-repeat-ci.sh screen-off-repeat-pilot
