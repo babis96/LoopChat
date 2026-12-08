@@ -19,17 +19,17 @@ function measureBatchCase(pairs,oldRead,fullRead,lightRead,prepareLight,now,reso
   return {calls:n,totalMs};
  }
  for(let i=0;i<3;i++){parity(oldRead());parity(fullRead());ready();light(lightRead());}
- const calibration={};
+ const calibration={};let measuredTotal=0;
  for(const lane of Object.keys(lanes)){
   const trials=[];
-  for(let n=1;n<=cap;n*=2){const b=batch(lane,n);trials.push(b);if(b.totalMs>=minimum)break;}
+  for(let n=1;n<=cap;n*=2){const b=batch(lane,n);trials.push(b);measuredTotal+=b.totalMs;if(measuredTotal>90000)throw Error('case budget');if(b.totalMs>=minimum)break;}
   if(trials.at(-1).totalMs<minimum)throw Error('unresolved batch '+lane);
   calibration[lane]=trials;
  }
  const rounds=[];
  for(let seq=0;seq<9;seq++){
   const order=seq%2?'full-old-light':'old-full-light',row={seq,order};
-  for(const lane of order.split('-')){const b=batch(lane,calibration[lane].at(-1).calls);if(b.totalMs<minimum)throw Error('unresolved measured batch '+lane);row[lane]=b;}
+  for(const lane of order.split('-')){const b=batch(lane,calibration[lane].at(-1).calls);if(b.totalMs<minimum)throw Error('unresolved measured batch '+lane);row[lane]=b;measuredTotal+=b.totalMs;if(measuredTotal>90000)throw Error('case budget');}
   rounds.push(row);
  }
  return {pairs,articles:pairs*2,baselineMatches:pairs,currentMatches:pairs,busy:true,lightValid:true,calibration,rounds};
