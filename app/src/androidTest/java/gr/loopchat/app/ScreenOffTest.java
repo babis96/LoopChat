@@ -364,6 +364,82 @@ public class ScreenOffTest {
    }finally{shell("svc wifi enable");shell("svc data enable");ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
   }
  }
+ @Test public void testOwnedCoreRendererReceiptResolution()throws Exception{
+  requireFreshRecoveryFixture("renderer-resolved");
+  ownedRecoveryAfterClick(true);
+ }
+ @Test public void testOwnedCoreNetworkAfterClick()throws Exception{
+  requireFreshRecoveryFixture("network-after-click");
+  ownedRecoveryAfterClick(false);
+ }
+ private void ownedRecoveryAfterClick(boolean replaceRenderer)throws Exception{
+  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+   scenario.onActivity(a->activity=a);
+   final String name="QA Receipt Recovery "+SessionJournal.newId(),route="/c/qa-recovery-receipt-"+SessionJournal.newId(),url="https://chatgpt.com"+route;
+   final String prompt="Verify one task.";
+   final String page=FIXTURE.replace("data-chatgpt-selection-message-id='qa-first'","style='white-space:pre-wrap' data-chatgpt-selection-message-id='qa-first'").replace("TB_CONTINUE</p>","Result\nTB_NEXT_PROMPT_BEGIN\n"+prompt+"\nTB_NEXT_PROMPT_END\nTB_CONTINUE</p>").replace("window.qaSends=0;","window.qaSends=0;window.qaPayload='';").replace("window.qaSends++;","window.qaSends++;window.qaPayload=document.getElementById('prompt-textarea').value;").replace("p.innerText='TB_COMPLETE';","p.innerText='Working';const b=document.createElement('button');b.id='qa-busy';b.setAttribute('data-testid','stop-button');b.innerText='Stop generating';document.body.appendChild(b);");
+   final String busyPage=FIXTURE.replace("qa-first","qa-next").replace("TB_CONTINUE</p>","Working</p>").replace("</body>","<button id='qa-busy' data-testid='stop-button'>Stop generating</button></body>");
+   android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE),prefs=activity.getPreferences(Context.MODE_PRIVATE);
+   final String oldProject=projects.getString("current","LoopChat");
+   AtomicReference<ServiceCoreDriver> driver=new AtomicReference<>();
+   AtomicReference<android.webkit.WebView> view=new AtomicReference<>();
+   final String mode=replaceRenderer?"renderer-resolved":"network-after-click";
+   final int limit=replaceRenderer?1:20;
+   try{
+    ui(()->{activity.stop("Fixture");assertTrue(activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
+     assertTrue(ProjectNotes.createLinkedClassic(activity,name,url));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
+     activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.autoDeleteRetired.setChecked(false);activity.strict.setChecked(true);activity.autoRecover.setChecked(true);activity.autoRollover.setChecked(true);activity.durationMinutes=0;activity.maxSends=0;
+     prefs.edit().putBoolean("qa_service_core",true).commit();installSupervisorFixture(url,page);
+    });
+    waitFor("Original view ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+    assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
+    ui(()->{view.set(activity.web);activity.startSession(null);ServiceCoreDriver d=activity.ownedDriver;assertNotNull(d);driver.set(d);d.installOfflineFixtures(java.util.Map.of(url,busyPage));});
+    ServiceCoreDriver d=driver.get();
+    waitFor("Owned service acquired",15000,d::backgroundAllowed);
+    waitFor("One observed click and live response anchor",45000,()->d.active()&&d.core.state.optInt("count")==1&&"CLICK_OBSERVED".equals(d.core.state.optString("operationStage"))&&!d.core.state.optString("liveResponseTurn").isEmpty());
+    assertEquals("1",ownedEval(d,"window.qaSends"));
+    assertEquals(org.json.JSONObject.quote(prompt),ownedEval(d,"window.qaPayload"));
+    ui(()->{assertEquals(prompt,d.core.receiptCommand);assertEquals(0,d.core.state.optInt("confirmed"));});
+    for(int i=1;i<=limit;i++){
+     final int expected=i;
+     shell("svc wifi disable");shell("svc data disable");
+     waitFor("Offline after click "+i,45000,()->!d.networkAvailable()&&d.core.connectivity.offline()&&RuntimeHealth.count(d.core.state,RuntimeHealth.Event.NETWORK_WAIT)==expected);
+     if(replaceRenderer){
+      ui(()->{android.webkit.WebViewRenderProcess process=view.get().getWebViewRenderProcess();assertNotNull(process);assertTrue(process.terminate());});
+      waitFor("Replacement renderer",180000,()->d.hasBrowser()&&d.host.view()!=view.get()&&d.active()&&RuntimeHealth.count(d.core.state,RuntimeHealth.Event.RENDERER_LOSS)==1&&d.core.state.optBoolean("recoveryGuard"));
+      waitFor("Replacement document",30000,()->d.hasBrowser()&&url.equals(d.url())&&d.host.view().getProgress()==100);
+     }
+     assertEquals(replaceRenderer?"0":"1",ownedEval(d,"window.qaSends"));
+     shell("svc wifi enable");shell("svc data enable");
+     waitFor("Network restored after click "+i,60000,()->d.networkAvailable()&&!d.core.connectivity.offline()&&RuntimeHealth.count(d.core.state,RuntimeHealth.Event.NETWORK_RESTORED)==expected);
+     final int[] reads={0};ui(()->reads[0]=d.fullReads+d.lightReads);
+     waitFor("Fresh recovery read "+i,30000,()->d.active()&&d.fullReads+d.lightReads>reads[0]);
+     assertEquals(replaceRenderer?"0":"1",ownedEval(d,"window.qaSends"));
+     ui(()->{
+      if(replaceRenderer){assertNotSame(view.get(),d.host.view());assertTrue(d.core.state.optBoolean("recoveryGuard"));}else assertSame(view.get(),d.host.view());
+      assertEquals(route,d.core.sessionRoute);assertEquals(java.util.Collections.singletonList(route),ProjectNotes.links(activity).get(name));
+      org.json.JSONObject snapshot=d.journal.load(),saved=snapshot.optJSONObject("state");
+      assertEquals(d.core.sessionId,snapshot.optString("id"));assertEquals(route,snapshot.optString("route"));
+      assertEquals(1,saved.optInt("count"));assertEquals(0,saved.optInt("confirmed"));
+      assertEquals(expected,RuntimeHealth.count(saved,RuntimeHealth.Event.NETWORK_RESTORED));
+      assertEquals(expected,RuntimeHealth.count(saved,RuntimeHealth.Event.NETWORK_WAIT));
+      android.util.Log.i("LoopChatQA","OWNED_RECOVERY_STEP "+mode+" "+expected+"/"+limit+" "+d.core.sessionId);
+     });
+    }
+    // Local fixture presents the exact captured submission as a synthetic server receipt.
+    // No production state, journal or counter is modified by this test operation.
+    assertEquals("true",ownedEval(d,"(()=>{const u=document.createElement('article');u.setAttribute('data-message-author-role','user');u.setAttribute('data-message-id','qa-recovery-user');u.innerText="+org.json.JSONObject.quote(prompt)+";const a=document.querySelector('[data-chatgpt-assistant-response]');document.body.insertBefore(u,a);const p=a.querySelector('p');p.setAttribute('data-chatgpt-selection-message-id','qa-recovery-final');p.innerText='TB_COMPLETE';document.getElementById('qa-busy').remove();return true;})()"));
+    waitFor("Exactly one verified terminal receipt",100000,()->!d.active()&&d.core.state.optInt("confirmed")==1);
+    assertEquals(replaceRenderer?"0":"1",ownedEval(d,"window.qaSends"));
+    ui(()->{
+     assertEquals(1,d.core.state.optInt("count"));assertEquals("COMPLETED",d.core.state.optString("phase"));assertFalse(d.core.state.optBoolean("recoveryGuard"));
+     assertEquals(replaceRenderer?"renderer_exact_user":"exact_user",d.core.state.optString("receiptEvidence"));
+     assertFalse(d.journal.load().optBoolean("active"));assertEquals(d.core.sessionId,d.journal.load().optString("id"));assertEquals(1,d.journal.load().optJSONObject("state").optInt("confirmed"));
+    });
+    android.util.Log.i("LoopChatQA",replaceRenderer?"OWNED_RECOVERY_RENDERER_RESOLVED_PASS":"OWNED_RECOVERY_NETWORK_AFTER_CLICK_PASS");
+   }finally{shell("svc wifi enable");shell("svc data enable");ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
+  }
+ }
  @Test public void testLinkedSessionSurvivesTwoRendererDeathsWithoutReplay()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
    scenario.onActivity(a->activity=a);
