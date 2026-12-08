@@ -24,6 +24,27 @@ public final class ServiceOwnedCoreTest {
   }while(SystemClock.elapsedRealtime()<end);
   fail("Service did not continue fixture reads");
  }
+ @Test public void actualSubmissionControllerRunsAfterActivityDestroyed()throws Exception{
+  Context app=InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
+  AtomicReference<CoreFixtureActivity.FixtureDriver> ref=new AtomicReference<>();AtomicReference<WebView> view=new AtomicReference<>();
+  try(ActivityScenario<CoreFixtureActivity> scenario=ActivityScenario.launch(CoreFixtureActivity.class)){
+   scenario.onActivity(a->{a.startFixture();a.driver.controllerMode=true;ref.set(a.driver);view.set(a.driver.host.view());});
+   CoreFixtureActivity.FixtureDriver d=ref.get();
+   long end=SystemClock.elapsedRealtime()+15000;AtomicBoolean ready=new AtomicBoolean();
+   do{ui(()->ready.set(d.loaded&&LoopService.runningFor(d,d.epoch())));if(ready.get())break;SystemClock.sleep(100);}while(SystemClock.elapsedRealtime()<end);
+   assertTrue("Service fixture ready",ready.get());
+   scenario.moveToState(androidx.lifecycle.Lifecycle.State.DESTROYED);
+   ui(()->{assertFalse(d.host.attached());assertEquals(0,d.dispatches);d.armed=true;});
+   waitReads(d,5);
+   ui(()->{assertEquals(1,d.dispatches);assertSame(view.get(),d.host.view());assertFalse(d.host.attached());assertEquals(1,d.core.state.optInt("count"));assertEquals(1,d.core.state.optInt("confirmed"));assertEquals(java.util.Arrays.asList("SUBMISSION_INTENT","DYNAMIC_FILL_VERIFIED","CLICK_INTENT","CLICK_OBSERVED"),d.events);});
+   android.util.Log.i("LoopChatQA","SERVICE_OWNED_PRODUCTION_SEND_CONTROLLER_PASS");
+  }finally{
+   ui(()->{CoreFixtureActivity.FixtureDriver d=ref.get();if(d!=null)d.stop("QA finished");app.stopService(new Intent(app,LoopService.class));});
+   long end=SystemClock.elapsedRealtime()+10000;AtomicBoolean stopped=new AtomicBoolean();
+   do{ui(()->stopped.set(LoopService.instance.get()==null));if(stopped.get())break;SystemClock.sleep(100);}while(SystemClock.elapsedRealtime()<end);
+   assertTrue("Fixture service stopped",stopped.get());
+  }
+ }
  @Test public void actualServiceKeepsOneCoreAndBrowserAcrossActivityRecreation()throws Exception{
   Context app=InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
   AtomicReference<CoreFixtureActivity.FixtureDriver> driver=new AtomicReference<>();

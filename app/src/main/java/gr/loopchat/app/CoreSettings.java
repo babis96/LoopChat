@@ -5,10 +5,14 @@ import org.json.JSONObject;
 final class CoreSettings {
  final int max,duration;
  final boolean strict,dynamic,rollover,recover,deleteRetired;
- boolean attachProject;
+ final boolean attachProject;
  final ResourcePolicy.Profile profile;
  final ProjectPolicy policy;
  CoreSettings(int max,int duration,boolean strict,boolean dynamic,boolean rollover,boolean recover,boolean deleteRetired,ResourcePolicy.Profile profile,ProjectPolicy policy){
+  this(max,duration,strict,dynamic,rollover,recover,deleteRetired,profile,policy,false);
+ }
+ CoreSettings(int max,int duration,boolean strict,boolean dynamic,boolean rollover,boolean recover,boolean deleteRetired,ResourcePolicy.Profile profile,ProjectPolicy policy,boolean attachProject){
+  this.attachProject=attachProject;
   this.max=max;this.duration=duration;this.strict=strict;this.dynamic=dynamic;this.rollover=rollover;this.recover=recover;this.deleteRetired=deleteRetired;this.profile=profile;this.policy=policy;
  }
  JSONObject decisionConfig(boolean initialAuthorized,boolean backgroundAllowed,boolean batch,boolean queued,boolean handoffAllowed,boolean recoveryAllowed){

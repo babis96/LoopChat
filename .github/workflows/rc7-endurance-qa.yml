@@ -1,4 +1,4 @@
-name: LoopChat 3.2 production controller QA
+name: LoopChat 3.2 service production send controller QA
 on:
   push:
     branches: [road-to-4.0]
@@ -48,6 +48,7 @@ jobs:
             grep -Eq 'OK \([0-9]+ tests\)' rc7-qa.txt
             grep -Fq 'DETACHED_BROWSER_HOST_PASS' rc7-logcat.txt
             grep -Fq 'SERVICE_OWNED_OFFLINE_CORE_PASS' rc7-logcat.txt
+            grep -Fq 'SERVICE_OWNED_PRODUCTION_SEND_CONTROLLER_PASS' rc7-logcat.txt
             grep -Fq 'DYNAMIC_TWO_HANDOFF_POINTER_PASS' rc7-logcat.txt
             grep -Fq 'DYNAMIC_CAPACITY_HANDOFF_PASS' rc7-logcat.txt
             grep -Fq 'DYNAMIC_HANDOFF_NO_USER_PASS' rc7-logcat.txt
