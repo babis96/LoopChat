@@ -67,7 +67,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public long interval(){return CoreMonitor.interval(core,core.settings.profile,foreground(),lastFullAt,sample,SystemClock.elapsedRealtime());}
  public void serviceOwnsTicker(){leased=true;}
  public void serviceStopped(int epoch){if(epoch==generation&&running)stop("Η υπηρεσία τερματίστηκε — χωρίς επανάληψη");if(hasBrowser()&&!host.attached())closeBrowser(false);}
- public void fault(){stop("Αστοχία οδηγού — ασφαλής παύση χωρίς επανάληψη");}
+ public void fault(){RuntimeHealth.record(core.state,RuntimeHealth.Event.DRIVER_EXCEPTION);stop("Αστοχία οδηγού — ασφαλής παύση χωρίς επανάληψη");}
  public void stop(String reason){
   if(!running)return;boolean serviceOwned=LoopService.ownedCore()==this;running=false;core.inspectSerial++;handler.removeCallbacksAndMessages(null);message=reason;
   put(core.state,"running",false);String phase=core.state.optString("phase");
@@ -94,13 +94,19 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public void cleanup(String old){stop("Απαιτείται έλεγχος παλιάς συνομιλίας — καμία διαγραφή");}
  public void openHome(){if(hasBrowser())host.view().loadUrl("https://chatgpt.com/");}
  public void observed(long requested){lastFullAt=SystemClock.elapsedRealtime();core.viewHealth.observed(lastFullAt);}
- public void refreshHealth(){}
+ long rendererUnresponsiveAt=-1;
+ public void refreshHealth(){
+  String notice=ViewHealth.notice("GENERATING".equals(core.state.optString("phase")),core.state.optLong("busySince"),SystemClock.elapsedRealtime());
+  if(rendererUnresponsiveAt>=0)notice="Ο Android renderer δεν αποκρίνεται — ασφαλής παρακολούθηση";
+  if(core.memoryGate.waiting())notice=notice.isEmpty()?"Πίεση RAM — μειωμένη συχνότητα ελέγχων":notice+" · Πίεση RAM";
+  if(!notice.isEmpty())status(notice);
+ }
  boolean idleBlocksNetwork(){try{PowerManager pm=app.getSystemService(PowerManager.class);return pm!=null&&ViewHealth.idleBlocksNetwork(pm.isDeviceIdleMode(),pm.isIgnoringBatteryOptimizations(app.getPackageName()));}catch(RuntimeException ex){return true;}}
  public boolean networkAvailable(){if(idleBlocksNetwork())return false;try{ConnectivityManager cm=app.getSystemService(ConnectivityManager.class);Network n=cm.getActiveNetwork();NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);return c!=null&&c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);}catch(Exception e){return false;}}
  public boolean resourceGate(){int battery=-1,thermal=-1;boolean charging=false,low=false;try{BatteryManager bm=app.getSystemService(BatteryManager.class);if(bm!=null){battery=bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);charging=bm.isCharging();}PowerManager pm=app.getSystemService(PowerManager.class);if(Build.VERSION.SDK_INT>=29&&pm!=null)thermal=pm.getCurrentThermalStatus();ActivityManager am=app.getSystemService(ActivityManager.class);if(am!=null){ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();am.getMemoryInfo(info);low=info.lowMemory;}}catch(RuntimeException ignored){}
-  String reason=ResourcePolicy.pauseReason(core.settings.profile,battery,charging,thermal,false);if(!reason.isEmpty()){stop(reason);return false;}core.memoryGate.observe(low,SystemClock.elapsedRealtime());return true;
+  String reason=ResourcePolicy.pauseReason(core.settings.profile,battery,charging,thermal,false);if(!reason.isEmpty()){stop(reason);return false;}boolean wasPressure=core.memoryGate.waiting();core.memoryGate.observe(low,SystemClock.elapsedRealtime());if(!wasPressure&&core.memoryGate.waiting())RuntimeHealth.record(core.state,RuntimeHealth.Event.MEMORY_PRESSURE);return true;
  }
- void memoryPressure(){core.memoryGate.signal(SystemClock.elapsedRealtime());RuntimeHealth.record(core.state,RuntimeHealth.Event.MEMORY_PRESSURE);}
+ void memoryPressure(){if(!core.memoryGate.waiting())RuntimeHealth.record(core.state,RuntimeHealth.Event.MEMORY_PRESSURE);core.memoryGate.signal(SystemClock.elapsedRealtime());}
  void cancelOfflineRead(){
   // These are read-only phases. Never roll back or reissue a pending fill/click.
   RuntimeState.Phase next;
@@ -284,7 +290,10 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
    @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(hasBrowser()&&host.owns(v)&&r.isForMainFrame()){if(ViewHealth.transientLoadError(e.getErrorCode())&&scheduleRecoveryRead(r.getUrl().toString()))return;stop("Σφάλμα φόρτωσης — χωρίς νέα αποστολή");}}
    @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){if(hasBrowser()&&host.owns(v)&&r.isForMainFrame()){if(ViewHealth.transientHttpError(e.getStatusCode())&&scheduleRecoveryRead(r.getUrl().toString()))return;stop(ConnectivityGate.httpReason(e.getStatusCode()));}}
    @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){if(hasBrowser()&&host.owns(v))rendererGone(v.getUrl(),detail);return true;}
-  },new WebChromeClient(),null);
+  },new WebChromeClient(),Build.VERSION.SDK_INT>=29?new WebViewRenderProcessClient(){
+   @Override public void onRenderProcessUnresponsive(WebView v,WebViewRenderProcess process){if(hasBrowser()&&host.owns(v)&&rendererUnresponsiveAt<0)rendererUnresponsiveAt=SystemClock.elapsedRealtime();}
+   @Override public void onRenderProcessResponsive(WebView v,WebViewRenderProcess process){if(hasBrowser()&&host.owns(v))rendererUnresponsiveAt=-1;}
+  }:null);
  }
  void rendererGone(String oldUrl,RenderProcessGoneDetail detail){
   RuntimeHealth.record(core.state,RuntimeHealth.Event.RENDERER_LOSS);put(core.state,"lastRendererExit",detail.didCrash()?"CRASH":"KILLED");
@@ -300,5 +309,5 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   long delay=core.nightRecovery.deadRendererDelay(SystemClock.elapsedRealtime());put(core.state,"rendererRetryStreak",core.nightRecovery.deadRendererStreak());if(!requireJournal("RENDERER_RECREATE_WAIT"))return;
   final String route=restore;final boolean handoffAck=ack;post(()->{if(!canRun()||hasBrowser())return;if(handoffAck)core.handoff.rolloverDeadline=Math.max(core.handoff.rolloverDeadline,SystemClock.elapsedRealtime()+120000L);else loadingAt=SystemClock.elapsedRealtime();try{newBrowser(route);}catch(RuntimeException e){stop("Αδυναμία επαναδημιουργίας προβολής");}},delay);
  }
- void closeBrowser(boolean dead){LoopBrowserHost old=host;host=null;if(old!=null){if(dead)old.rendererGone();else old.close();}}
+ void closeBrowser(boolean dead){LoopBrowserHost old=host;host=null;rendererUnresponsiveAt=-1;if(old!=null){if(dead)old.rendererGone();else old.close();}}
 }

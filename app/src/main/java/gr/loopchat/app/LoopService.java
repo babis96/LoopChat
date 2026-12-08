@@ -63,7 +63,7 @@ public class LoopService extends Service {
  static boolean runningFor(LoopDriverPort driver,int s){LoopService service=instance.get();return service!=null&&runningSession==s&&service.lease.current(driver,s);}
  @Override public IBinder onBind(Intent i){return null;}
  @Override public int onStartCommand(Intent i,int flags,int id){
-  LoopDriverPort a=owner.get();
+  LoopDriverPort a=pendingCore!=null&&pendingCore.hasWork()?pendingCore:owner.get();
   if(i==null){stopSelf();return START_NOT_STICKY;}
   int requested=i.getIntExtra("session",-1);
   if(STOP.equals(i.getAction())){
@@ -87,6 +87,8 @@ public class LoopService extends Service {
   }catch(Exception e){if(a.epoch()==session)a.stop("Αδυναμία υπηρεσίας παρασκηνίου");stopSelf();}
   return START_NOT_STICKY;
  }
+ @Override public void onTrimMemory(int level){super.onTrimMemory(level);LoopDriverPort a=lease.owner();if(a instanceof ServiceCoreDriver&&a.hasWork()&&level!=android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN&&level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)((ServiceCoreDriver)a).memoryPressure();}
+ @Override public void onLowMemory(){super.onLowMemory();LoopDriverPort a=lease.owner();if(a instanceof ServiceCoreDriver&&a.hasWork())((ServiceCoreDriver)a).memoryPressure();}
  @Override public void onTaskRemoved(Intent i){LoopDriverPort a=lease.owner();if(lease.owns(a,session)&&a.epoch()==session)a.stop("Παύση: η εφαρμογή έκλεισε");stopSelf();super.onTaskRemoved(i);}
  @Override public void onDestroy(){LoopDriverPort a=lease.owner();boolean current=instance.get()==this;if(current){instance.clear();if(runningSession==session)runningSession=-1;}lease.clear();ticket.clear();leaseHandler.removeCallbacksAndMessages(null);if(wake!=null&&wake.isHeld())wake.release();stopForeground(STOP_FOREGROUND_REMOVE);if(a!=null)a.serviceStopped(session);super.onDestroy();}
 }
