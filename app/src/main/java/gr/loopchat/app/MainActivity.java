@@ -73,9 +73,10 @@ public class MainActivity extends Activity {
  boolean conversation(){return !ClassicBrowser.conversationRoute(web==null?null:web.getUrl()).isEmpty();}
  boolean allowed(String url){try{Uri u=Uri.parse(url);String host=u.getHost();return "https".equals(u.getScheme())&&host!=null&&(host.equals("chatgpt.com")||host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com")||host.equals("openai.com"));}catch(Exception e){return false;}}
  ServiceCoreDriver ownedDriver;FrameLayout ownedFrame;boolean ownedRebinding=false;
- boolean debugOwnedEnabled(){return (getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&getPreferences(MODE_PRIVATE).getBoolean("qa_service_core",false);}
  boolean startOwnedCore(){
-  if(!debugOwnedEnabled()||!foreground||!background.isChecked()||!resumeIntent||batchActive()||!ServiceCoreDriver.eligible(core)||!dynamicHandoffAllowed()||LoopService.instance.get()!=null)return false;
+  boolean debuggable=(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0;
+  boolean fixtureOptIn=debuggable&&getPreferences(MODE_PRIVATE).getBoolean("qa_service_core",false);
+  if(!OwnedCoreSelection.allows(debuggable,fixtureOptIn,foreground,background.isChecked(),resumeIntent,batchActive(),()->ServiceCoreDriver.eligible(core),this::dynamicHandoffAllowed,()->LoopService.instance.get()==null))return false;
   ServiceCoreDriver next=new ServiceCoreDriver(getApplicationContext(),core,browserHost,engine,probe,epoch,sessionDeadline,resumeIntent);
   if(!next.requireJournal("SERVICE_CORE_ADOPT_INTENT")){status.setText(next.message);return true;}
   LoopService.stageCore(next);ownedDriver=next;h.removeCallbacksAndMessages(null);

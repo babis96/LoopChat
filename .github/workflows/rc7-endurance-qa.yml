@@ -1,4 +1,4 @@
-name: LoopChat 3.2 exact handoff and retirement combined QA
+name: LoopChat 3.2 eligible release driver selection QA
 on:
   push:
     branches: [road-to-4.0]
