@@ -45,6 +45,11 @@ final class LoopBrowserHost implements AutoCloseable {
   mainThread();WebView expected=view();
   expected.evaluateJavascript(script,raw->{if(owns(expected)&&callback!=null)callback.onReceiveValue(raw);});
  }
+ void installClients(android.webkit.WebViewClient navigation,android.webkit.WebChromeClient chrome,android.webkit.WebViewRenderProcessClient renderer){
+  mainThread();WebView expected=view();
+  expected.setWebViewClient(navigation);expected.setWebChromeClient(chrome);
+  if(android.os.Build.VERSION.SDK_INT>=29&&renderer!=null)expected.setWebViewRenderProcessClient(renderer);
+ }
  boolean owns(WebView candidate){mainThread();return view!=null&&view==candidate;}
  boolean closed(){mainThread();return view==null;}
  @Override public void close(){release(false);}

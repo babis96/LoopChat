@@ -684,14 +684,14 @@ public class MainActivity extends Activity {
   try{host.attach(rootView,Math.min(webIndex,rootView.getChildCount()),new LinearLayout.LayoutParams(-1,0,1));web=host.view();browserHost=host;}catch(RuntimeException e){host.close();throw e;}
   web.setBackgroundColor(Color.WHITE);
   BrowserConfiguration.configure(web);
-  web.setWebChromeClient(new WebChromeClient(){
+  WebChromeClient chrome=new WebChromeClient(){
    @Override public void onProgressChanged(WebView v,int progress){if(v==web&&!destroying)updatePageProgress(progress);}
-  });
-  if(Build.VERSION.SDK_INT>=29)web.setWebViewRenderProcessClient(new WebViewRenderProcessClient(){
+  };
+  WebViewRenderProcessClient renderer=Build.VERSION.SDK_INT>=29?new WebViewRenderProcessClient(){
    @Override public void onRenderProcessUnresponsive(WebView v,WebViewRenderProcess process){if(v==web&&rendererUnresponsiveAt<0)rendererUnresponsiveAt=SystemClock.elapsedRealtime();}
    @Override public void onRenderProcessResponsive(WebView v,WebViewRenderProcess process){if(v==web)rendererUnresponsiveAt=-1;}
-  });
-  web.setWebViewClient(new WebViewClient(){
+  }:null;
+  WebViewClient navigation=new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;String url=r.getUrl().toString();if(allowed(url))return false;stop("Εξωτερικός σύνδεσμος — παύση");if("https".equals(r.getUrl().getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception ignored){}return true;}
    @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(v==web)updatePageProgress(0);if(v==web&&batchLoading&&batchActive()&&!batchEntry().optString("route").equals(ClassicBrowser.conversationRoute(url))){stop("Άλλαξε η συνομιλία σειράς");return;}if(v==web&&(active()||evaluating())&&!allowedRolloverNavigation(url)&&!(recoveryLoading&&exactSessionUrl(url))){String host=Uri.parse(url).getHost();stop(host!=null&&(host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com"))?"Απαιτείται σύνδεση λογαριασμού — επανεκκίνησε μετά τη σύνδεση":"Φόρτωση σελίδας — παύση");}}
    @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload){super.doUpdateVisitedHistory(v,url,reload);if(v==web&&!destroying&&(foreground||active()))rememberBrowserRoute(url);}
@@ -720,7 +720,8 @@ public class MainActivity extends Activity {
     },delay);return true;}
    @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(v==web&&r.isForMainFrame()){updatePageProgress(100);if(ViewHealth.transientLoadError(e.getErrorCode())&&scheduleRecoveryRead(r.getUrl().toString()))return;stop("Σφάλμα σύνδεσης/φόρτωσης — πάτησε Ανανέωση και Έναρξη μετά τον έλεγχο");}}
    @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){if(v==web&&r.isForMainFrame()){updatePageProgress(100);if(ViewHealth.transientHttpError(e.getStatusCode())&&scheduleRecoveryRead(r.getUrl().toString()))return;stop(ConnectivityGate.httpReason(e.getStatusCode()));}}
-  });
+  };
+  host.installClients(navigation,chrome,renderer);
  }
  boolean scheduleRecoveryRead(String url){
   if(!active()||!exactSessionUrl(url)||!recoveryEnabled())return false;
@@ -972,9 +973,9 @@ public class MainActivity extends Activity {
  void lightTick(){
   move(RuntimeState.Phase.INSPECT);final int token=epoch,serial=++inspectSerial;final long requested=SystemClock.elapsedRealtime();
   final boolean follow=ViewHealth.followDue(foreground,memoryGate.waiting(),lastFollowAt,requested);if(follow)lastFollowAt=requested;
-  final WebView host=web;if(host==null){move(RuntimeState.Phase.MONITOR);resetActivityLane();return;}
-  host.evaluateJavascript("JSON.stringify(window.__loopchatActivity?.sample("+follow+")||{valid:false})",raw->{
-   if(host!=web||destroying||token!=epoch||serial!=inspectSerial||!active()||!canRun()||runtime.phase()!=RuntimeState.Phase.INSPECT)return;
+  final LoopBrowserHost host=browserHost;if(host==null||web==null){move(RuntimeState.Phase.MONITOR);resetActivityLane();return;}
+  host.evaluate("JSON.stringify(window.__loopchatActivity?.sample("+follow+")||{valid:false})",raw->{
+   if(host!=browserHost||destroying||token!=epoch||serial!=inspectSerial||!active()||!canRun()||runtime.phase()!=RuntimeState.Phase.INSPECT)return;
    move(RuntimeState.Phase.MONITOR);long now=SystemClock.elapsedRealtime();
    if(!ViewHealth.freshObservation(requested,now)||!networkAvailable()){resetActivityLane();return;}
    try{JSONObject sample=parse(raw);if(!sample.optBoolean("valid")||!core.sessionRoute.equals(sample.optString("route"))||!observedDocument.equals(sample.optString("documentStamp"))){
