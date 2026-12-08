@@ -44,10 +44,7 @@ if [[ "$1" == hundred ]]; then
  # verifier, not this polling hint, determines whether the evidence is valid.
  if [[ "$status" == 0 ]]; then
   for ((i=0;i<25;i++)); do
-   if grep -Eq ' I LoopChatQA: OWNED_HANDOFF_HUNDRED_PASS[[:space:]]*cat handoff-chain-logcat.txt
-[[ "$status" == 0 ]]
-python3 tests/handoff-chain-evidence.py --instrumentation handoff-chain-qa.txt --logcat handoff-chain-logcat.txt --count "$count"
- handoff-chain-logcat.txt; then break; fi
+   if grep -Eq ' I LoopChatQA: OWNED_HANDOFF_HUNDRED_PASS[[:space:]]*$' handoff-chain-logcat.txt; then break; fi
    if ! kill -0 "$capture_pid" 2>/dev/null; then break; fi
    sleep 0.2
   done
