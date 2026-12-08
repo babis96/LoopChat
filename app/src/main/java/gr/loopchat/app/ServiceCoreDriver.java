@@ -93,7 +93,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public void markNotSubmitted(String reason){sender.markNotSubmitted(reason);}
  public void send(String turn,String next){if(!projectRouteAllowed()){stop("Ο σύνδεσμος έργου άλλαξε");return;}sender.performSend(false,turn,next);}
  public void rollover(){handoff.beginRollover();}
- boolean cleanupRunning;long cleanupDeadline;String cleanupSource="",cleanupTarget="",cleanupCommand="";Object cleanupHost;
+ boolean cleanupRunning;int cleanupGeneration;long cleanupDeadline;String cleanupSource="",cleanupTarget="",cleanupCommand="";Object cleanupHost;
  String cleanupCandidate(){
   String old=core.state.optString("cleanupOldRoute");
   try{return CoreCleanupPolicy.candidate(core,old,foreground(),projectBound(),ProjectLinks.retire(ProjectNotes.links(app),core.sessionProject,old,core.sessionRoute)!=null)?old:"";}catch(RuntimeException e){return "";}
@@ -104,20 +104,20 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   // Consume the authority before opening the menu. Never retry a deletion after uncertain outcome.
   core.state.remove("cleanupOldRoute");core.state.remove("cleanupExactAuthorized");
   if(!requireJournal("CLEANUP_ATTEMPT"))return;
-  cleanupRunning=true;cleanupDeadline=SystemClock.elapsedRealtime()+12000L;
+  cleanupRunning=true;final int operation=++cleanupGeneration;cleanupDeadline=SystemClock.elapsedRealtime()+12000L;
   eval("return JSON.stringify(cleanupStart("+JSONObject.quote(cleanupSource)+","+JSONObject.quote(cleanupTarget)+","+JSONObject.quote(cleanupCommand)+"));",raw->{
-   if(!cleanupRunning||!running||cleanupHost!=host)return;
-   try{if("menu".equals(CoreSendController.parse(raw).optString("status")))post(this::cleanupStep,350);else finishCleanup(false);}catch(Exception e){finishCleanup(false);}
+   if(!cleanupRunning||!running||cleanupHost!=host||operation!=cleanupGeneration)return;
+   try{if("menu".equals(CoreSendController.parse(raw).optString("status")))post(()->cleanupStep(operation),350);else finishCleanup(false);}catch(Exception e){finishCleanup(false);}
   });
  }
  boolean cleanupSafe(){
   return active()&&cleanupHost==host&&hasBrowser()&&foreground()&&networkAvailable()&&projectRouteAllowed()&&cleanupTarget.equals(core.sessionRoute)&&SystemClock.elapsedRealtime()<cleanupDeadline&&(sessionDeadline<=0||SystemClock.elapsedRealtime()<sessionDeadline);
  }
- void cleanupStep(){
-  if(!cleanupRunning)return;if(!cleanupSafe()){finishCleanup(false);return;}
+ void cleanupStep(int operation){
+  if(!cleanupRunning||operation!=cleanupGeneration)return;if(!cleanupSafe()){finishCleanup(false);return;}
   eval("return JSON.stringify(cleanupStep("+JSONObject.quote(cleanupCommand)+"));",raw->{
-   if(!cleanupRunning||!running||cleanupHost!=host)return;
-   try{String result=CoreSendController.parse(raw).optString("status");if("deleted".equals(result)){finishCleanup(true);return;}if("skip".equals(result)){finishCleanup(false);return;}post(this::cleanupStep,350);}catch(Exception e){finishCleanup(false);}
+   if(!cleanupRunning||!running||cleanupHost!=host||operation!=cleanupGeneration)return;
+   try{String result=CoreSendController.parse(raw).optString("status");if("deleted".equals(result)){finishCleanup(true);return;}if("skip".equals(result)){finishCleanup(false);return;}post(()->cleanupStep(operation),350);}catch(Exception e){finishCleanup(false);}
   });
  }
  void finishCleanup(boolean deleted){
