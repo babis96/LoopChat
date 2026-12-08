@@ -1,0 +1,93 @@
+'use strict';
+// Proposed offline evidence contract, not authentication or proof of continuous observation.
+function verifier(){
+ const durations={foreground:28800000,"screen-off":28800000,multitasking:28800000,mixed:86400000};
+ const stages=["foreground","screen-off","multitasking"];
+ const maxGap=30000;
+ const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+ const identity=["run","session","process","view","lease"];
+ const counts=["reads","attempts","confirmed","clicks","manualRecoveries","wrongRoutes","duplicateClicks","failures"];
+ function requireTrue(ok,msg){if(!ok)throw Error(msg);}
+ function phase(x){return !x.interactive?"screen-off":x.foreground?"foreground":"multitasking";}
+ function verify(rows,mode){
+  requireTrue(Object.prototype.hasOwnProperty.call(durations,mode)&&Array.isArray(rows)&&rows.length>=3,"mode or samples");
+  const first=rows[0],last=rows[rows.length-1];
+  requireTrue(first&&last&&identity.every(k=>typeof first[k]==="string"&&uuid.test(first[k])),"identity");
+  requireTrue(new Set(identity.map(k=>first[k])).size===identity.length,"identity collision");
+  requireTrue(typeof first.route==="string"&&first.route.startsWith("/c/qa-endurance-")&&uuid.test(first.route.slice(16)),"fixture route");
+  let segment=0,segmentMs=0;
+  for(let i=0;i<rows.length;i++){
+   const x=rows[i],p=rows[i-1];
+   requireTrue(x&&x.schema===1&&x.scope==="offline-fixture"&&x.mode===mode&&x.seq===i&&x.event===(i===0?"start":i===rows.length-1?"finish":"sample"),"sequence");
+   requireTrue(identity.every(k=>x[k]===first[k])&&x.route===first.route,"changed identity");
+   requireTrue(["elapsed",...counts].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0),"counter");
+   requireTrue(["manualRecoveries","wrongRoutes","duplicateClicks","failures"].every(k=>x[k]===0),"failure");
+   requireTrue(x.attempts===x.clicks&&x.confirmed<=x.attempts&&x.attempts-x.confirmed<=1,"click ledger");
+   requireTrue(x.journalSession===x.session&&x.journalRoute===x.route&&x.journalAttempts===x.attempts&&x.journalConfirmed===x.confirmed,"journal mismatch");
+   requireTrue(typeof x.interactive==="boolean"&&typeof x.foreground==="boolean"&&x.leaseHeld===true&&x.active===(i!==rows.length-1),"observation");
+   requireTrue(mode==="mixed"||phase(x)===mode,"wrong phase");
+   if(p){
+    const dt=x.elapsed-p.elapsed;
+    requireTrue(dt>0&&dt<=maxGap,"sample gap");
+    requireTrue(x.reads>p.reads&&["attempts","confirmed","clicks"].every(k=>x[k]>=p[k]),"stale read or rollback");
+    if(mode==="mixed"){
+     requireTrue(phase(p)===stages[segment],"mixed phase");
+     segmentMs+=dt;
+     if(phase(x)!==phase(p)){
+      requireTrue(segment<2&&phase(x)===stages[segment+1]&&segmentMs>=durations.foreground,"mixed segment");
+      segment++;segmentMs=0;
+     }
+    }
+   }else{
+    requireTrue(x.attempts===0&&x.confirmed===0&&x.clicks===0,"nonzero start");
+    requireTrue(mode!=="mixed"||phase(x)===stages[0],"mixed start");
+   }
+  }
+  requireTrue(last.elapsed-first.elapsed>=durations[mode],"duration");
+  requireTrue(mode!=="mixed"||(segment===2&&segmentMs>=durations.foreground),"mixed duration");
+  requireTrue(last.terminal==="COMPLETED"&&last.confirmed>=1&&last.attempts===last.confirmed,"terminal receipt");
+  return {mode,elapsedMs:last.elapsed-first.elapsed,samples:rows.length,confirmed:last.confirmed,scope:first.scope};
+ }
+ function selfTest(){
+  const id=n=>"12345678-1234-1234-1234-"+String(n).padStart(12,"0");
+  function fixture(mode){
+   const rows=[],steps=durations[mode]/maxGap;
+   for(let i=0;i<=steps;i++){
+    const m=mode==="mixed"?stages[Math.min(2,Math.floor(i/960))]:mode;
+    const done=i===steps,attempts=i===0?0:1,confirmed=i<=1?0:1;
+    rows.push({schema:1,scope:"offline-fixture",mode,seq:i,event:i===0?"start":done?"finish":"sample",run:id(1),session:id(2),process:id(3),view:id(4),lease:id(5),route:"/c/qa-endurance-"+id(6),elapsed:1000+i*maxGap,reads:i,attempts,confirmed,clicks:attempts,manualRecoveries:0,wrongRoutes:0,duplicateClicks:0,failures:0,journalSession:id(2),journalRoute:"/c/qa-endurance-"+id(6),journalAttempts:attempts,journalConfirmed:confirmed,interactive:m!=="screen-off",foreground:m==="foreground",leaseHeld:true,active:!done,terminal:done?"COMPLETED":""});
+   }
+   return rows;
+  }
+  let positive=0,negative=0;
+  for(const mode of Object.keys(durations)){requireTrue(verify(fixture(mode),mode).mode===mode,"positive");positive++;}
+  const bad=[
+   x=>x.pop(),x=>x.shift(),x=>x.splice(8,1),
+   ...identity.map(k=>x=>x[3][k]=id(9)),
+   x=>x[3].route="/c/foreign",x=>x[3].elapsed=x[2].elapsed,x=>x[3].elapsed+=1,
+   x=>x[3].reads=x[2].reads,x=>x[3].clicks=2,x=>x[3].confirmed=2,x=>x[3].journalConfirmed=0,
+   x=>x[3].journalSession=id(9),x=>x[3].journalRoute="/c/foreign",
+   ...["manualRecoveries","wrongRoutes","duplicateClicks","failures"].map(k=>x=>x[3][k]=1),
+   x=>x[3].interactive=false,x=>x[3].foreground=false,x=>x[3].leaseHeld=false,x=>x[3].active=false,
+   x=>x[3].scope="live",x=>x[3].schema=2,x=>x[3].reads=NaN,
+   x=>x[x.length-1].terminal="PAUSED",x=>x[x.length-1].active=true,
+   x=>{x.pop();let z=x[x.length-1];z.event="finish";z.active=false;z.terminal="COMPLETED";}
+  ];
+  function reject(mode,mutate){const x=fixture(mode);mutate(x);let rejected=false;try{verify(x,mode);}catch(e){rejected=true;}requireTrue(rejected,"negative accepted "+negative);negative++;}
+  for(const mutate of bad)reject("foreground",mutate);
+  reject("mixed",x=>{x[960].interactive=true;x[960].foreground=true;});
+  reject("mixed",x=>{x[959].interactive=false;x[959].foreground=false;});
+  reject("mixed",x=>{x[1920].interactive=false;x[1920].foreground=false;});
+  return {positive,negative,total:positive+negative};
+ }
+ return {verify,selfTest};
+}
+const api=verifier();
+if(typeof module!=='undefined'){
+ module.exports=api;
+ if(require.main===module){
+  if(process.argv[2]==='--self-test')console.log('PASS: '+JSON.stringify(api.selfTest()));
+  else if(process.argv.length===4)console.log(JSON.stringify(api.verify(require('fs').readFileSync(process.argv[3],'utf8').trim().split(/\r?\n/).map(JSON.parse),process.argv[2])));
+  else throw Error('usage: endurance-evidence.js --self-test | MODE FILE.jsonl');
+ }
+}

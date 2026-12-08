@@ -49,6 +49,7 @@ jobs:
           java -cp /tmp/core-qa gr.loopchat.app.LegacyArchiveCursorTest
           python3 tests/upgrade-evidence.py --self-test
           python3 tests/recovery-chain-evidence.py --self-test
+          node tests/endurance-evidence.js --self-test
           python3 tests/manifest-entrypoints.py app/src/main/AndroidManifest.xml --retired
           node --check app/src/main/assets/probe.js
           for test in engine send detection reliability dynamic; do node "tests/$test.test.js"; done
