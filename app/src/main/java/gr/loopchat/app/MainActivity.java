@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
   String notice=d.notification();if(!notice.equals(ownedNotice)){ownedNotice=notice;status.setText(notice);}
   boolean working=d.hasWork();if(ownedPause.isEnabled()!=working)ownedPause.setEnabled(working);if(ownedReturn.isEnabled()==working)ownedReturn.setEnabled(!working);
  }
- void restartOwnedUiTicker(){h.removeCallbacks(ownedUiTicker);if(foreground&&!destroying&&!ownedRebinding&&ownedDriver!=null)h.post(ownedUiTicker);}
+ void restartOwnedUiTicker(){h.removeCallbacks(ownedUiTicker);if(foreground&&!destroying&&!ownedRebinding&&ownedDriver!=null&&ownedDriver.hasWork())h.post(ownedUiTicker);}
  final Runnable ownedUiTicker=new Runnable(){public void run(){
   if(!foreground||destroying||ownedRebinding||ownedDriver==null)return;
   refreshOwnedUi();if(ownedDriver.hasWork())h.postDelayed(this,1000);

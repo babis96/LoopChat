@@ -75,7 +75,11 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   put(core.state,"running",false);String phase=core.state.optString("phase");
   if(!"COMPLETED".equals(phase)&&!"NEEDS_USER".equals(phase)&&!"STOPPED".equals(phase))put(core.state,"phase","PAUSED");
   if(!core.journalFault&&!persist("STOP: "+reason,false,true))message="Αδυναμία αποθήκευσης — έλεγξε τη συνεδρία";
-  core.runtime.reset();core.receiptCommand="";core.handoff.rolloverText="";leased=false;LoopService.detach(this);if(serviceOwned)app.stopService(new Intent(app,LoopService.class));
+  core.runtime.reset();core.receiptCommand="";core.handoff.rolloverText="";leased=false;
+  // A retained browser must not continue running the LoopChat observation listeners after Stop.
+  // No navigation, send or page mutation other than releasing our own watcher.
+  if(hasBrowser()&&host.attached())try{host.evaluate("window.__loopchatActivity?.dispose?.();window.__loopchatActivity=null;",null);}catch(RuntimeException ignored){}
+  invalidateActivity();LoopService.detach(this);if(serviceOwned)app.stopService(new Intent(app,LoopService.class));
   if(hasBrowser()&&!host.attached())closeBrowser(false);
  }
  public boolean persist(String event,boolean active,boolean force){

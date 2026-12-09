@@ -848,8 +848,8 @@ public class ScreenOffTest {
     assertTrue(pm.isInteractive());
     waitFor("One verified submission",100000,()->!d.active()&&d.core.state.optInt("confirmed")==1);
     AtomicReference<String> result=new AtomicReference<>();CountDownLatch latch=new CountDownLatch(1);
-    ui(()->d.host.view().evaluateJavascript("window.qaSends",r->{result.set(r);latch.countDown();}));
-    assertTrue(latch.await(15,TimeUnit.SECONDS));assertEquals("1",result.get());
+    ui(()->d.host.view().evaluateJavascript("JSON.stringify({sends:window.qaSends,watch:window.__loopchatActivity==null})",r->{result.set(r);latch.countDown();}));
+    assertTrue(latch.await(15,TimeUnit.SECONDS));JSONObject stopped=new JSONObject((String)new org.json.JSONTokener(result.get()).nextValue());assertEquals(1,stopped.getInt("sends"));assertTrue(stopped.getBoolean("watch"));
     ui(()->{assertSame(view.get(),d.host.view());assertEquals(route,d.core.sessionRoute);assertEquals("COMPLETED",d.core.state.optString("phase"));assertFalse(d.journal.load().optBoolean("active"));assertEquals(d.core.sessionId,d.journal.load().optString("id"));});
     shell("am start -W -n gr.loopchat.app/.MainActivity");
     waitFor("Owned paused UI refreshed on return",15000,()->activity.foreground&&activity.ownedReturn.isEnabled()&&!activity.ownedPause.isEnabled());
