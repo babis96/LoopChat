@@ -1,1 +1,5 @@
-LoopChat 3.1.2 versionCode 63: exact conversation-bound handoff receipt, safe read-only reveal, fresh-observation checks, paced renderer recovery; retain existing signing configuration.
+kind=release-candidate
+versionName=4.0-rc1
+versionCode=64
+certifiedSource=3185b1d6399ed417f69988d167b3aa8f017bff8f
+requiredRun=48220446690
