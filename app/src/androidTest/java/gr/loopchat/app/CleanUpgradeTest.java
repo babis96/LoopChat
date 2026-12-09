@@ -13,7 +13,7 @@ import org.json.*;
 import java.util.*;
 import static org.junit.Assert.*;
 
-/** Explicit two-install fixture. Never launch an Activity or dispatch an external action. */
+/** Explicit two-install fixture. Release-only first launch remains network-isolated; never dispatch external actions. */
 @RunWith(AndroidJUnit4.class)
 public class CleanUpgradeTest {
  private static final String PROJECT="QA upgrade synthetic";
@@ -50,7 +50,8 @@ public class CleanUpgradeTest {
     .put("allowManual",false).put("allowBackground",false).put("allowHandoff",false);
   all.put("loopchat_projects",values("current",PROJECT,"project:"+PROJECT,notes.toString(),
     "chatlinks:"+PROJECT,new JSONArray().put("/c/qa-upgrade-old").put(ROUTE).toString()));
-  all.put("MainActivity",values("loop_command_v2","Synthetic "+token,"resource_profile","NORMAL","classic_last_route",ROUTE));
+  all.put("MainActivity",values("loop_command_v2","Synthetic "+token,"resource_profile","NORMAL","classic_last_route",ROUTE,
+    "background_optin",false,"night_recovery_optin",true,"auto_rollover_optin",true,"retired_cleanup_optin",false,"dynamic_prompt_v1",true,"attach_project",false,"duration_minutes",30));
   JSONObject state=new JSONObject().put("phase","PAUSED").put("running",false).put("pending",false)
     .put("project",PROJECT).put("route",ROUTE).put("queueId",token);
   JSONObject journal=new JSONObject().put("schema",1).put("id",SESSION).put("route",ROUTE)
@@ -109,7 +110,47 @@ public class CleanUpgradeTest {
     fail("Debug-only fixture Activity present in release");
    }catch(android.content.pm.PackageManager.NameNotFoundException expected){}
    Log.i("LoopChatQA","CLEAN_UPGRADE_RELEASE_VARIANT_PASS "+token);
+   verifyPausedLaunch(c,token,all);
+   Log.i("LoopChatQA","CLEAN_UPGRADE_PAUSED_LAUNCH_PASS "+token);
   }
   Log.i("LoopChatQA","CLEAN_UPGRADE_DATA_PRESERVED_PASS "+token);
+ }
+ private static void assertOffline(Context c){
+  android.net.ConnectivityManager cm=c.getSystemService(android.net.ConnectivityManager.class);
+  assertNotNull(cm);assertNull("Active network before/after offline launch",cm.getActiveNetwork());
+  for(android.net.Network n:cm.getAllNetworks()){
+   android.net.NetworkCapabilities cap=cm.getNetworkCapabilities(n);
+   assertFalse("Internet-capable network during offline launch",cap!=null&&cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET));
+  }
+  assertEquals(1,android.provider.Settings.Global.getInt(c.getContentResolver(),android.provider.Settings.Global.AIRPLANE_MODE_ON,0));
+ }
+ private static void verifyPausedLaunch(Context c,String token,Map<String,Map<String,Object>> all)throws Exception{
+  assertOffline(c);
+  assertNull(LoopService.instance.get());
+  try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+   for(int i=0;i<3;i++){
+    scenario.onActivity(a->{
+     assertOffline(a);
+     assertFalse(a.active());assertFalse(a.evaluating());assertFalse(a.batchActive());
+     assertNull(a.ownedDriver);assertNull(LoopService.instance.get());
+     assertTrue("No automatic recovery of paused session",a.launchResumeId.isEmpty());
+     assertEquals(PROJECT,ProjectNotes.current(a));assertEquals("https://chatgpt.com"+ROUTE,ProjectNotes.linkedUrl(a,PROJECT));
+     assertEquals("Synthetic "+token,a.command.getText().toString());
+     assertTrue(a.dynamicPrompt.isChecked());assertTrue(a.autoRecover.isChecked());assertTrue(a.autoRollover.isChecked());
+     assertFalse(a.background.isChecked());assertFalse(a.autoDeleteRetired.isChecked());assertFalse(a.attachProject.isChecked());
+     assertEquals(30,a.durationMinutes);assertFalse(a.pause.isEnabled());
+    });
+    if(i<2)android.os.SystemClock.sleep(3000);
+   }
+  }
+  assertOffline(c);assertNull(LoopService.instance.get());
+  // First launch may legitimately introduce defaults or browser navigation metadata.
+  // All original typed values must survive; no changes to project, journal or retired stores.
+  for(String name:all.keySet()){
+   Map<String,?> got=prefs(c,name).getAll();
+   if("MainActivity".equals(name)){
+    for(Map.Entry<String,Object> item:all.get(name).entrySet())assertEquals(name+":"+item.getKey(),item.getValue(),got.get(item.getKey()));
+   }else assertEquals("Launch mutated "+name,all.get(name),got);
+  }
  }
 }
