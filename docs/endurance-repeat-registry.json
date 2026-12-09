@@ -17,6 +17,12 @@
       "job": 147917836486,
       "commit": "b3066fdd26a53d09913f600a8a6d694e09cab5bd",
       "mode": "multitasking-repeat-pilot"
+    },
+    {
+      "workflowRun": 48202075373,
+      "job": 147956647759,
+      "commit": "adb1aeec782fa2af4d076f0fe328b249a9d0dba2",
+      "mode": "foreground-repeat-15m"
     }
   ],
   "registry": {
@@ -155,9 +161,54 @@
         "totalReads": 52,
         "terminal": "COMPLETED",
         "limits": "Sampled offline fixture evidence, not continuous observation or live-device endurance."
+      },
+      {
+        "workflowRun": 48202075373,
+        "job": 147956647759,
+        "commit": "adb1aeec782fa2af4d076f0fe328b249a9d0dba2",
+        "mode": "foreground-repeat-15m",
+        "elapsedMs": 906042,
+        "samples": 95,
+        "confirmed": 4,
+        "scope": "offline-fixture",
+        "pid": 3228,
+        "run": "56759dd3-44c4-4b18-9d61-8926fb88fa68",
+        "session": "8ac88bca-afaf-422b-89c7-4a284850fa42",
+        "activeReceipts": 4,
+        "intervals": [
+          {
+            "receipt": 1,
+            "earliestMs": 23019,
+            "latestMs": 31040,
+            "active": true
+          },
+          {
+            "receipt": 2,
+            "earliestMs": 308021,
+            "latestMs": 316034,
+            "active": true
+          },
+          {
+            "receipt": 3,
+            "earliestMs": 593021,
+            "latestMs": 601030,
+            "active": true
+          },
+          {
+            "receipt": 4,
+            "earliestMs": 878018,
+            "latestMs": 886026,
+            "active": true
+          }
+        ],
+        "maxGapMs": 293015,
+        "maxSampleGapMs": 10023,
+        "totalReads": 325,
+        "terminal": "COMPLETED",
+        "limits": "Sampled offline fixture evidence, not continuous observation or live-device endurance."
       }
     ],
-    "distinctProfiles": 3,
+    "distinctProfiles": 4,
     "scope": "independent offline pilots",
     "continuousEnduranceCertified": false
   }

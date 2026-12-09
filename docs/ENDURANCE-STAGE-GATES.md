@@ -35,3 +35,7 @@ Every pilot is an independent observation. The registry verifier recomputes summ
 
 ### TB-155–157: repeatable archive preflight
 The staged archive checker independently recomputes the stored registry from each raw record named by numeric run ID and rejects inconsistent manifest summaries, invalid file identifiers, or duplicate entries. This is a consistency check, not source authentication. Add plan, summary, registry and archive-check self-tests to the dormant template for future serial pilots. No active workflow or production code changed. Do not activate until the current multitasking repeat run has passed and all competing-run statuses are clear; if test code changes trigger compile, certify it first. Maintain separate evidence for all durations.
+
+
+### Consolidated execution (TB-168)
+The five remaining short/medium profiles run as dependent jobs in a single workflow, each on a fresh isolated runner. All original per-profile gates remain unchanged, and each must be independently verified against its exact execution commit and job logs. No sum of durations is a continuous endurance certificate. The 8h/24h gates cannot be completed on standard hosted jobs; real-device and signing/migration acceptance are still open. No signed release is authorized by this consolidation.
