@@ -34,6 +34,9 @@ final class ViewHealth {
  static boolean localTickerNeeded(boolean destroying,boolean owned,boolean service,boolean active,boolean evaluating,boolean batch){
   return !destroying&&!owned&&!service&&(active||evaluating||batch);
  }
+ static boolean supervisorNeeded(boolean destroying,boolean owned,boolean active,boolean foreground,boolean launchPending){
+  return !destroying&&!owned&&(active||(foreground&&launchPending));
+ }
  static boolean scheduledPauseDue(long deadline,long now,boolean safeToStop){return safeToStop&&deadline>0&&now>=deadline;}
  static boolean retryInvalidRead(int failures){return failures>0&&failures<=3;}
  static boolean possiblyStale(boolean generating,long busySince,long now){

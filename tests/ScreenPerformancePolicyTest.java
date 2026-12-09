@@ -62,6 +62,8 @@ public final class ScreenPerformancePolicyTest {
  static void ticker(){
   for(boolean d:BOOL)for(boolean o:BOOL)for(boolean s:BOOL)for(boolean a:BOOL)for(boolean e:BOOL)for(boolean b:BOOL)
    check(ViewHealth.localTickerNeeded(d,o,s,a,e,b)==(!d&&!o&&!s&&(a||e||b)));
+  for(boolean d:BOOL)for(boolean o:BOOL)for(boolean a:BOOL)for(boolean f:BOOL)for(boolean l:BOOL)
+   check(ViewHealth.supervisorNeeded(d,o,a,f,l)==(!d&&!o&&(a||(f&&l))));
  }
  public static void main(String[] args){polling();freshness();resources();memory();ticker();System.out.println("PASS: "+checks+" screen/resource policy assertions");}
 }
