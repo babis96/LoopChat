@@ -2,7 +2,7 @@ name: LoopChat 4.0 Workbench compile QA
 on:
   push:
     branches: [road-to-4.0]
-    paths: ['app/src/**', 'app/build.gradle', 'tests/**', '.github/workflows/workbench-alpha-qa.yml']
+    paths: ['app/src/**', 'app/build.gradle', 'tests/**', '.github/workflows/workbench-alpha-qa.yml', '.github/workflows/clean-upgrade-qa.yml']
 permissions:
   contents: read
 concurrency:
@@ -10,13 +10,31 @@ concurrency:
   cancel-in-progress: false
 jobs:
   compile:
-    if: github.repository == 'babis96/LoopChat'
+    if: github.repository == 'babis96/LoopChat' && github.event.repository.private == false
+    outputs:
+      upgrade: ${{ steps.upgrade_gate.outputs.requested }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Determine explicit installed-upgrade request
+        id: upgrade_gate
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          [[ "$BEFORE" =~ ^[0-9a-f]{40}$ && "$BEFORE" != 0000000000000000000000000000000000000000 ]]
+          git cat-file -e "$BEFORE^{commit}"
+          status=0
+          git diff --quiet "$BEFORE" "$GITHUB_SHA" -- .github/workflows/clean-upgrade-qa.yml || status=$?
+          case "$status" in
+            0) echo 'requested=false' >> "$GITHUB_OUTPUT";;
+            1) echo 'requested=true' >> "$GITHUB_OUTPUT";;
+            *) exit "$status";;
+          esac
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
@@ -54,9 +72,22 @@ jobs:
           node app/src/androidTest/assets/endurance-ledger.js
           node tests/endurance-contract.test.js
           node tests/endurance-smoke-log.js --self-test
+          node tests/endurance-progress.js --self-test
+          node tests/endurance-repeat-fixture.js
+          node tests/endurance-repeat-assets.js
+          node tests/endurance-repeat-log.js --self-test
+          node tests/endurance-repeat-plan.js --self-test
+          node tests/endurance-repeat-summary.test.js
+          node tests/endurance-repeat-registry.js --self-test
+          node tests/endurance-repeat-archive-check.js --self-test
+          bash -n tests/run-endurance-repeat-ci.sh tests/prepare-clean-upgrade.sh tests/clean-upgrade.sh tests/run-clean-upgrade-ci.sh
           python3 tests/manifest-entrypoints.py app/src/main/AndroidManifest.xml --retired
           node --check app/src/main/assets/probe.js
           for test in engine send detection reliability dynamic; do node "tests/$test.test.js"; done
       - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Unsigned release source compilation (no APK)
         run: gradle --no-daemon :app:compileReleaseJavaWithJavac
+  installed-upgrade:
+    needs: compile
+    if: needs.compile.outputs.upgrade == 'true'
+    uses: ./.github/workflows/clean-upgrade-qa.yml

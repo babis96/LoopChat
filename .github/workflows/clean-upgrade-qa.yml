@@ -1,11 +1,6 @@
 name: LoopChat Clean Edition installed upgrade QA
 on:
-  push:
-    branches: [road-to-4.0]
-    paths: ['.github/workflows/clean-upgrade-qa.yml']
-concurrency:
-  group: loopchat-finalization-serial-${{ github.ref }}
-  cancel-in-progress: false
+  workflow_call:
 permissions:
   contents: read
 jobs:
