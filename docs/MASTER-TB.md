@@ -469,3 +469,7 @@ Run 48220446690 job 148018961950 at 3185b1d6399ed417f69988d167b3aa8f017bff8f pas
 
 ## Finalization — installed release variant upgrade PASS
 Run 48220446690 job 148019722966 at 3185b1d6399ed417f69988d167b3aa8f017bff8f passed exact distributed source baseline 2c67f4420d36451edab3aa82c24d66a929c4bc80, disposable signer upgrade 63 -> 64, four ordered token-bound Android receipts, paused first launch and data preservation. Actual host verifier passed; independently checked eleven provenance and receipt conditions directly from GitHub logs. Evidence: docs/finalization-upgrade-48220446690-148019722966.json. No permanent signing, real personal data or physical device certificate.
+
+
+## Finalization — owned lifecycle PASS
+Run 48220446690 job 148021449637 at 3185b1d6399ed417f69988d167b3aa8f017bff8f passed actual isolated Android instrumentation in 49.308s. All five ordered native receipts share PID 2749; the existing lifecycleLog verifier reproduced the exact CI summary from raw logs. Includes corrupt project policy rejection, isolated startup, service recreation, screen/network/background behavior and UI lifecycle/stop. Evidence: docs/finalization-lifecycle-48220446690-148021449637.json. This is offline fixture evidence, not continuous endurance or personal-device certification. Corrected foreground 60m job 148023169534 is active; remaining profiles and permanent-signer device acceptance remain mandatory.

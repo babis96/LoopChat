@@ -1,0 +1,17 @@
+{
+  "workflowRun": 48220446690,
+  "job": 148021449637,
+  "commit": "3185b1d6399ed417f69988d167b3aa8f017bff8f",
+  "conclusion": "success",
+  "instrumentation": "Time: 49.308\nOK (1 test)",
+  "nativeLog": "12-09 03:31:48.604  2749  2749 I LoopChatQA: OWNED_PROJECT_POLICY_CORRUPTION_PASS\n12-09 03:31:49.687  2749  2985 I LoopChatQA: RECOVERY_STARTUP_ISOLATED_PASS\n12-09 03:32:31.593  2749  2985 I LoopChatQA: PRODUCTION_SERVICE_CORE_RECREATION_PASS\n12-09 03:32:31.594  2749  2985 I LoopChatQA: PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS\n12-09 03:32:31.594  2749  2985 I LoopChatQA: OWNED_UI_LIFECYCLE_AND_STOP_PASS",
+  "summary": {
+    "mode": "owned-ui-lifecycle",
+    "receipts": 5,
+    "pid": 2749,
+    "instrumentationSeconds": 49.308,
+    "scope": "offline-fixture"
+  },
+  "continuousEnduranceCertified": false,
+  "physicalDeviceCertified": false
+}
