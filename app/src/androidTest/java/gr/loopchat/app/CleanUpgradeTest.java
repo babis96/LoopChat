@@ -50,7 +50,7 @@ public class CleanUpgradeTest {
     .put("allowManual",false).put("allowBackground",false).put("allowHandoff",false);
   all.put("loopchat_projects",values("current",PROJECT,"project:"+PROJECT,notes.toString(),
     "chatlinks:"+PROJECT,new JSONArray().put("/c/qa-upgrade-old").put(ROUTE).toString()));
-  all.put("MainActivity",values("loop_command_v2","Synthetic "+token,"resource_profile","NORMAL","classic_last_route",ROUTE,
+  all.put("MainActivity",values("loop_command_v2","Synthetic "+token,"resource_profile","ECONOMY","classic_last_route",ROUTE,
     "background_optin",false,"night_recovery_optin",true,"auto_rollover_optin",true,"retired_cleanup_optin",false,"dynamic_prompt_v1",true,"attach_project",false,"duration_minutes",30));
   JSONObject state=new JSONObject().put("phase","PAUSED").put("running",false).put("pending",false)
     .put("project",PROJECT).put("route",ROUTE).put("queueId",token);
@@ -138,7 +138,7 @@ public class CleanUpgradeTest {
      assertEquals("Synthetic "+token,a.command.getText().toString());
      assertTrue(a.dynamicPrompt.isChecked());assertTrue(a.autoRecover.isChecked());assertTrue(a.autoRollover.isChecked());
      assertFalse(a.background.isChecked());assertFalse(a.autoDeleteRetired.isChecked());assertFalse(a.attachProject.isChecked());
-     assertEquals(30,a.durationMinutes);assertFalse(a.pause.isEnabled());
+     assertEquals(ResourcePolicy.Profile.ECONOMY,a.resourceProfile);assertEquals(30,a.durationMinutes);assertFalse(a.pause.isEnabled());
     });
     if(i<2)android.os.SystemClock.sleep(3000);
    }

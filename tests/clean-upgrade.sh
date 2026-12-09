@@ -47,6 +47,11 @@ ov=$(code "$ob"); nv=$(code "$nb")
 (( 10#$nv > 10#$ov )) || die 'candidate version must be higher'
 oc=$(cert "$old"); nc=$(cert "$new"); tc=$(cert "$testapk")
 [[ "$oc" == "$nc" && "$oc" == "$tc" ]] || die 'signature mismatch'
+if [[ "$variant" == release ]]; then
+ [[ "$oc" != a2f8ac077cbfb48e0e30326e5df6f3b571126bc1199fcb2ed171f0844e99b296 ]] || die 'permanent signer forbidden in disposable fixture'
+ printf 'UPGRADE_SIGNERS %s %s %s\n' "$oc" "$nc" "$tc"
+ printf 'UPGRADE_VERSIONS %s %s\n' "$ov" "$nv"
+fi
 token=$(python3 -c 'import uuid; print(uuid.uuid4().hex)')
 install_checked(){
  local report

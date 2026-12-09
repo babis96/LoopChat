@@ -40,7 +40,7 @@ jobs:
           disable-animations: true
           script: bash tests/run-clean-upgrade-ci.sh "$RUNNER_TEMP/clean-upgrade-apks" release
       - name: Independently verify installed-upgrade evidence
-        run: python3 tests/upgrade-evidence.py --transcript clean-upgrade-qa.txt --logcat clean-upgrade-logcat.txt --require-release --require-launch
+        run: python3 tests/upgrade-evidence.py --transcript clean-upgrade-qa.txt --logcat clean-upgrade-logcat.txt --require-release --require-launch --expected-candidate "$GITHUB_SHA"
       - name: Remove disposable APKs
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/clean-upgrade-apks"
