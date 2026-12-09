@@ -226,7 +226,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   final boolean follow=foreground()&&ViewHealth.followDue(true,core.memoryGate.waiting(),lastFollowAt,now);if(follow)lastFollowAt=now;
   final String cleanupOld=cleanupCandidate();
   String cmd=core.receiptCommand.isEmpty()?core.sessionCommand:core.receiptCommand;
-  eval(engine+"\nvar snap=inspect("+JSONObject.quote(cmd)+",false),p=snap.p;p.nextPrompt=snap.nextPrompt();var activity=sampleActivity(snap,"+follow+"&&p.route==="+JSONObject.quote(core.sessionRoute)+");if(!activity.valid&&"+follow+"&&p.route==="+JSONObject.quote(core.sessionRoute)+")followLatest(snap);var r=("+(!cleanupOld.isEmpty())+"&&cleanupReady(p,"+JSONObject.quote(cleanupOld)+","+JSONObject.quote(core.sessionRoute)+"))?{state:"+core.state+",action:\"cleanup\",reason:\"Επιβεβαιωμένη συνέχεια — καθαρισμός παλιού chat\"}:decide("+core.state+",p,"+now+","+cfg+");r.noDraft=!p.draft&&p.ok&&!p.error&&!p.alertUnconfirmed;r.documentStamp=p.documentStamp;r.user=p.user;r.turn=p.turn;r.revision=p.revision;r.activity=activity;if(r.action==='send')r.nextPrompt=p.nextPrompt;return JSON.stringify(r);",raw->{
+  eval(engine+"\nvar snap=inspect("+JSONObject.quote(cmd)+",false),p=snap.p;p.nextPrompt=snap.nextPrompt();var activity=sampleActivity(snap,"+follow+"&&p.route==="+JSONObject.quote(core.sessionRoute)+");if(!activity.valid&&"+follow+"&&p.route==="+JSONObject.quote(core.sessionRoute)+")followLatest(snap);var r=("+(!cleanupOld.isEmpty()&&!core.state.optBoolean("streamGuard")&&core.state.optJSONObject("streamFailure")==null)+"&&cleanupReady(p,"+JSONObject.quote(cleanupOld)+","+JSONObject.quote(core.sessionRoute)+"))?{state:"+core.state+",action:\"cleanup\",reason:\"Επιβεβαιωμένη συνέχεια — καθαρισμός παλιού chat\"}:decide("+core.state+",p,"+now+","+cfg+");r.noDraft=!p.draft&&p.ok&&!p.error&&!p.alertUnconfirmed;r.documentStamp=p.documentStamp;r.user=p.user;r.turn=p.turn;r.revision=p.revision;r.activity=activity;if(r.action==='send')r.nextPrompt=p.nextPrompt;return JSON.stringify(r);",raw->{
    if(!canRun()||host!=expected||serial!=core.inspectSerial||core.runtime.phase()!=RuntimeState.Phase.INSPECT)return;
    move(RuntimeState.Phase.MONITOR);
    if(!ViewHealth.freshObservation(now,SystemClock.elapsedRealtime())){resetReadTimers();if(++staleReads>=4)recover();return;}
@@ -265,7 +265,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  }
  public void recover(){
   if(!core.settings.recover||!dynamicHandoffAllowed()||!projectRouteAllowed()||core.runtime.handoff()!=0||core.state.optBoolean("recoveryGuard")||!core.nightRecovery.reload(core.state.optInt("count"),NightRecovery.STALE_MS,SystemClock.elapsedRealtime())){stop("Δεν επιβεβαιώθηκε ασφαλής ανάκτηση");return;}
-  if(!prepareRecovery("NIGHT_TIMEOUT_RELOAD"))return;host.view().reload();
+  if(!prepareRecovery(core.state.optBoolean("streamGuard")?"STREAM_READ_ONLY_RELOAD":"NIGHT_TIMEOUT_RELOAD"))return;host.view().reload();
  }
  boolean prepareRecovery(String event){
   core.inspectSerial++;core.runtime.reset();move(RuntimeState.Phase.MONITOR);invalidateActivity();observedNoDraft=false;inspectionRetries=0;

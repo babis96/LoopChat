@@ -2,6 +2,36 @@ function unsubmittedReservation(s){
  if(!s||s.queueId||s.queueInitialSubmission||s.operationStage!=="PREPARED"||s.count!==(s.confirmed||0)+1)return null;
  return {...s,count:s.confirmed||0,pending:false,waitingNew:false,operationStage:"NOT_SUBMITTED",stableSince:0,unknownSince:0,staleSince:0,staleHandoffAt:0,receiptCandidateAt:0,sentPromptDigest:"",phase:"VALIDATING"};
 }
+// A response stream interruption is not permission to submit or regenerate.
+// With a verified receipt and explicit recovery authorization, request at most
+// one existing read-only reload. Otherwise preserve the session for manual Retry.
+function streamFailureDecision(s,p,now,cfg,out){
+ const manual="Σφάλμα ροής απάντησης — έλεγξε τις εκτελεσμένες ενέργειες και πάτησε Retry αν χρειάζεται";
+ const pause=()=>out({...s,running:false,stableSince:0},"none",manual);
+ const stableId=x=>typeof x==="string"&&x.length>0&&!x.startsWith("mounted:");
+ const f=s.streamFailure;
+ const count=s.count;
+ const initial=count===0&&(s.confirmed||0)===0&&!s.pending&&!s.waitingNew&&!s.operationStage;
+ const acked=Number.isSafeInteger(count)&&count>0&&s.confirmed===count&&s.lastConfirmedAttempt===count&&!s.pending&&s.waitingNew===true&&s.operationStage==="ACK_OBSERVED"&&p.latestUserMatches===true&&Number.isInteger(p.commandMatches)&&p.commandMatches>0&&p.turn!==s.sentTurn&&!!s.sentRevision&&p.revision!==s.sentRevision;
+ const clean=p.ok===true&&p.route===s.route&&!p.draft&&!p.alertUnconfirmed&&!p.conversationFull&&!s.queueId&&!s.queueInitial&&!s.queueInitialSubmission;
+ if(p.streamError===true){
+  if(!clean||p.error!==true||p.streamRetryReady!==true||p.busy||!p.documentReady||!p.documentStamp||!stableId(p.user)||!stableId(p.turn)||!p.revision||s.recoveryGuard||s.streamGuard||s.streamReloadAttempt===count||cfg.dynamic!==true||cfg.idleRollover!==true||cfg.timeoutRecovery!==true||(!initial&&!(acked&&p.documentStamp===s.sentDocument)))return pause();
+  const next={at:now,document:p.documentStamp,user:p.user,turn:p.turn,revision:p.revision,attempt:count};
+  if(!f)return out({...s,streamFailure:next,streamReadyAt:0,stableSince:0},"none","Σφάλμα ροής — επιβεβαίωση πριν από ασφαλή ανάγνωση");
+  if(f.attempt!==count||f.document!==next.document||f.user!==next.user||f.turn!==next.turn||f.revision!==next.revision||now<f.at||now-f.at>120000)return pause();
+  if(now-f.at<8000)return out({...s,stableSince:0},"none","Σφάλμα ροής — επιβεβαίωση πριν από ασφαλή ανάγνωση");
+  return out({...s,streamGuard:true,streamReloadAttempt:count,streamReadyAt:0,stableSince:0},"recover","Σφάλμα ροής — μία ασφαλής ανανέωση χωρίς επανάληψη αποστολής");
+ }
+ if(!f&&!s.streamGuard)return null;
+ if(!f||!clean||p.error||f.attempt!==count||now<f.at||now-f.at>120000||(s.streamGuard&&!s.recoveryGuard)||(!initial&&!acked))return pause();
+ const docReady=p.documentReady===true&&!!p.documentStamp&&(s.streamGuard?p.documentStamp!==f.document:p.documentStamp===f.document);
+ const terminal=p.marker==="TB_COMPLETE"||(p.marker==="TB_CONTINUE"&&typeof p.nextPrompt==="string"&&!!p.nextPrompt.trim()&&p.nextPrompt.length<=8000);
+ const proof=docReady&&!p.busy&&p.complete===true&&p.editor===true&&p.user===f.user&&p.turn===f.turn&&!!p.revision&&p.revision!==f.revision&&terminal&&p.structure?.lastRole==="assistant";
+ if(!proof)return out({...s,streamReadyAt:0,stableSince:0},"none","Ανάκτηση ροής — αναμονή ασφαλούς ολοκληρωμένης απάντησης");
+ if(!s.streamReadyAt||s.streamReadyDocument!==p.documentStamp||s.streamReadyRevision!==p.revision)return out({...s,streamReadyAt:now,streamReadyDocument:p.documentStamp,streamReadyRevision:p.revision,stableSince:0},"none","Ανάκτηση ροής — επιβεβαίωση νέας απάντησης");
+ if(now-s.streamReadyAt<8000)return out({...s,stableSince:0},"none","Ανάκτηση ροής — επιβεβαίωση νέας απάντησης");
+ return out({...s,streamFailure:null,streamGuard:false,streamReadyAt:0,recoveryGuard:false,projectRendererRecovery:false,initialRecovery:false,waitingNew:false,pending:false,stableSince:0},"none","Ανάκτηση ροής — επιβεβαιώθηκε ολοκληρωμένη απάντηση χωρίς επανάληψη");
+}
 function decide(s,p,now,cfg){
   const out=(state,action,reason)=>{
     let phase="VALIDATING";
@@ -9,7 +39,7 @@ function decide(s,p,now,cfg){
     else if(action==="rollover")phase="HANDOFF";
     else if(action==="recover")phase="RECOVERING";
     else if(action==="send")phase="SUBMITTING";
-    else if(p.alertUnconfirmed)phase="RECOVERING";
+    else if(p.alertUnconfirmed||p.streamError||state.streamFailure||state.streamGuard)phase="RECOVERING";
     else if(p.busy)phase="GENERATING";
     else if(state.pending)phase="ACK_PENDING";
     else if(state.waitingNew&&p.turn===state.sentTurn)phase="WAITING_NEW";
@@ -22,8 +52,10 @@ function decide(s,p,now,cfg){
   if(s.handoffAt&&(!p.conversationFull||p.busy||p.draft||p.error||p.alertUnconfirmed))s={...s,handoffAt:0};
   if(p.busy||p.draft||p.error||p.alertUnconfirmed||!p.complete||!p.documentReady||!p.documentStamp||p.marker==="TB_COMPLETE"||(p.marker==="TB_CONTINUE"&&typeof p.nextPrompt==="string"&&p.nextPrompt.trim()&&p.nextPrompt.length<=8000&&(p.editor||p.conversationFull)))s={...s,idleAt:0,handoffMode:""};
   if(s.fullHandoffReview&&!p.conversationFull)s={...s,fullHandoffReview:false};
-  if(p.error)return out({...s,running:false},"none","Παύση: επιβεβαιωμένο σφάλμα ιστοσελίδας");
+  if(p.error&&p.streamError!==true)return out({...s,running:false},"none","Παύση: επιβεβαιωμένο σφάλμα ιστοσελίδας");
   if(p.hidden&&cfg.allowHidden!==true)return out({...s,running:false},"none","Παύση: μη επιτρεπόμενη λειτουργία στο παρασκήνιο");
+  const stream=streamFailureDecision(s,p,now,cfg,out);if(stream)return stream;
+  if(p.error)return out({...s,running:false},"none","Παύση: επιβεβαιωμένο σφάλμα ιστοσελίδας");
   if(p.alertUnconfirmed){
     const alertSince=s.alertSince||now;
     if(now-alertSince>=30000)return out({...s,running:false},"none","Παύση: επίμονη μη αναγνωρίσιμη ειδοποίηση");
