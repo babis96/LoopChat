@@ -828,6 +828,7 @@ public class ScreenOffTest {
     scenario.recreate();scenario.onActivity(a->{activity=a;assertSame(driver.get(),a.ownedDriver);assertSame(view.get(),a.ownedDriver.host.view());});
     ServiceCoreDriver d=driver.get();
     waitFor("Same view attached",10000,()->d.hasBrowser()&&d.host.attached());
+    ui(()->{assertTrue(activity.ownedPause.isEnabled());assertFalse(activity.ownedReturn.isEnabled());if(android.os.Build.VERSION.SDK_INT>=29)assertTrue(activity.h.hasCallbacks(activity.ownedUiTicker));});
     // Real screen-off and network-loss observations on the same production driver, not fixture driver.
     PowerManager pm=activity.getSystemService(PowerManager.class);
     int[] reads={0};ui(()->reads[0]=d.fullReads+d.lightReads);
@@ -843,12 +844,16 @@ public class ScreenOffTest {
     waitFor("Network available again",45000,d::networkAvailable);
     shell("am start -W -a android.settings.SETTINGS");
     waitFor("Other app in foreground",15000,()->!activity.foreground);
+    ui(()->{if(android.os.Build.VERSION.SDK_INT>=29)assertFalse(activity.h.hasCallbacks(activity.ownedUiTicker));});
     assertTrue(pm.isInteractive());
     waitFor("One verified submission",100000,()->!d.active()&&d.core.state.optInt("confirmed")==1);
     AtomicReference<String> result=new AtomicReference<>();CountDownLatch latch=new CountDownLatch(1);
     ui(()->d.host.view().evaluateJavascript("window.qaSends",r->{result.set(r);latch.countDown();}));
     assertTrue(latch.await(15,TimeUnit.SECONDS));assertEquals("1",result.get());
     ui(()->{assertSame(view.get(),d.host.view());assertEquals(route,d.core.sessionRoute);assertEquals("COMPLETED",d.core.state.optString("phase"));assertFalse(d.journal.load().optBoolean("active"));assertEquals(d.core.sessionId,d.journal.load().optString("id"));});
+    shell("am start -W -n gr.loopchat.app/.MainActivity");
+    waitFor("Owned paused UI refreshed on return",15000,()->activity.foreground&&activity.ownedReturn.isEnabled()&&!activity.ownedPause.isEnabled());
+    ui(()->{if(android.os.Build.VERSION.SDK_INT>=29)assertFalse(activity.h.hasCallbacks(activity.ownedUiTicker));});
     android.util.Log.i("LoopChatQA","PRODUCTION_SERVICE_CORE_RECREATION_PASS");
     android.util.Log.i("LoopChatQA","PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS");
    }finally{shell("svc wifi enable");shell("svc data enable");shell("input keyevent 224");shell("wm dismiss-keyguard");shell("am start -n gr.loopchat.app/.MainActivity");ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}

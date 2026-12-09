@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
  boolean chat(){try{Uri u=Uri.parse(web.getUrl());return "https".equals(u.getScheme())&&"chatgpt.com".equals(u.getHost());}catch(Exception e){return false;}}
  boolean conversation(){return !ClassicBrowser.conversationRoute(web==null?null:web.getUrl()).isEmpty();}
  boolean allowed(String url){try{Uri u=Uri.parse(url);String host=u.getHost();return "https".equals(u.getScheme())&&host!=null&&(host.equals("chatgpt.com")||host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com")||host.equals("openai.com"));}catch(Exception e){return false;}}
- ServiceCoreDriver ownedDriver;FrameLayout ownedFrame;boolean ownedRebinding=false;String ownedNotice="";
+ ServiceCoreDriver ownedDriver;FrameLayout ownedFrame;boolean ownedRebinding=false;String ownedNotice="";Button ownedPause,ownedReturn;
  boolean startOwnedCore(){
   boolean debuggable=(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0;
   boolean fixtureOptIn=debuggable&&getPreferences(MODE_PRIVATE).getBoolean("qa_service_core",false);
@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
   TextView project=new TextView(this);project.setText(ownedDriver.core.sessionProject);WorkbenchUi.status(project);layout.addView(project);
   ownedFrame=new FrameLayout(this);layout.addView(ownedFrame,new LinearLayout.LayoutParams(-1,0,1));
   status=new TextView(this);WorkbenchUi.status(status);layout.addView(status);
-  LinearLayout buttons=row();btn("Παύση",buttons,()->ownedDriver.stop("Χειροκίνητη παύση"));btn("Επιστροφή",buttons,()->{if(ownedDriver.active())return;ownedRebinding=true;detachOwnedCore();recreate();});layout.addView(buttons);
+  LinearLayout buttons=row();ownedPause=btn("Παύση",buttons,()->{ownedDriver.stop("Χειροκίνητη παύση");refreshOwnedUi();});ownedReturn=btn("Επιστροφή",buttons,()->{if(ownedDriver.hasWork())return;ownedRebinding=true;detachOwnedCore();recreate();});layout.addView(buttons);
   setContentView(layout);ownedNotice="";refreshOwnedUi();restartOwnedUiTicker();
  }
  void refreshOwnedUi(){
@@ -98,6 +98,7 @@ public class MainActivity extends Activity {
   ServiceCoreDriver d=ownedDriver;
   if(d.hasBrowser()&&!d.host.attached())d.host.attach(ownedFrame,new FrameLayout.LayoutParams(-1,-1));
   String notice=d.notification();if(!notice.equals(ownedNotice)){ownedNotice=notice;status.setText(notice);}
+  boolean working=d.hasWork();if(ownedPause.isEnabled()!=working)ownedPause.setEnabled(working);if(ownedReturn.isEnabled()==working)ownedReturn.setEnabled(!working);
  }
  void restartOwnedUiTicker(){h.removeCallbacks(ownedUiTicker);if(foreground&&!destroying&&!ownedRebinding&&ownedDriver!=null)h.post(ownedUiTicker);}
  final Runnable ownedUiTicker=new Runnable(){public void run(){
