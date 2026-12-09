@@ -1,4 +1,4 @@
-name: LoopChat stream interruption read-only recovery QA
+name: LoopChat acknowledged stream interruption recovery QA
 on:
   push:
     branches: [road-to-4.0]
@@ -37,17 +37,18 @@ jobs:
       - run: node tests/endurance-repeat-archive-check.js --self-test
       - run: node tests/engine.test.js
       - run: node tests/detection.test.js
+      - run: node tests/stream-interruption-log.js --self-test
       - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Isolated message-stream interruption recovery on local fixture
+      - name: Isolated interruption after acknowledged local receipt
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash tests/run-stream-interruption-ci.sh
+          script: bash tests/run-stream-interruption-ack-ci.sh
