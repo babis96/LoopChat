@@ -461,3 +461,7 @@ Run 48206832039/job 147981282624 at 74b8f2d6373db49c27d742121f92fce7b2af8eb9: SU
 
 ## Finalization — failed foreground 60m evidence
 Run 48206832039 job 147989847552 at 74b8f2d6373db49c27d742121f92fce7b2af8eb9 failed independent verification despite successful instrumentation. 380 native samples, 13 confirmed local receipts, terminal COMPLETED. Twelve adjacent samples 96–141 ms apart had unchanged read counts; no counter rollback observed. Retain the complete failed native evidence separately; no certification or verifier threshold change. Fix release-boundary schedule to omit the extra fractional-wait sample, not the regular observations. New actual run required; two later jobs skipped.
+
+
+## Finalization — integrated candidate compile PASS
+Run 48220446690 job 148018961950 at 3185b1d6399ed417f69988d167b3aa8f017bff8f passed both debug/instrumentation assembly and release Java compilation. Independently checked checkout, job status and native compile output; 1555401 assertions reported by the 15 Java suites, plus separately listed Python/JS regressions. Selected evidence stored in docs/finalization-compile-48220446690-148018961950.json. Upgrade, lifecycle, remaining repeat profiles, full continuous gates and permanent signing remain separate. No runtime or Stable certification inferred.
