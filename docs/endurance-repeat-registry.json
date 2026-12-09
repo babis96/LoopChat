@@ -30,6 +30,13 @@
       "commit": "74b8f2d6373db49c27d742121f92fce7b2af8eb9",
       "mode": "screen-off-repeat-15m",
       "multiJob": true
+    },
+    {
+      "workflowRun": 48206832039,
+      "job": 147981282624,
+      "commit": "74b8f2d6373db49c27d742121f92fce7b2af8eb9",
+      "mode": "multitasking-repeat-15m",
+      "multiJob": true
     }
   ],
   "registry": {
@@ -259,9 +266,55 @@
         "totalReads": 215,
         "terminal": "COMPLETED",
         "limits": "Sampled offline fixture evidence, not continuous observation or live-device endurance."
+      },
+      {
+        "workflowRun": 48206832039,
+        "job": 147981282624,
+        "commit": "74b8f2d6373db49c27d742121f92fce7b2af8eb9",
+        "multiJob": true,
+        "mode": "multitasking-repeat-15m",
+        "elapsedMs": 906057,
+        "samples": 95,
+        "confirmed": 4,
+        "scope": "offline-fixture",
+        "pid": 3321,
+        "run": "64aa3302-9aed-45a8-941e-4514a25b31fb",
+        "session": "d5e074fc-7e10-4dd4-9ace-089bb133d035",
+        "activeReceipts": 4,
+        "intervals": [
+          {
+            "receipt": 1,
+            "earliestMs": 23051,
+            "latestMs": 31130,
+            "active": true
+          },
+          {
+            "receipt": 2,
+            "earliestMs": 308031,
+            "latestMs": 316038,
+            "active": true
+          },
+          {
+            "receipt": 3,
+            "earliestMs": 593027,
+            "latestMs": 601037,
+            "active": true
+          },
+          {
+            "receipt": 4,
+            "earliestMs": 878030,
+            "latestMs": 886040,
+            "active": true
+          }
+        ],
+        "maxGapMs": 293013,
+        "maxSampleGapMs": 10025,
+        "totalReads": 216,
+        "terminal": "COMPLETED",
+        "limits": "Sampled offline fixture evidence, not continuous observation or live-device endurance."
       }
     ],
-    "distinctProfiles": 5,
+    "distinctProfiles": 6,
     "scope": "independent offline pilots",
     "continuousEnduranceCertified": false
   }
