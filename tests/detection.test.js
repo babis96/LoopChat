@@ -210,7 +210,7 @@ console.log('handoff first-response regression PASS');
  const source=fs.readFileSync('app/src/main/assets/probe.js','utf8');
  const start=source.indexOf('function installActivityWatch('),end=source.indexOf('function sampleActivity(',start);
  assert.ok(start>=0&&end>start);
- const factory=new Function('window','conversationScroller','MutationObserver','ResizeObserver',source.slice(start,end)+'\nreturn installActivityWatch;');
+ const factory=new Function('window','conversationScroller','MutationObserver','ResizeObserver','location',source.slice(start,end)+'\nreturn installActivityWatch;');
  let cases=0;
  const ck=v=>{assert.ok(v);cases++;};
  function fixture(fail=''){
@@ -230,7 +230,7 @@ console.log('handoff first-response regression PASS');
    disconnect(){live.resize=0;calls.resize++;if(fail==='resize-disconnect')throw Error('disconnect');}
   }
   const w={},snapshot={p:{ok:true,busy:true,route:'/c/mock',documentStamp:'mock'},followTarget:anchor,stop,editor};
-  const install=factory(w,()=>root,Mutation,Resize);
+  const install=factory(w,()=>root,Mutation,Resize,{origin:'https://example.invalid'});
   return {w,snapshot,install,live,calls};
  }
  for(const failure of ['scroll','mutation-constructor','mutation-observe','resize-constructor','resize-root','resize-anchor']){
@@ -244,5 +244,14 @@ console.log('handoff first-response regression PASS');
   const once=JSON.stringify(f.calls);watch.dispose();ck(JSON.stringify(f.calls)===once);
  }
  const f=fixture();ck(!!f.install(f.snapshot));ck(f.install({...f.snapshot,p:{...f.snapshot.p,busy:false}})===null);ck(Object.values(f.live).every(x=>x===0));
+ // A stale sample must release resources immediately, not leave a dead watcher
+ // cached until a later full inspection. A disposed watcher must never be reused.
+ const stale=fixture(),old=stale.install(stale.snapshot);
+ ck(!!old);ck(!old.disposed);ck(old.sample(false).valid===false);ck(old.disposed);
+ ck(stale.w.__loopchatActivity===null);ck(Object.values(stale.live).every(x=>x===0));
+ const next=stale.install(stale.snapshot);ck(!!next&&next!==old&&!next.disposed);
+ next.dispose();const again=stale.install(stale.snapshot);ck(!!again&&again!==next&&!again.disposed);
+ ck(stale.live.scroll===1&&stale.live.mutation===1&&stale.live.resize===2);
+ again.dispose();ck(Object.values(stale.live).every(x=>x===0));
  console.log(cases+' watcher lifecycle assertions PASS');
 }

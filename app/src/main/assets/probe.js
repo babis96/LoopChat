@@ -458,7 +458,7 @@ function installActivityWatch(snapshot){
  const root=conversationScroller(anchor);
  const old=window.__loopchatActivity;
  if(!p.ok||!p.busy||p.draft||p.error||p.alertUnconfirmed){old?.dispose?.();window.__loopchatActivity=null;return null;}
- if(old&&old.root===root&&old.anchor===anchor&&old.stop===stop&&old.editor===editor&&old.route===p.route&&old.stamp===p.documentStamp&&root?.isConnected)return old;
+ if(old&&!old.disposed&&old.root===root&&old.anchor===anchor&&old.stop===stop&&old.editor===editor&&old.route===p.route&&old.stamp===p.documentStamp&&root?.isConnected)return old;
  old?.dispose?.();
  window.__loopchatActivity=null;
  if(!p.ok||!p.busy||!root||!anchor||!stop||!editor||!root.isConnected||!anchor.isConnected||!root.contains(anchor)||typeof MutationObserver==="undefined")return null;
@@ -485,13 +485,15 @@ function installActivityWatch(snapshot){
   observer.observe(root,{childList:true,subtree:true,characterData:true});
   if(typeof ResizeObserver!=="undefined"){ro=new ResizeObserver(entries=>{resize++;for(const entry of entries){if(entry.target!==anchor)continue;const h=entry.contentRect.height;if(anchorHeight!==null&&h>anchorHeight+1)dirty=true;anchorHeight=h;}});ro.observe(root);ro.observe(anchor);}
  }catch(_){dispose();return null;}
+ const invalidate=()=>{dispose();if(window.__loopchatActivity===watch)window.__loopchatActivity=null;return {valid:false};};
  const sample=follow=>{
-  if(disposed)return {valid:false};
-  if(location.origin!=="https://chatgpt.com"||canonicalPagePath(location.pathname)!==route||String(window.performance?.timeOrigin||"")!==stamp||!root.isConnected||!anchor.isConnected||!stop.isConnected||!editor.isConnected||!root.contains(anchor))return {valid:false};
+  if(disposed)return invalidate();
+  try{
+  if(location.origin!=="https://chatgpt.com"||canonicalPagePath(location.pathname)!==route||String(window.performance?.timeOrigin||"")!==stamp||!root.isConnected||!anchor.isConnected||!stop.isConnected||!editor.isConnected||!root.contains(anchor))return invalidate();
   const label=(stop.getAttribute("aria-label")||"")+" "+(stop.getAttribute("title")||"");
   const busy=(stop.getAttribute("data-testid")==="stop-button"||/stop generating|stop response|stop streaming|stop answering|^stop\s*$|διακοπή|interrompi/i.test(label.trim()))&&stop.getClientRects().length>0&&getComputedStyle(stop).visibility!=="hidden";
   // A changed control, alert, or draft immediately returns to the authoritative full probe.
-  if(!busy||document.querySelector('[role="alert"],[data-testid*="error" i]')||editorText(editor))return {valid:false};
+  if(!busy||document.querySelector('[role="alert"],[data-testid*="error" i]')||editorText(editor))return invalidate();
   records(observer.takeRecords());if(dirty){content++;dirty=false;}
   const height=root.scrollHeight,top=root.scrollTop;
   trackScroll();
@@ -499,8 +501,9 @@ function installActivityWatch(snapshot){
   // Store post-follow geometry, so our own scroll cannot masquerade as new progress.
   lastTop=root.scrollTop;
   return {valid:true,key,route,documentStamp:stamp,content,scroll,height,resize,busy:true};
+  }catch(_){return invalidate();}
  };
- const watch={root,anchor,stop,editor,route,stamp,sample,dispose};
+ const watch={root,anchor,stop,editor,route,stamp,sample,dispose,get disposed(){return disposed;}};
  window.__loopchatActivity=watch;return watch;
 }
 function sampleActivity(snapshot,follow){
