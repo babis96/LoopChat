@@ -26,11 +26,7 @@ source_evidence(){
 metadata=$(source_evidence)
 [[ "$(adb -s "$serial" get-state | tr -d '\r')" == device ]]
 installed=$(adb -s "$serial" shell pm list packages | tr -d '\r')
-if grep -Eq '^package:gr\.loopchat\.app(\.test)? "$serial" "$fixtures/baseline.apk" "$fixtures/candidate.apk" "$fixtures/candidate-test.apk" "$variant"; } 2>&1 | tee clean-upgrade-qa.txt || status=$?
-adb -s "$serial" logcat -d -v threadtime -s LoopChatQA:I > clean-upgrade-logcat.txt
-cat clean-upgrade-logcat.txt
-exit "$status"
- <<<"$installed"; then
+if grep -Eq '^package:gr\.loopchat\.app(\.test)?$' <<<"$installed"; then
  echo 'FAIL: expected fresh emulator before changing radios or log buffers' >&2
  exit 1
 fi
