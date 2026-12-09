@@ -12,6 +12,13 @@ public final class ProjectLinksTest {
   invalidHistory(Arrays.asList("/c/new","/c/new"),new HashSet<>());
   for(String bad:new String[]{"","/","/share/a","/c/aaa/","/c/encoded%20","https://chatgpt.com/c/abc",null})invalidHistory(Arrays.asList(bad),new HashSet<>());
   invalidHistory(Collections.nCopies(101,"/c/x"),new HashSet<>());
+  Map<String,List<String>> registry=new HashMap<>();
+  registry.put("A",Arrays.asList("/c/old","/c/current"));
+  check(ProjectLinks.bound(registry,"A","/c/current",false));check(ProjectLinks.bound(registry,"A","/c/current",true));
+  check(!ProjectLinks.bound(registry,"A","/c/old",false));check(!ProjectLinks.bound(registry,"B","/c/current",false));
+  check(!ProjectLinks.bound(registry,"A","/c/current/",false));check(!ProjectLinks.bound(registry,"A","",false));
+  List<String> full=new ArrayList<>();for(int i=0;i<100;i++)full.add("/c/full"+i);registry.put("B",full);
+  check(ProjectLinks.bound(registry,"B","/c/full99",false));check(!ProjectLinks.bound(registry,"B","/c/full99",true));
   ProjectLinks.validateHistory(Collections.emptyList(),seen);check(seen.size()==10000);
  }
  public static void main(String[] args){

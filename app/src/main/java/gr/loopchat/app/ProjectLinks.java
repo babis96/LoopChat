@@ -11,6 +11,11 @@ final class ProjectLinks {
   for(String route:history)if(ClassicBrowser.reopenUrl(route).isEmpty()||!seen.add(route))throw new IllegalStateException("Μη έγκυρο ή διπλό ιστορικό");
  }
  static String active(List<String> history){return history.isEmpty()?"":history.get(history.size()-1);}
+ static boolean bound(Map<String,List<String>> all,String name,String route,boolean needsCapacity){
+  if(ClassicBrowser.reopenUrl(route).isEmpty())return false;
+  List<String> history=all.get(name);
+  return history!=null&&route.equals(active(history))&&(!needsCapacity||history.size()<MAX_HISTORY);
+ }
  static String owner(Map<String,List<String>> all,String route){
   if(route.isEmpty())return "";
   for(Map.Entry<String,List<String>> e:all.entrySet())if(e.getValue().contains(route))return e.getKey();

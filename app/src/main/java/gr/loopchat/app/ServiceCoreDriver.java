@@ -45,10 +45,11 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  public boolean busyElsewhere(){return LoopService.busyElsewhere(this);}
  public boolean pendingProject(){return false;}
  public boolean projectRouteAllowed(){return projectBound()&&core.sessionRoute.equals(route());}
- boolean projectBound(){
-  try{return core.sessionProject.equals(ProjectNotes.current(app))&&ClassicBrowser.sameConversation(ProjectNotes.linkedUrl(app,core.sessionProject),ClassicBrowser.reopenUrl(core.sessionRoute))&&ProjectNotes.policy(app).fingerprint().equals(core.settings.policy.fingerprint());}catch(RuntimeException e){return false;}
+ boolean projectBound(){return projectBound(false);}
+ boolean projectBound(boolean needsCapacity){
+  try{return core.sessionProject.equals(ProjectNotes.current(app))&&ProjectNotes.policy(app).fingerprint().equals(core.settings.policy.fingerprint())&&ProjectLinks.bound(ProjectNotes.links(app),core.sessionProject,core.sessionRoute,needsCapacity);}catch(RuntimeException e){return false;}
  }
- public boolean dynamicHandoffAllowed(){try{return projectBound()&&core.settings.policy.rollover(core.settings.rollover)&&ProjectNotes.links(app).getOrDefault(core.sessionProject,java.util.Collections.emptyList()).size()<ProjectLinks.MAX_HISTORY;}catch(RuntimeException e){return false;}}
+ public boolean dynamicHandoffAllowed(){return core.settings.policy.rollover(core.settings.rollover)&&projectBound(true);}
  public boolean freshRolloverTarget(String route){try{return ProjectLinks.freshHandoffTarget(ProjectNotes.links(app),route,core.handoff.rolloverOldRoute);}catch(RuntimeException e){return false;}}
  public boolean commitLink(String project,String previous,String next){return projectBound()&&ProjectNotes.recordClassicTransition(app,project,previous,next);}
  public void rememberCommittedRoute(String route){if(!ClassicBrowser.reopenUrl(route).isEmpty())app.getSharedPreferences("MainActivity",Context.MODE_PRIVATE).edit().putString("classic_last_route",route).commit();}

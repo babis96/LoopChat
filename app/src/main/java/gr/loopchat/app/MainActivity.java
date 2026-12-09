@@ -1065,7 +1065,7 @@ public class MainActivity extends Activity {
  }
  boolean dynamicHandoffAllowed(){
   if(!sessionDynamic||batchActive()||core.state.has("queueId"))return false;
-  try{return core.sessionProject.equals(ProjectNotes.current(this))&&ClassicBrowser.sameConversation(ProjectNotes.linkedUrl(this,core.sessionProject),"https://chatgpt.com"+core.sessionRoute)&&ProjectNotes.policy(this).fingerprint().equals(sessionPolicy.fingerprint())&&ProjectNotes.links(this).getOrDefault(core.sessionProject,java.util.Collections.emptyList()).size()<ProjectLinks.MAX_HISTORY;}
+  try{return core.sessionProject.equals(ProjectNotes.current(this))&&ProjectNotes.policy(this).fingerprint().equals(sessionPolicy.fingerprint())&&ProjectLinks.bound(ProjectNotes.links(this),core.sessionProject,core.sessionRoute,true);}
   catch(RuntimeException e){return false;}
  }
  boolean manualHandoffAllowed(String name,String route){
