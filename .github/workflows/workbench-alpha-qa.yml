@@ -37,7 +37,7 @@ jobs:
             *) exit "$status";;
           esac
           status=0
-          git diff --quiet "$BEFORE" "$GITHUB_SHA" -- app/src/main/java/gr/loopchat/app/MainActivity.java app/src/main/java/gr/loopchat/app/ServiceCoreDriver.java app/src/main/assets/probe.js || status=$?
+          git diff --quiet "$BEFORE" "$GITHUB_SHA" -- app/src/main/java/gr/loopchat/app/MainActivity.java app/src/main/java/gr/loopchat/app/ServiceCoreDriver.java app/src/main/java/gr/loopchat/app/ProjectLinks.java app/src/main/java/gr/loopchat/app/ProjectNotes.java app/src/main/java/gr/loopchat/app/ProjectPolicy.java app/src/main/java/gr/loopchat/app/ViewHealth.java app/src/main/java/gr/loopchat/app/CoreSendController.java app/src/main/assets/probe.js || status=$?
           case "$status" in
             0) echo 'lifecycle=false' >> "$GITHUB_OUTPUT";;
             1) echo 'lifecycle=true' >> "$GITHUB_OUTPUT";;

@@ -822,6 +822,20 @@ public class ScreenOffTest {
    try{
     ui(()->{activity.stop("Fixture");assertTrue(activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
      assertTrue(ProjectNotes.createLinkedClassic(activity,name,url));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
+     // Only the newly created synthetic project is touched, while startup remains offline.
+     String key="project:"+name,original=projects.getString(key,"{}");
+     assertEquals("1111",ProjectNotes.policy(activity).fingerprint());
+     try{
+      for(String malformed:new String[]{"{invalid","{\"allowAuto\":null}","{\"allowManual\":1}","{\"allowHandoff\":\"false\"}","{\"allowBackground\":[]}"}){
+       assertTrue(projects.edit().putString(key,malformed).commit());
+       assertEquals("0000",ProjectNotes.policy(activity).fingerprint());
+      }
+      assertTrue(projects.edit().putString(key,"{\"allowAuto\":false}").commit());
+      assertEquals("0111",ProjectNotes.policy(activity).fingerprint());
+     }finally{assertTrue(projects.edit().putString(key,original).commit());}
+     assertEquals("1111",ProjectNotes.policy(activity).fingerprint());
+     assertEquals(original,projects.getString(key,""));
+     android.util.Log.i("LoopChatQA","OWNED_PROJECT_POLICY_CORRUPTION_PASS");
      activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.autoRecover.setChecked(true);activity.autoRollover.setChecked(true);activity.autoDeleteRetired.setChecked(false);activity.durationMinutes=0;
      prefs.edit().putBoolean("qa_service_core",true).commit();installSupervisorFixture(url,busyPage);
     });

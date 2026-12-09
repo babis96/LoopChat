@@ -55,7 +55,7 @@ cat "$work/logcat.txt"
 if [[ "$mode" == owned-ui-lifecycle ]]; then
  [[ $(grep -Ec '^OK \(1 tests?\)$' "$work/instrumentation.txt") == 1 ]]
  if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|Process crashed' "$work/instrumentation.txt"; then exit 1; fi
- for required in RECOVERY_STARTUP_ISOLATED_PASS PRODUCTION_SERVICE_CORE_RECREATION_PASS PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS OWNED_UI_LIFECYCLE_AND_STOP_PASS; do
+ for required in OWNED_PROJECT_POLICY_CORRUPTION_PASS RECOVERY_STARTUP_ISOLATED_PASS PRODUCTION_SERVICE_CORE_RECREATION_PASS PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS OWNED_UI_LIFECYCLE_AND_STOP_PASS; do
   [[ $(grep -Ec "^ *[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ I LoopChatQA: $required[[:space:]]*$" "$work/logcat.txt") == 1 ]]
  done
  echo 'PASS: isolated owned UI lifecycle and stop'
