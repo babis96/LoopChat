@@ -11,6 +11,12 @@
       "job": 147910837245,
       "commit": "462058bc625ba1969ab5e0e1b54b0d59f690ffca",
       "mode": "screen-off-repeat-pilot"
+    },
+    {
+      "workflowRun": 48190818026,
+      "job": 147917836486,
+      "commit": "b3066fdd26a53d09913f600a8a6d694e09cab5bd",
+      "mode": "multitasking-repeat-pilot"
     }
   ],
   "registry": {
@@ -104,9 +110,54 @@
         "totalReads": 53,
         "terminal": "COMPLETED",
         "limits": "Sampled offline fixture evidence, not continuous observation or live-device endurance."
+      },
+      {
+        "workflowRun": 48190818026,
+        "job": 147917836486,
+        "commit": "b3066fdd26a53d09913f600a8a6d694e09cab5bd",
+        "mode": "multitasking-repeat-pilot",
+        "elapsedMs": 186124,
+        "samples": 23,
+        "confirmed": 4,
+        "scope": "offline-fixture",
+        "pid": 3221,
+        "run": "96f86733-4b16-4aa0-9d57-9977e650bde1",
+        "session": "ab93fcdf-6f86-41ad-afb0-b4d7b3994bbe",
+        "activeReceipts": 4,
+        "intervals": [
+          {
+            "receipt": 1,
+            "earliestMs": 23104,
+            "latestMs": 31186,
+            "active": true
+          },
+          {
+            "receipt": 2,
+            "earliestMs": 68110,
+            "latestMs": 76127,
+            "active": true
+          },
+          {
+            "receipt": 3,
+            "earliestMs": 113087,
+            "latestMs": 121099,
+            "active": true
+          },
+          {
+            "receipt": 4,
+            "earliestMs": 158084,
+            "latestMs": 166098,
+            "active": true
+          }
+        ],
+        "maxGapMs": 53023,
+        "maxSampleGapMs": 10107,
+        "totalReads": 52,
+        "terminal": "COMPLETED",
+        "limits": "Sampled offline fixture evidence, not continuous observation or live-device endurance."
       }
     ],
-    "distinctProfiles": 2,
+    "distinctProfiles": 3,
     "scope": "independent offline pilots",
     "continuousEnduranceCertified": false
   }
