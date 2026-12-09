@@ -31,6 +31,9 @@ final class ViewHealth {
  static boolean transientHttpError(int code){return code==502||code==503||code==504;}
  static boolean readWatchdog(long since,long now){return age(since,now)>=45000L;}
  static boolean clickWaitExpired(long deadline,long now){return now>=deadline;}
+ static boolean localTickerNeeded(boolean destroying,boolean owned,boolean service,boolean active,boolean evaluating,boolean batch){
+  return !destroying&&!owned&&!service&&(active||evaluating||batch);
+ }
  static boolean scheduledPauseDue(long deadline,long now,boolean safeToStop){return safeToStop&&deadline>0&&now>=deadline;}
  static boolean retryInvalidRead(int failures){return failures>0&&failures<=3;}
  static boolean possiblyStale(boolean generating,long busySince,long now){
