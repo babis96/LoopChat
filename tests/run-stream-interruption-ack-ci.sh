@@ -48,3 +48,5 @@ grep -Eq '^OK \(1 test\)' "$work/instrumentation.txt"
 for marker in RECOVERY_STARTUP_ISOLATED_PASS STREAM_ALERT_CLASSIFIED_PASS STREAM_ACK_READ_ONLY_NO_RETRY_NO_RESEND_PASS; do
  [[ "$(grep -Ec " I LoopChatQA: ${marker}[[:space:]]*$" "$work/logcat.txt")" == 1 ]]
 done
+
+node tests/stream-interruption-log.js "$work/instrumentation.txt" "$work/logcat.txt" ack
