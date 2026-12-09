@@ -4,13 +4,13 @@ import argparse
 import re
 from pathlib import Path
 
-RECEIPT = re.compile(r'^\s*\d\d-\d\d\s+\d\d:\d\d:\d\d\.\d+\s+\d+\s+\d+\s+I\s+LoopChatQA:\s+(CLEAN_UPGRADE_SEED_PASS|CLEAN_UPGRADE_DATA_PRESERVED_PASS) ([a-f0-9]{32})\s*$')
+RECEIPT = re.compile(r'^\s*\d\d-\d\d\s+\d\d:\d\d:\d\d\.\d+\s+\d+\s+\d+\s+I\s+LoopChatQA:\s+(CLEAN_UPGRADE_SEED_PASS|CLEAN_UPGRADE_DATA_PRESERVED_PASS|CLEAN_UPGRADE_RELEASE_VARIANT_PASS) ([a-f0-9]{32})\s*$')
 SUMMARY = re.compile(r'^OK \((\d+) tests?\)$')
 FINAL = re.compile(r'^PASS: installed upgrade (\d+) -> (\d+); both token-bound Android fixture receipts$')
 FAILURE = re.compile(r'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|INSTRUMENTATION_ABORTED|^FAIL:', re.M)
 
 
-def verify(transcript, logcat):
+def verify(transcript, logcat, require_release=False):
     if FAILURE.search(transcript):
         raise ValueError('failure in host transcript')
     events = []
@@ -28,9 +28,12 @@ def verify(transcript, logcat):
     if len(versions) != 1 or not 1 <= versions[0][0] < versions[0][1] <= 2100000000:
         raise ValueError('invalid version transition')
     receipts = [m.groups() for line in logcat.splitlines() if (m := RECEIPT.fullmatch(line))]
-    if [m[0] for m in receipts] != ['CLEAN_UPGRADE_SEED_PASS', 'CLEAN_UPGRADE_DATA_PRESERVED_PASS']:
+    expected = ['CLEAN_UPGRADE_SEED_PASS', 'CLEAN_UPGRADE_DATA_PRESERVED_PASS']
+    if require_release:
+        expected.insert(1, 'CLEAN_UPGRADE_RELEASE_VARIANT_PASS')
+    if [m[0] for m in receipts] != expected:
         raise ValueError('missing, duplicate or out-of-order Android receipts')
-    if receipts[0][1] != receipts[1][1]:
+    if len({m[1] for m in receipts}) != 1:
         raise ValueError('different fixture tokens')
     return versions[0]
 
@@ -69,7 +72,20 @@ def self_test():
         except ValueError:
             continue
         raise AssertionError(f'negative case {i} accepted')
-    print(f'PASS: 2 positive and {len(bad)} negative synthetic evidence cases')
+    release = p + 'CLEAN_UPGRADE_RELEASE_VARIANT_PASS ' + token
+    release_log = seed + '\n' + release + '\n' + done + '\n'
+    assert verify(t, release_log, True) == (63, 64)
+    release_bad = [(log, True), (release_log, False),
+                   (seed + '\n' + done + '\n' + release, True),
+                   (seed + '\n' + release.replace(token, 'b' * 32) + '\n' + done, True),
+                   (seed + '\n' + release + '\n' + release + '\n' + done, True)]
+    for raw, required in release_bad:
+        try:
+            verify(t, raw, required)
+        except ValueError:
+            continue
+        raise AssertionError('invalid release evidence accepted')
+    print(f'PASS: 3 positive and {len(bad)+len(release_bad)} negative synthetic evidence cases')
 
 
 if __name__ == '__main__':
@@ -77,11 +93,12 @@ if __name__ == '__main__':
     parser.add_argument('--self-test', action='store_true')
     parser.add_argument('--transcript', type=Path)
     parser.add_argument('--logcat', type=Path)
+    parser.add_argument('--require-release', action='store_true')
     args = parser.parse_args()
     if args.self_test:
         self_test()
     else:
         if not (args.transcript and args.logcat):
             parser.error('both raw evidence files are required')
-        old, new = verify(args.transcript.read_text(), args.logcat.read_text())
-        print(f'PASS: upgrade {old} -> {new}, two token-matched Android receipts')
+        old, new = verify(args.transcript.read_text(), args.logcat.read_text(), args.require_release)
+        print(f'PASS: upgrade {old} -> {new}, '+('three token-matched Android receipts including release variant' if args.require_release else 'two token-matched Android receipts'))

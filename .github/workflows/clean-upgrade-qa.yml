@@ -9,7 +9,7 @@ jobs:
   installed-upgrade:
     if: github.repository == 'babis96/LoopChat' && github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -27,7 +27,7 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
       - name: Build disposable fixtures
-        run: bash tests/prepare-clean-upgrade.sh "$GITHUB_SHA" "$RUNNER_TEMP/clean-upgrade-apks" 2c67f4420d36451edab3aa82c24d66a929c4bc80
+        run: bash tests/prepare-clean-upgrade.sh "$GITHUB_SHA" "$RUNNER_TEMP/clean-upgrade-apks" 2c67f4420d36451edab3aa82c24d66a929c4bc80 release
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -40,9 +40,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash tests/run-clean-upgrade-ci.sh "$RUNNER_TEMP/clean-upgrade-apks"
+          script: bash tests/run-clean-upgrade-ci.sh "$RUNNER_TEMP/clean-upgrade-apks" release
       - name: Independently verify installed-upgrade evidence
-        run: python3 tests/upgrade-evidence.py --transcript clean-upgrade-qa.txt --logcat clean-upgrade-logcat.txt
+        run: python3 tests/upgrade-evidence.py --transcript clean-upgrade-qa.txt --logcat clean-upgrade-logcat.txt --require-release
       - name: Remove disposable APKs
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/clean-upgrade-apks"

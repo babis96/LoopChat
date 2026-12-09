@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Dedicated offline emulator only; three already-built disposable debug APKs.
+# Dedicated offline emulator only; three already-built disposable signed APKs.
 set -euo pipefail
 export LC_ALL=C
 die(){ printf '%s\n' "FAIL: $*" >&2; exit 1; }
-[[ $# == 4 ]] || die 'usage: clean-upgrade.sh emulator-SERIAL baseline.apk candidate.apk candidate-test.apk'
+[[ $# == 4 || $# == 5 ]] || die 'usage: clean-upgrade.sh emulator-SERIAL baseline.apk candidate.apk candidate-test.apk [debug|release]'
 serial=$1
 old=$2
 new=$3
 testapk=$4
+variant=${5:-debug}
+[[ "$variant" == debug || "$variant" == release ]] || die 'invalid candidate variant'
 [[ "$serial" =~ ^emulator-[0-9]+$ ]] || die 'emulator serial required'
 : "${ANDROID_HOME:?Android SDK required}"
 aapt="${ANDROID_HOME}/build-tools/34.0.0/aapt"
@@ -37,6 +39,9 @@ cert(){
 }
 ob=$(badging "$old"); nb=$(badging "$new"); tb=$(badging "$testapk")
 [[ "$(pkg "$ob")" == "$package" && "$(pkg "$nb")" == "$package" && "$(pkg "$tb")" == "$testpackage" ]] || die 'package mismatch'
+if [[ "$variant" == release ]]; then
+ if grep -Eq '^application-debuggable([[:space:]]|$)' <<<"$nb"; then die 'release candidate debuggable'; fi
+fi
 ov=$(code "$ob"); nv=$(code "$nb")
 [[ "$ov" =~ ^[0-9]+$ && "$nv" =~ ^[0-9]+$ ]] || die 'missing version code'
 (( 10#$nv > 10#$ov )) || die 'candidate version must be higher'
@@ -51,7 +56,7 @@ install_checked(){
 }
 instrument(){
  local stage=$1 method=$2 marker=$3 report log
- report=$(adbq shell am instrument -w -e class "gr.loopchat.app.CleanUpgradeTest#$method" -e upgrade_stage "$stage" -e upgrade_token "$token" "$runner" | tr -d '\r')
+ report=$(adbq shell am instrument -w -e class "gr.loopchat.app.CleanUpgradeTest#$method" -e upgrade_stage "$stage" -e upgrade_token "$token" -e upgrade_variant "$variant" "$runner" | tr -d '\r')
  printf '%s\n' "$report"
  [[ $(grep -Ec '^OK \(1 tests?\)$' <<<"$report") == 1 ]] || die 'missing one-test success summary'
  if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|INSTRUMENTATION_ABORTED' <<<"$report"; then die 'instrumentation failure'; fi

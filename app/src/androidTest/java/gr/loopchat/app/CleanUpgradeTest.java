@@ -97,6 +97,19 @@ public class CleanUpgradeTest {
   assertTrue(TermuxResults.pending(c));
   assertEquals(7L,TermuxResults.snapshot(c).revision);
   for(String name:all.keySet())assertEquals("Read mutated "+name,all.get(name),prefs(c,name).getAll());
+  String variant=InstrumentationRegistry.getArguments().getString("upgrade_variant","debug");
+  assertTrue("Known candidate variant","debug".equals(variant)||"release".equals(variant));
+  if("release".equals(variant)){
+   boolean debug=(c.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0;
+   assertFalse("Installed release must not be debuggable",debug);
+   assertTrue("Eligible release selection without QA opt-in",
+     OwnedCoreSelection.allows(debug,false,true,true,true,false,()->true,()->true,()->true));
+   try{
+    c.getPackageManager().getActivityInfo(new android.content.ComponentName(c.getPackageName(),c.getPackageName()+".CoreFixtureActivity"),0);
+    fail("Debug-only fixture Activity present in release");
+   }catch(android.content.pm.PackageManager.NameNotFoundException expected){}
+   Log.i("LoopChatQA","CLEAN_UPGRADE_RELEASE_VARIANT_PASS "+token);
+  }
   Log.i("LoopChatQA","CLEAN_UPGRADE_DATA_PRESERVED_PASS "+token);
  }
 }

@@ -5,10 +5,12 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 die(){ echo "FAIL: $*" >&2; exit 1; }
-[[ $# == 2 || $# == 3 ]] || die 'usage: prepare-clean-upgrade.sh candidate-full-sha fresh-output-directory [baseline-full-sha]'
+[[ $# == 2 || $# == 3 || $# == 4 ]] || die 'usage: prepare-clean-upgrade.sh candidate-full-sha fresh-output-directory [baseline-full-sha] [debug|release]'
 candidate=$1
 [[ "$candidate" =~ ^[0-9a-f]{40}$ ]] || die 'full candidate SHA required'
 baseline=${3:-761d121351ca34046c531c6f950893e728171fc3}
+variant=${4:-debug}
+[[ "$variant" == debug || "$variant" == release ]] || die 'invalid candidate variant'
 case "$baseline" in
  761d121351ca34046c531c6f950893e728171fc3|2c67f4420d36451edab3aa82c24d66a929c4bc80) ;;
  *) die 'baseline not in audited upgrade allowlist' ;;
@@ -48,14 +50,20 @@ new.write_text(re.sub(r'(\bversionCode\s+)\d+\b', lambda m: m[1]+str(target), te
 print(f'Test-only versions {ov} -> {target}')
 PY
 gradle -p "$tmp/old" --no-daemon :app:assembleDebug
-gradle -p "$tmp/new" --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+if [[ "$variant" == release ]]; then
+ gradle -p "$tmp/new" --no-daemon :app:assembleRelease :app:assembleDebugAndroidTest
+ candidate_apk="$tmp/new/app/build/outputs/apk/release/app-release-unsigned.apk"
+else
+ gradle -p "$tmp/new" --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+ candidate_apk="$tmp/new/app/build/outputs/apk/debug/app-debug.apk"
+fi
 keytool -genkeypair -noprompt -keystore "$tmp/fixture.p12" -storetype PKCS12 -storepass android -keypass android -alias upgradefixture -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=LoopChat disposable upgrade QA'
 sign(){
  "$signer" sign --ks "$tmp/fixture.p12" --ks-type PKCS12 --ks-key-alias upgradefixture --ks-pass pass:android --key-pass pass:android --out "$tmp/$2" "$1"
  "$signer" verify --print-certs "$tmp/$2"
 }
 sign "$tmp/old/app/build/outputs/apk/debug/app-debug.apk" baseline.apk
-sign "$tmp/new/app/build/outputs/apk/debug/app-debug.apk" candidate.apk
+sign "$candidate_apk" candidate.apk
 sign "$tmp/new/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" candidate-test.apk
 for apk in baseline.apk candidate.apk candidate-test.apk; do cp -- "$tmp/$apk" "$out/$apk"; done
 printf '%s\n' "$baseline" "$candidate" > "$out/source-commits.txt"
