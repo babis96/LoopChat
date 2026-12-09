@@ -542,6 +542,47 @@ public class ScreenOffTest {
    }
   }finally{restoreRecoveryRadios();}
  }
+ @Test public void testOwnedStreamInterruptionAfterReceipt()throws Exception{
+  requireFreshRecoveryFixture("stream-ack");
+  final String name="QA Stream "+SessionJournal.newId(),route="/c/qa-stream-"+SessionJournal.newId(),url="https://chatgpt.com"+route;
+  final String page=enduranceAsset("stream-interruption-ack.html");
+  final AtomicReference<ServiceCoreDriver> driver=new AtomicReference<>();
+  try{
+   try(ActivityScenario<MainActivity> scenario=launchRecoveryOffline()){
+    scenario.onActivity(a->activity=a);
+    android.content.SharedPreferences projects=activity.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE),prefs=activity.getPreferences(Context.MODE_PRIVATE);
+    final String oldProject=projects.getString("current","LoopChat");
+    try{
+     ui(()->{
+      activity.stop("Fixture");
+      assertTrue(ProjectNotes.createLinkedClassic(activity,name,url));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
+      activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.autoDeleteRetired.setChecked(false);activity.strict.setChecked(true);activity.autoRecover.setChecked(true);activity.autoRollover.setChecked(true);activity.durationMinutes=0;activity.maxSends=0;
+      prefs.edit().putBoolean("qa_service_core",true).commit();installSupervisorFixture(url,page);
+     });
+     waitFor("Isolated stream fixture ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
+     assertEquals("true",eval("document.readyState==='complete' && !window.qaReloaded && window.qaSends===0 && window.qaRetries===0"));
+     connectRecoveryFixture(url);
+     ui(()->{activity.startSession(null);ServiceCoreDriver d=activity.ownedDriver;assertNotNull(d);driver.set(d);d.installOfflineFixtures(java.util.Map.of(url,page));});
+     ServiceCoreDriver d=driver.get();
+     waitFor("Owned monitoring of partial response",30000,()->d.active()&&d.backgroundAllowed()&&d.foreground()&&"GENERATING".equals(d.core.state.optString("phase"))&&d.fullReads>0);
+     assertEquals("true",ownedEval(d,"window.qaRelease()"));
+     waitFor("Actual acknowledged receipt before stream failure",45000,()->d.active()&&d.core.state.optInt("count")==1&&d.core.state.optInt("confirmed")==1&&"ACK_OBSERVED".equals(d.core.state.optString("operationStage"))&&d.core.state.optBoolean("waitingNew"));
+     assertEquals("true",ownedEval(d,"window.qaSends===1 && window.qaRetries===0 && window.qaErrors===0"));
+     assertEquals("true",ownedEval(d,"window.qaArmStream()"));
+     assertEquals("true",ownedEval(d,"(function(){"+activity.probe+"\nconst p=inspect('',false).p;return p.error&&p.streamError&&p.streamRetryReady&&!p.alertUnconfirmed&&!p.busy&&!p.draft&&!!p.user&&!!p.turn;})()"));
+     android.util.Log.i("LoopChatQA","STREAM_ALERT_CLASSIFIED_PASS");
+     waitFor("One read-only recovery",45000,()->d.active()&&RuntimeHealth.count(d.core.state,RuntimeHealth.Event.RECOVERY)==1&&d.core.state.optBoolean("streamGuard"));
+     waitFor("Verified new response after reload",45000,()->d.hasBrowser()&&!d.core.state.optBoolean("streamGuard")&&RuntimeHealth.count(d.core.state,RuntimeHealth.Event.RECOVERY)==1);
+     waitFor("Natural terminal completion",20000,()->!d.active()&&"COMPLETED".equals(d.core.state.optString("phase"))&&LoopService.instance.get()==null);
+     assertEquals(1,d.core.state.optInt("count"));assertEquals(1,d.core.state.optInt("confirmed"));assertEquals(1,RuntimeHealth.count(d.core.state,RuntimeHealth.Event.RECOVERY));assertEquals(route,d.core.sessionRoute);
+     assertEquals("true",ownedEval(d,"window.qaReloaded===true && window.qaSends===1 && window.qaRetries===0 && window.qaErrors===0 && Number(sessionStorage.getItem('qa-stream-reloads'))===1"));
+     android.util.Log.i("LoopChatQA","STREAM_ACK_READ_ONLY_NO_RETRY_NO_RESEND_PASS");
+    }finally{
+     ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});
+    }
+   }
+  }finally{restoreRecoveryRadios();}
+ }
  @Test public void testOwnedCoreTwentyRendererReplacements()throws Exception{
   requireFreshRecoveryFixture("renderer");
   try(ActivityScenario<MainActivity> scenario=launchRecoveryOffline()){

@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'"></head><body>
+<article data-chatgpt-assistant-response><div data-response-body><p style="white-space:pre-wrap" data-chatgpt-selection-message-id="qa-stream-first">Local fixture ready
+TB_NEXT_PROMPT_BEGIN
+Verify acknowledged local response.
+TB_NEXT_PROMPT_END
+TB_CONTINUE</p></div><div><button>A</button><button>B</button><button>C</button></div></article>
+<form><textarea id="prompt-textarea" name="prompt"></textarea><button type="button" data-testid="send-button" id="qa-send">Send</button></form>
+<button id="qa-busy" data-testid="stop-button">Stop generating</button>
+<script>
+'use strict';
+const form=document.querySelector('form'),busy=document.getElementById('qa-busy'),editor=document.getElementById('prompt-textarea'),expected='Verify acknowledged local response.';
+function record(k){sessionStorage.setItem('qa-stream-'+k,String(Number(sessionStorage.getItem('qa-stream-'+k)||0)+1));}
+Object.defineProperties(window,{qaSends:{get:()=>Number(sessionStorage.getItem('qa-stream-sends')||0)},qaRetries:{get:()=>Number(sessionStorage.getItem('qa-stream-retries')||0)},qaErrors:{get:()=>Number(sessionStorage.getItem('qa-stream-errors')||0)}});
+window.qaReloaded=sessionStorage.getItem('qa-stream-armed')==='1';
+let response=null;
+function appendResponse(payload){
+ const u=document.createElement('article');u.setAttribute('data-message-author-role','user');u.setAttribute('data-message-id','qa-stream-ack-user');u.innerText=payload;document.body.insertBefore(u,form);
+ const a=document.createElement('article');a.setAttribute('data-chatgpt-assistant-response','');const body=document.createElement('div');body.setAttribute('data-response-body','');
+ response=document.createElement('p');response.style.whiteSpace='pre-wrap';response.setAttribute('data-chatgpt-selection-message-id','qa-stream-ack-answer');response.innerText='Partial local acknowledged response';body.appendChild(response);a.appendChild(body);
+ const controls=document.createElement('div');for(const label of ['A','B','C']){const b=document.createElement('button');b.innerText=label;controls.appendChild(b);}a.appendChild(controls);document.body.insertBefore(a,form);
+}
+window.qaRelease=()=>{if(window.qaReloaded||window.qaSends!==0||!busy.isConnected)return false;busy.remove();return true;};
+document.getElementById('qa-send').onclick=()=>{
+ record('sends');if(window.qaSends!==1||editor.value!==expected||window.qaReloaded){record('errors');return;}
+ sessionStorage.setItem('qa-stream-payload',editor.value);editor.value='';appendResponse(expected);document.body.appendChild(busy);
+};
+form.onsubmit=e=>{e.preventDefault();record('errors');};
+if(window.qaReloaded){
+ if(window.qaSends!==1||sessionStorage.getItem('qa-stream-payload')!==expected)record('errors');
+ appendResponse(sessionStorage.getItem('qa-stream-payload')||'');busy.remove();response.innerText='Verified recovered acknowledged response\nTB_COMPLETE';record('reloads');
+}
+window.qaArmStream=()=>{
+ if(window.qaReloaded||window.qaSends!==1||!response||sessionStorage.getItem('qa-stream-armed'))return false;
+ sessionStorage.setItem('qa-stream-armed','1');busy.remove();
+ const alert=document.createElement('div');alert.setAttribute('role','alert');alert.innerText='Error in message stream ';
+ const retry=document.createElement('button');retry.type='button';retry.innerText='Retry';retry.onclick=()=>record('retries');alert.appendChild(retry);document.body.appendChild(alert);return true;
+};
+</script></body></html>
