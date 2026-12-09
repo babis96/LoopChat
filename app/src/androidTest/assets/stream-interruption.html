@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'"></head><body>
+<article data-message-author-role="user" data-message-id="qa-stream-user">Verify interrupted response.</article>
+<article data-chatgpt-assistant-response><div data-response-body><p style="white-space:pre-wrap" data-chatgpt-selection-message-id="qa-stream-answer">Partial fixture response</p></div><div><button>A</button><button>B</button><button>C</button></div></article>
+<form><textarea id="prompt-textarea" name="prompt"></textarea><button type="button" data-testid="send-button" onclick="record('sends')">Send</button></form>
+<button id="qa-busy" data-testid="stop-button">Stop generating</button>
+<script>
+function record(key){sessionStorage.setItem('qa-stream-'+key,String(Number(sessionStorage.getItem('qa-stream-'+key)||0)+1));}
+Object.defineProperties(window,{qaSends:{get:()=>Number(sessionStorage.getItem('qa-stream-sends')||0)},qaRetries:{get:()=>Number(sessionStorage.getItem('qa-stream-retries')||0)}});
+window.qaReloaded=sessionStorage.getItem('qa-stream-armed')==='1';
+if(window.qaReloaded){document.getElementById('qa-busy').remove();document.querySelector('[data-response-body] p').innerText='Verified recovered fixture response\nTB_COMPLETE';record('reloads');}
+window.qaArmStream=()=>{
+ if(window.qaReloaded||sessionStorage.getItem('qa-stream-armed'))return false;
+ sessionStorage.setItem('qa-stream-armed','1');
+ document.getElementById('qa-busy').remove();
+ const alert=document.createElement('div');alert.id='qa-stream-error';alert.setAttribute('role','alert');alert.innerText='Error in message stream ';
+ const retry=document.createElement('button');retry.type='button';retry.innerText='Retry';retry.onclick=()=>record('retries');alert.appendChild(retry);document.body.appendChild(alert);return true;
+};
+</script></body></html>
