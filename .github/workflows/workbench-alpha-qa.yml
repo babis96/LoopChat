@@ -2,7 +2,7 @@ name: LoopChat 4.0 Workbench compile QA
 on:
   push:
     branches: [road-to-4.0]
-    paths: ['app/src/**', 'app/build.gradle', 'build.gradle', 'settings.gradle', 'gradle.properties', 'gradle/**', 'tests/**', '.github/workflows/workbench-alpha-qa.yml', '.github/workflows/clean-upgrade-qa.yml']
+    paths: ['app/src/**', 'app/build.gradle', 'build.gradle', 'settings.gradle', 'gradle.properties', 'gradle/**', 'tests/**', '.github/workflows/workbench-alpha-qa.yml', '.github/workflows/clean-upgrade-qa.yml', '.github/workflows/owned-endurance-repeat-qa.yml']
 permissions:
   contents: read
 concurrency:
@@ -14,6 +14,7 @@ jobs:
     outputs:
       upgrade: ${{ steps.upgrade_gate.outputs.requested }}
       lifecycle: ${{ steps.upgrade_gate.outputs.lifecycle }}
+      endurance: ${{ steps.upgrade_gate.outputs.endurance }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -41,6 +42,13 @@ jobs:
           case "$status" in
             0) echo 'lifecycle=false' >> "$GITHUB_OUTPUT";;
             1) echo 'lifecycle=true' >> "$GITHUB_OUTPUT";;
+            *) exit "$status";;
+          esac
+          status=0
+          git diff --quiet "$BEFORE" "$GITHUB_SHA" -- .github/workflows/owned-endurance-repeat-qa.yml app/src/main app/src/androidTest/java/gr/loopchat/app/ScreenOffTest.java app/src/androidTest/java/gr/loopchat/app/EnduranceCollector.java app/src/androidTest/assets/endurance-repeat.js app/src/androidTest/assets/endurance-repeat.html app/build.gradle build.gradle settings.gradle gradle.properties gradle tests/run-endurance-repeat-ci.sh tests/endurance-repeat-plan.js tests/endurance-evidence.js tests/endurance-progress.js tests/endurance-repeat-log.js || status=$?
+          case "$status" in
+            0) echo 'endurance=false' >> "$GITHUB_OUTPUT";;
+            1) echo 'endurance=true' >> "$GITHUB_OUTPUT";;
             *) exit "$status";;
           esac
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
@@ -133,3 +141,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash tests/run-endurance-smoke-ci.sh owned-ui-lifecycle
+  remaining-endurance:
+    needs: [compile, installed-upgrade, owned-lifecycle]
+    if: always() && needs.compile.result == 'success' && needs.compile.outputs.endurance == 'true' && (needs.installed-upgrade.result == 'success' || needs.installed-upgrade.result == 'skipped') && (needs.owned-lifecycle.result == 'success' || needs.owned-lifecycle.result == 'skipped') && github.repository == 'babis96/LoopChat' && github.event.repository.private == false
+    uses: ./.github/workflows/owned-endurance-repeat-qa.yml
