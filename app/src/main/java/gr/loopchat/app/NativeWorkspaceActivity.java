@@ -20,12 +20,12 @@ public final class NativeWorkspaceActivity extends Activity {
   super.onCreate(b);if(!ready())return;
   ScrollView scroll=new ScrollView(this);LinearLayout box=new LinearLayout(this);box.setOrientation(1);int pad=(int)(20*getResources().getDisplayMetrics().density);box.setPadding(pad,pad,pad,pad);scroll.addView(box);
   TextView title=new TextView(this);title.setText("LoopChat Native");title.setTextSize(26);box.addView(title);
-  TextView info=new TextView(this);info.setText("Μόνο κανονικές συνομιλίες ChatGPT, χωρίς Work, API ή πρόσθετη χρέωση από το LoopChat. Εσύ επιλέγεις συνομιλία και στέλνεις την εντολή. Δεν υπάρχει αυτόματος βρόχος στο Native. Το προαιρετικό «Αυτόματο πάτημα κουμπιών» είναι ξεχωριστό και απενεργοποιημένο μέχρι να το ανοίξεις εσύ.");box.addView(info);
+  TextView info=new TextView(this);info.setText("Μόνο κανονικές συνομιλίες ChatGPT, χωρίς Work, API ή πρόσθετη χρέωση από το LoopChat. Εσύ επιλέγεις συνομιλία και στέλνεις την εντολή. Δεν υπάρχει αυτόματος βρόχος στο Native.");box.addView(info);
   button(box,"Άνοιγμα επίσημου ChatGPT",()->{if(!NativeHandoff.open(this))Toast.makeText(this,"Δεν βρέθηκε διαθέσιμο ChatGPT",Toast.LENGTH_LONG).show();});
   button(box,"ΤΒ — κανονική συνομιλία",()->NativeChatScreen.show(this));
   button(box,"Έργα — τοπική διαχείριση",()->MissionScreen.show(this));
   button(box,"Quick Work — τοπική μικρή εργασία",()->QuickWorkScreen.show(this));
-  button(box,"Αυτόματο πάτημα κουμπιών (προαιρετικό)",()->startActivity(new Intent(this,AutoTapActivity.class)));
+  button(box,"TB Actions — εργαλεία Termux",()->TermuxActions.show(this));
   Button classic=new Button(this);classic.setText("Άνοιγμα Classic Loop (WebView)");classic.setAllCaps(false);classic.setOnClickListener(v->{startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));finish();});box.addView(classic);
   setContentView(scroll);
  }
