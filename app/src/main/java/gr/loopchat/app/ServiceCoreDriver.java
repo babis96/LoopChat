@@ -169,8 +169,8 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   }
   core.inspectSerial++;move(next);invalidateActivity();put(core.state,"stableSince",0);
  }
- boolean networkGate(long now){
-  switch(core.connectivity.observe(networkAvailable(),now,core.settings.recover)){
+ boolean networkGate(long now,boolean connected){
+  switch(core.connectivity.observe(connected,now,core.settings.recover)){
    case WAIT:if(offlineAt<0){offlineAt=now;RuntimeHealth.record(core.state,RuntimeHealth.Event.NETWORK_WAIT);requireJournal("NETWORK_WAIT");}status("Χωρίς διαθέσιμο δίκτυο — αναμονή");return false;
    case TIMEOUT:stop("Χωρίς δίκτυο — παύση");return false;
    case REVALIDATE:cancelOfflineRead();invalidateActivity();if(offlineAt>=0){long gap=now-offlineAt;if(loading){loadingAt=ViewHealth.shiftDeadlineBase(loadingAt,gap,now);if(recoveryRetryAt>=0)recoveryRetryAt=now+5000L;}if(core.runtime.handoff()>0)core.handoff.rolloverDeadline+=Math.min(gap,86400000L);}offlineAt=-1;resetReadTimers();put(core.state,"unknownSince",0);put(core.state,"staleSince",0);if(core.state.optBoolean("pending"))put(core.state,"sentAt",now);RuntimeHealth.record(core.state,RuntimeHealth.Event.NETWORK_RESTORED);requireJournal("NETWORK_RESTORED");return false;
@@ -186,8 +186,11 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   if(cleanupRunning){if(!cleanupSafe())finishCleanup(false);return;}
   if(!projectBound()){stop("Η πολιτική ή ο σύνδεσμος έργου άλλαξε");return;}
   if(ViewHealth.driverGap(lastPulse,now)){RuntimeHealth.record(core.state,RuntimeHealth.Event.DRIVER_GAP);resetReadTimers();invalidateActivity();if(core.runtime.phase()==RuntimeState.Phase.INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);}}lastPulse=now;
-  if(!networkAvailable())cancelOfflineRead();
-  if(!networkGate(now)||!hasBrowser())return;
+  // One observation for this synchronous pulse. Asynchronous callbacks and sends
+  // continue to obtain a new network observation before accepting or mutating state.
+  final boolean connected=networkAvailable();
+  if(!connected)cancelOfflineRead();
+  if(!networkGate(now,connected)||!hasBrowser())return;
   if(loading&&!recoveryGate(now))return;
   if(evaluating()){
    if(core.runtime.phase()==RuntimeState.Phase.INSPECT&&maybeRecoverHung(now))return;
