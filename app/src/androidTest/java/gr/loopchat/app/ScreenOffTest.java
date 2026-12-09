@@ -811,7 +811,10 @@ public class ScreenOffTest {
   assertTrue("Fresh project registry required",target.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE).getAll().isEmpty());
   try{
   try(ActivityScenario<MainActivity> scenario=launchRecoveryOffline()){
-   scenario.onActivity(a->activity=a);
+   scenario.onActivity(a->{activity=a;
+    assertFalse("No idle driver work",a.localTickerNeeded());assertFalse("No idle supervisor work",a.supervisorNeeded());
+    if(android.os.Build.VERSION.SDK_INT>=29){assertFalse(a.h.hasCallbacks(a.ticker));assertFalse(a.h.hasCallbacks(a.supervisorTicker));}
+   });
    final String name="QA Owned "+SessionJournal.newId(),route="/c/qa-owned-production",url="https://chatgpt.com"+route;
    final String page=FIXTURE.replace("data-chatgpt-selection-message-id='qa-first'","style='white-space:pre-wrap' data-chatgpt-selection-message-id='qa-first'").replace("TB_CONTINUE</p>","Result\nTB_NEXT_PROMPT_BEGIN\nVerify owned project.\nTB_NEXT_PROMPT_END\nTB_CONTINUE</p>");
    final String busyPage=page.replace("</body>","<button id='qa-busy' data-testid='stop-button'>Stop generating</button></body>");
@@ -845,7 +848,10 @@ public class ScreenOffTest {
     ui(()->{activity.web.getSettings().setBlockNetworkLoads(true);view.set(activity.web);activity.startSession(null);
      if(activity.ownedDriver!=null)activity.ownedDriver.installOfflineFixtures(java.util.Map.of(url,busyPage));});
     waitFor("Production service acquired core",15000,()->activity.ownedDriver!=null&&activity.ownedDriver.backgroundAllowed());
-    ui(()->{driver.set(activity.ownedDriver);assertSame(view.get(),driver.get().host.view());assertSame(driver.get(),LoopService.currentDriver());assertNull(activity.web);});
+    ui(()->{driver.set(activity.ownedDriver);assertSame(view.get(),driver.get().host.view());assertSame(driver.get(),LoopService.currentDriver());assertNull(activity.web);
+     assertFalse(activity.localTickerNeeded());assertFalse(activity.supervisorNeeded());
+     if(android.os.Build.VERSION.SDK_INT>=29){assertFalse(activity.h.hasCallbacks(activity.ticker));assertFalse(activity.h.hasCallbacks(activity.supervisorTicker));}
+    });
     scenario.recreate();scenario.onActivity(a->{activity=a;assertSame(driver.get(),a.ownedDriver);assertSame(view.get(),a.ownedDriver.host.view());});
     ServiceCoreDriver d=driver.get();
     waitFor("Same view attached",10000,()->d.hasBrowser()&&d.host.attached());
@@ -877,6 +883,7 @@ public class ScreenOffTest {
     ui(()->{if(android.os.Build.VERSION.SDK_INT>=29)assertFalse(activity.h.hasCallbacks(activity.ownedUiTicker));});
     android.util.Log.i("LoopChatQA","PRODUCTION_SERVICE_CORE_RECREATION_PASS");
     android.util.Log.i("LoopChatQA","PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS");
+    ui(()->{assertFalse(activity.localTickerNeeded());assertFalse(activity.supervisorNeeded());});
     android.util.Log.i("LoopChatQA","OWNED_UI_LIFECYCLE_AND_STOP_PASS");
    }finally{shell("svc wifi enable");shell("svc data enable");shell("input keyevent 224");shell("wm dismiss-keyguard");shell("am start -n gr.loopchat.app/.MainActivity");ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
   }

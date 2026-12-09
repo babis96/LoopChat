@@ -134,6 +134,8 @@ public class CleanUpgradeTest {
      assertFalse(a.active());assertFalse(a.evaluating());assertFalse(a.batchActive());
      assertNull(a.ownedDriver);assertNull(LoopService.instance.get());
      assertTrue("No automatic recovery of paused session",a.launchResumeId.isEmpty());
+     assertFalse(a.localTickerNeeded());assertFalse(a.supervisorNeeded());
+     if(Build.VERSION.SDK_INT>=29){assertFalse(a.h.hasCallbacks(a.ticker));assertFalse(a.h.hasCallbacks(a.supervisorTicker));}
      assertEquals(PROJECT,ProjectNotes.current(a));assertEquals("https://chatgpt.com"+ROUTE,ProjectNotes.linkedUrl(a,PROJECT));
      assertEquals("Synthetic "+token,a.command.getText().toString());
      assertTrue(a.dynamicPrompt.isChecked());assertTrue(a.autoRecover.isChecked());assertTrue(a.autoRollover.isChecked());

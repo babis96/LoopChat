@@ -1133,7 +1133,7 @@ public class MainActivity extends Activity {
  @Override protected void onPause(){foreground=false;if(!supervisorNeeded())h.removeCallbacks(supervisorTicker);if(ownedDriver!=null){h.removeCallbacks(ownedUiTicker);super.onPause();return;}if(!active()&&!evaluating()&&!batchActive()){if(web!=null)web.onPause();super.onPause();return;}if(isChangingConfigurations()&&resumeIntent){if(web!=null)web.onPause();super.onPause();return;}if(batchActive()&&!backgroundAllowed()&&!backgroundStarting()){stop("Σειρά ΤΒ: παύση στο παρασκήνιο");if(web!=null)web.onPause();super.onPause();return;}if(!backgroundAllowed()&&!backgroundStarting()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}else recheckOnVisibilityChange();super.onPause();}
  @Override public void onTrimMemory(int level){
   super.onTrimMemory(level);
-  if(ownedDriver!=null){if(level!=android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN&&level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)ownedDriver.memoryPressure();return;}
+  if(ownedDriver!=null){if(ownedDriver.hasWork()&&level!=android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN&&level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)ownedDriver.memoryPressure();return;}
   // UI_HIDDEN alone is not memory pressure. Avoid clearing cache, cookies or the active document.
   if((active()||evaluating()||batchActive())&&(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW&&level<android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN||level>=android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)){
    if(active()&&!memoryGate.waiting())RuntimeHealth.record(core.state,RuntimeHealth.Event.MEMORY_PRESSURE);memoryGate.signal(SystemClock.elapsedRealtime());
@@ -1142,7 +1142,7 @@ public class MainActivity extends Activity {
  }
  @Override public void onLowMemory(){
   super.onLowMemory();
-  if(ownedDriver!=null){ownedDriver.memoryPressure();return;}
+  if(ownedDriver!=null){if(ownedDriver.hasWork())ownedDriver.memoryPressure();return;}
   if(!active()&&!evaluating()&&!batchActive())return;
   if(active()&&!memoryGate.waiting())RuntimeHealth.record(core.state,RuntimeHealth.Event.MEMORY_PRESSURE);memoryGate.signal(SystemClock.elapsedRealtime());
   // Do not cancel a working renderer, discard a draft, or invalidate an in-flight receipt.
@@ -1157,5 +1157,5 @@ public class MainActivity extends Activity {
  }
  @Override protected void onDestroy(){destroying=true;h.removeCallbacksAndMessages(null);if(ownedDriver!=null){detachOwnedCore();ownedDriver=null;super.onDestroy();return;}if(active()&&resumeIntent&&!isFinishing()&&!core.journalFault){if(persist("ACTIVITY_RECREATE",true,true))runtime.reset();}stop("Κλείσιμο");LoopService.detach(driverPort);releaseBrowser(false);super.onDestroy();}
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==42)status.setText(g.length>0&&g[0]==android.content.pm.PackageManager.PERMISSION_GRANTED?"Ειδοποιήσεις ενεργές — πάτησε Έναρξη":"Χωρίς ειδοποιήσεις: απενεργοποίησε τη συνέχεια παρασκηνίου");}
- @Override public void onBackPressed(){if(ownedDriver!=null){if(ownedDriver.active())ownedDriver.stop("Χειροκίνητη παύση");ownedRebinding=true;detachOwnedCore();recreate();return;}if(classicSettings!=null&&classicSettings.getVisibility()==View.VISIBLE){classicSettings.setVisibility(View.GONE);return;}stop("Παύση");if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
+ @Override public void onBackPressed(){if(ownedDriver!=null){if(ownedDriver.hasWork())ownedDriver.stop("Χειροκίνητη παύση");ownedRebinding=true;detachOwnedCore();recreate();return;}if(classicSettings!=null&&classicSettings.getVisibility()==View.VISIBLE){classicSettings.setVisibility(View.GONE);return;}stop("Παύση");if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
 }
