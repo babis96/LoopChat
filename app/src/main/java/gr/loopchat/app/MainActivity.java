@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
  boolean chat(){try{Uri u=Uri.parse(web.getUrl());return "https".equals(u.getScheme())&&"chatgpt.com".equals(u.getHost());}catch(Exception e){return false;}}
  boolean conversation(){return !ClassicBrowser.conversationRoute(web==null?null:web.getUrl()).isEmpty();}
  boolean allowed(String url){try{Uri u=Uri.parse(url);String host=u.getHost();return "https".equals(u.getScheme())&&host!=null&&(host.equals("chatgpt.com")||host.equals("auth.openai.com")||host.equals("auth0.openai.com")||host.equals("accounts.google.com")||host.equals("login.microsoftonline.com")||host.equals("appleid.apple.com")||host.equals("openai.com"));}catch(Exception e){return false;}}
- ServiceCoreDriver ownedDriver;FrameLayout ownedFrame;boolean ownedRebinding=false;
+ ServiceCoreDriver ownedDriver;FrameLayout ownedFrame;boolean ownedRebinding=false;String ownedNotice="";
  boolean startOwnedCore(){
   boolean debuggable=(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0;
   boolean fixtureOptIn=debuggable&&getPreferences(MODE_PRIVATE).getBoolean("qa_service_core",false);
@@ -91,13 +91,18 @@ public class MainActivity extends Activity {
   ownedFrame=new FrameLayout(this);layout.addView(ownedFrame,new LinearLayout.LayoutParams(-1,0,1));
   status=new TextView(this);WorkbenchUi.status(status);layout.addView(status);
   LinearLayout buttons=row();btn("Παύση",buttons,()->ownedDriver.stop("Χειροκίνητη παύση"));btn("Επιστροφή",buttons,()->{if(ownedDriver.active())return;ownedRebinding=true;detachOwnedCore();recreate();});layout.addView(buttons);
-  setContentView(layout);h.post(ownedUiTicker);
+  setContentView(layout);ownedNotice="";refreshOwnedUi();restartOwnedUiTicker();
  }
- final Runnable ownedUiTicker=new Runnable(){public void run(){
-  if(destroying||ownedRebinding||ownedDriver==null)return;
+ void refreshOwnedUi(){
+  if(destroying||ownedRebinding||ownedDriver==null||ownedFrame==null)return;
   ServiceCoreDriver d=ownedDriver;
   if(d.hasBrowser()&&!d.host.attached())d.host.attach(ownedFrame,new FrameLayout.LayoutParams(-1,-1));
-  status.setText(d.notification());h.postDelayed(this,1000);
+  String notice=d.notification();if(!notice.equals(ownedNotice)){ownedNotice=notice;status.setText(notice);}
+ }
+ void restartOwnedUiTicker(){h.removeCallbacks(ownedUiTicker);if(foreground&&!destroying&&!ownedRebinding&&ownedDriver!=null)h.post(ownedUiTicker);}
+ final Runnable ownedUiTicker=new Runnable(){public void run(){
+  if(!foreground||destroying||ownedRebinding||ownedDriver==null)return;
+  refreshOwnedUi();if(ownedDriver.hasWork())h.postDelayed(this,1000);
  }};
  void detachOwnedCore(){
   if(ownedDriver!=null&&ownedDriver.hasBrowser()&&ownedDriver.host.view().getParent()==ownedFrame){ownedDriver.host.detach();if(!ownedDriver.active())ownedDriver.closeBrowser(false);}
@@ -1115,9 +1120,9 @@ public class MainActivity extends Activity {
   restartLocalTicker();
   if(backgroundAllowed())LoopService.kick(epoch);
  }
- @Override protected void onResume(){super.onResume();foreground=true;if(ownedDriver!=null)return;if(web!=null){web.onResume();lastFollowAt=-1;if(!active()&&!evaluating()&&web.getProgress()==100)rememberBrowserRoute(web.getUrl());}recheckOnVisibilityChange();}
+ @Override protected void onResume(){super.onResume();foreground=true;if(ownedDriver!=null){refreshOwnedUi();restartOwnedUiTicker();return;}if(web!=null){web.onResume();lastFollowAt=-1;if(!active()&&!evaluating()&&web.getProgress()==100)rememberBrowserRoute(web.getUrl());}recheckOnVisibilityChange();}
  @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(ownedDriver==null&&hasFocus&&foreground)recheckOnVisibilityChange();}
- @Override protected void onPause(){foreground=false;if(ownedDriver!=null){super.onPause();return;}if(!active()&&!evaluating()&&!batchActive()){if(web!=null)web.onPause();super.onPause();return;}if(isChangingConfigurations()&&resumeIntent){if(web!=null)web.onPause();super.onPause();return;}if(batchActive()&&!backgroundAllowed()&&!backgroundStarting()){stop("Σειρά ΤΒ: παύση στο παρασκήνιο");if(web!=null)web.onPause();super.onPause();return;}if(!backgroundAllowed()&&!backgroundStarting()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}else recheckOnVisibilityChange();super.onPause();}
+ @Override protected void onPause(){foreground=false;if(ownedDriver!=null){h.removeCallbacks(ownedUiTicker);super.onPause();return;}if(!active()&&!evaluating()&&!batchActive()){if(web!=null)web.onPause();super.onPause();return;}if(isChangingConfigurations()&&resumeIntent){if(web!=null)web.onPause();super.onPause();return;}if(batchActive()&&!backgroundAllowed()&&!backgroundStarting()){stop("Σειρά ΤΒ: παύση στο παρασκήνιο");if(web!=null)web.onPause();super.onPause();return;}if(!backgroundAllowed()&&!backgroundStarting()){stop("Παύση: εφαρμογή στο παρασκήνιο");if(web!=null)web.onPause();}else recheckOnVisibilityChange();super.onPause();}
  @Override public void onTrimMemory(int level){
   super.onTrimMemory(level);
   if(ownedDriver!=null){if(level!=android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN&&level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)ownedDriver.memoryPressure();return;}
