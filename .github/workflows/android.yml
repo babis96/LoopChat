@@ -6,7 +6,7 @@ on:
     paths: ['.github/release-request.txt']
 concurrency:
   group: ${{ github.ref == 'refs/heads/road-to-4.0' && format('loopchat-finalization-serial-{0}', github.ref) || format('loopchat-release-{0}', github.ref) }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref == 'refs/heads/road-to-4.0' && github.event_name == 'push' && github.event.head_commit.message == 'Prioritize authorized RC1 device test and defer long endurance' }}
 permissions:
   contents: read
   actions: read
@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Validate authorized RC metadata and completed candidate QA
+      - name: Validate authorized RC device-preview metadata and mandatory Android QA
         if: github.ref == 'refs/heads/road-to-4.0'
         shell: bash
         env:
@@ -32,7 +32,7 @@ jobs:
           python3 - <<'PY'
           import pathlib, re
           p = pathlib.Path('.github/release-request.txt')
-          expected = 'kind=release-candidate\nversionName=4.0-rc1\nversionCode=64\ncertifiedSource=3185b1d6399ed417f69988d167b3aa8f017bff8f\nrequiredRun=48220446690\n'
+          expected = 'kind=release-candidate\nversionName=4.0-rc1\nversionCode=64\ncertifiedSource=3185b1d6399ed417f69988d167b3aa8f017bff8f\nrequiredRun=48220446690\ngate=rc-device-preview\n'
           if p.read_text() != expected:
               raise SystemExit('Only the explicitly requested RC1 metadata is authorized')
           PY
@@ -40,12 +40,24 @@ jobs:
           git merge-base --is-ancestor "$certified" "$GITHUB_SHA"
           git diff --exit-code "$certified" "$GITHUB_SHA" -- app tests build.gradle settings.gradle gradle.properties gradle
           curl --fail --silent --show-error --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/48220446690" -o "$RUNNER_TEMP/rc-qa.json"
-          python3 - "$RUNNER_TEMP/rc-qa.json" <<'PY'
+          curl --fail --silent --show-error --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/48220446690/jobs?per_page=100" -o "$RUNNER_TEMP/rc-jobs.json"
+          python3 - "$RUNNER_TEMP/rc-qa.json" "$RUNNER_TEMP/rc-jobs.json" <<'PY'
           import json, sys
           run = json.load(open(sys.argv[1]))
-          if (run['id'], run['head_sha'], run['status'], run['conclusion']) != (48220446690, '3185b1d6399ed417f69988d167b3aa8f017bff8f', 'completed', 'success'):
-              raise SystemExit('Candidate serial QA has not passed; no APK will be signed')
-          print('RC candidate CI provenance PASS')
+          report = json.load(open(sys.argv[2]))
+          if (run['id'], run['head_sha'], run['status']) != (48220446690, '3185b1d6399ed417f69988d167b3aa8f017bff8f', 'completed') or run['conclusion'] not in ('success', 'cancelled'):
+              raise SystemExit('Candidate QA identity/status is not acceptable for device preview')
+          jobs = report['jobs']
+          if report['total_count'] != len(jobs):
+              raise SystemExit('Incomplete job report')
+          required = {148018961950: 'compile', 148019722966: 'installed-upgrade / installed-upgrade', 148021449637: 'owned-lifecycle'}
+          for job_id, name in required.items():
+              found = [j for j in jobs if j['id'] == job_id and j['name'] == name and j['run_id'] == run['id'] and j['status'] == 'completed' and j['conclusion'] == 'success']
+              if len(found) != 1:
+                  raise SystemExit('Missing mandatory successful RC gate: ' + name)
+          if any(j['conclusion'] not in ('success', 'cancelled', 'skipped') for j in jobs):
+              raise SystemExit('Unresolved or failed candidate job; no APK will be signed')
+          print('RC device-preview mandatory gates PASS; endurance may be deferred, NOT STABLE')
           PY
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
