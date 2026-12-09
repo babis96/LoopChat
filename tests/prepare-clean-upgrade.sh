@@ -5,12 +5,18 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 die(){ echo "FAIL: $*" >&2; exit 1; }
-[[ $# == 2 ]] || die 'usage: prepare-clean-upgrade.sh candidate-full-sha fresh-output-directory'
+[[ $# == 2 || $# == 3 ]] || die 'usage: prepare-clean-upgrade.sh candidate-full-sha fresh-output-directory [baseline-full-sha]'
 candidate=$1
 [[ "$candidate" =~ ^[0-9a-f]{40}$ ]] || die 'full candidate SHA required'
-baseline=761d121351ca34046c531c6f950893e728171fc3
+baseline=${3:-761d121351ca34046c531c6f950893e728171fc3}
+case "$baseline" in
+ 761d121351ca34046c531c6f950893e728171fc3|2c67f4420d36451edab3aa82c24d66a929c4bc80) ;;
+ *) die 'baseline not in audited upgrade allowlist' ;;
+esac
+[[ "$(git rev-parse --is-inside-work-tree)" == true ]] || die 'git worktree required'
 repo=$(git rev-parse --show-toplevel)
 [[ "$(git -C "$repo" rev-parse "$candidate^{commit}")" == "$candidate" ]] || die 'candidate unavailable'
+[[ "$(git -C "$repo" rev-parse "$baseline^{commit}")" == "$baseline" ]] || die 'baseline unavailable'
 git -C "$repo" merge-base --is-ancestor "$baseline" "$candidate" || die 'candidate not a baseline descendant'
 : "${ANDROID_HOME:?Android SDK required}"
 signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
