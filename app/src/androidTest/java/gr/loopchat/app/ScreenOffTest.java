@@ -805,6 +805,12 @@ public class ScreenOffTest {
   }
  }
  @Test public void testProductionServiceCoreKeepsBrowserAcrossMainActivityRecreation()throws Exception{
+  // This fixture changes emulator radio state. Do not select it implicitly in
+  // a generic instrumentation sweep. The historical explicit class list stays supported.
+  android.os.Bundle arguments=InstrumentationRegistry.getArguments();
+  String method="gr.loopchat.app.ScreenOffTest#testProductionServiceCoreKeepsBrowserAcrossMainActivityRecreation";
+  boolean explicitlySelected=java.util.Arrays.asList(arguments.getString("class","").split(",")).contains(method);
+  org.junit.Assume.assumeTrue("Explicit isolated lifecycle fixture only",explicitlySelected);
   Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
   assertTrue("Dedicated debug emulator required",(target.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&(android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone")));
   assertTrue("Fresh journal required",target.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
