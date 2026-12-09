@@ -1,10 +1,14 @@
 'use strict';
 // Separate short repeated-work pilot native log contract; never an endurance certificate.
 const {verify}=require('./endurance-evidence.js');
+const {progress}=require('./endurance-progress.js');
+const fullModes=['foreground','screen-off','multitasking','mixed'];
+const fullReceiptCount=97,fullGapMs=360000;
 function repeatLog(verify, instrumentation, logcat, mode="foreground-repeat-pilot") {
  const profile=/^(foreground|screen-off|multitasking)-repeat-(pilot|15m|60m)$/.exec(mode);
- if(!profile)throw Error("invalid repeat mode");
- const minimumSeconds={pilot:180,"15m":900,"60m":3600}[profile[2]];
+ const full=fullModes.includes(mode);
+ if(!profile&&!full)throw Error("invalid repeat mode");
+ const minimumSeconds=full?(mode==="mixed"?86400:28800):{pilot:180,"15m":900,"60m":3600}[profile[2]];
  const summaries=[...instrumentation.matchAll(/^\s*OK \((\d+) tests?\)\s*$/gm)].map(m=>m[1]);
  if(summaries.length!==1||summaries[0]!=="1"||/FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|Process crashed/.test(instrumentation))throw Error("instrumentation not successful");
  const durations=[...instrumentation.matchAll(/^\s*Time: ((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,3})?)\s*$/gm)].map(m=>Number(m[1].replace(/,/g,"")));
@@ -25,7 +29,16 @@ function repeatLog(verify, instrumentation, logcat, mode="foreground-repeat-pilo
    if(!isolated)throw Error("row before startup isolation");
    if(!event.startsWith("ENDURANCE_REPEAT_ROW "))throw Error("malformed row");
    if(terminal)throw Error("row after terminal");
-   rows.push(JSON.parse(event.slice("ENDURANCE_REPEAT_ROW ".length)));
+   const raw=event.slice("ENDURANCE_REPEAT_ROW ".length);
+   const row=JSON.parse(raw);
+   if(full){
+    if(raw.length>=3000||!row||Object.prototype.hasOwnProperty.call(row,"_observedClicks")||!Array.isArray(row._newObservedClicks)||row._newObservedClicks.length>1)throw Error("invalid compact click evidence");
+    const prior=rows.length?rows[rows.length-1]._observedClicks:[];
+    if(row.clicks!==prior.length+row._newObservedClicks.length)throw Error("compact click count mismatch");
+    row._observedClicks=prior.concat(row._newObservedClicks);
+    delete row._newObservedClicks;
+   }else if(Object.prototype.hasOwnProperty.call(row,"_newObservedClicks"))throw Error("unexpected compact evidence in pilot");
+   rows.push(row);
   }else if(event.startsWith("OWNED_ENDURANCE_REPEAT_PASS")){
    if(terminal||event!=="OWNED_ENDURANCE_REPEAT_PASS")throw Error("invalid terminal marker");
    terminal=true;
@@ -33,6 +46,16 @@ function repeatLog(verify, instrumentation, logcat, mode="foreground-repeat-pilo
  }
  if(!terminal)throw Error("missing terminal marker");
  const result=verify(rows,mode);
+ if(full){
+  const phase=x=>!x.interactive?"screen-off":x.foreground?"foreground":"multitasking";
+  for(let i=1;i<rows.length;i++){
+   const p=rows[i-1],x=rows[i],delta=x.confirmed-p.confirmed;
+   if(delta>1||((i===rows.length-1||phase(x)!==phase(p))&&(delta!==0||x.clicks!==p.clicks)))throw Error("ambiguous full receipt interval");
+  }
+  const p=progress(verify,rows,mode,fullGapMs);
+  if(p.segments.some(s=>s.receipts!==fullReceiptCount)||result.confirmed!==fullReceiptCount*(mode==="mixed"?3:1))throw Error("full profile receipt count");
+  result.activeProgress=p.segments;
+ }
  if(rows[rows.length-1].elapsed-rows[0].elapsed>durations[0]*1000+1)throw Error("sample span exceeds instrumentation duration");
  return result;
 }
@@ -60,6 +83,39 @@ function selfTest(){
   let rejected=false;try{repeatLog(verify,ins,raw,mode);}catch(e){rejected=true;}ck(rejected);
  }
  let rejected=false;try{repeatLog(verify,ins,log,"foreground");}catch(e){rejected=true;}ck(rejected);
+ // Synthetic full-duration rows preserve the complete ledger via one new ID per sample.
+ const fullRows=mode=>{
+  const phases=mode==="mixed"?["foreground","screen-off","multitasking"]:[mode],out=[];
+  let count=0;
+  for(const kind of phases)for(let k=0;k<=960;k++){
+   const added=k>=1&&k<=951&&(k-1)%10===0||k===959;
+   const delta=added?[id(100+count++)]:[];
+   const i=out.length;
+   out.push({...rows[0],mode,seq:i,event:i===0?"start":"sample",elapsed:1000+30000*i,reads:i,attempts:count,confirmed:count,clicks:count,_newObservedClicks:delta,journalAttempts:count,journalConfirmed:count,interactive:kind!=="screen-off",foreground:kind==="foreground"});
+   delete out[i]._observedClicks;
+  }
+  const x={...out.at(-1),seq:out.length,event:"finish",elapsed:out.at(-1).elapsed+30000,_newObservedClicks:[],journalActive:false,active:false,leaseHeld:false,terminal:"COMPLETED"};
+  out.push(x);return out;
+ };
+ const fullNative=rs=>[start,...rs.map(line),end].join("\n");
+ for(const mode of fullModes){
+  const rs=fullRows(mode),duration="Time: "+(mode==="mixed"?86520:28860)+".000\nOK (1 test)\n",raw=fullNative(rs);
+  const got=repeatLog(verify,duration,raw,mode);
+  ck(got.confirmed===97*(mode==="mixed"?3:1));ck(got.activeProgress.every(s=>s.receipts===97&&s.maxGap<=360000));
+  for(const mutate of [
+   x=>x[1]._newObservedClicks=[],
+   x=>x[11]._newObservedClicks=[x[1]._newObservedClicks[0]],
+   x=>x[1]._newObservedClicks.push(id(999)),
+   x=>x[1]._observedClicks=[],
+   x=>x[1].padding="x".repeat(3000),
+   x=>x.splice(50,1),
+   x=>x[20].run=id(999),
+   x=>x.at(-1).confirmed--,
+  ]){
+   const copy=JSON.parse(JSON.stringify(rs));mutate(copy);let bad=false;
+   try{repeatLog(verify,duration,fullNative(copy),mode);}catch(e){bad=true;}ck(bad);
+  }
+ }
  return {total:n};
 }
 module.exports={repeatLog,selfTest};

@@ -86,7 +86,14 @@ final class EnduranceCollector {
   require(done.await(10,TimeUnit.SECONDS),"ledger observation timeout");
   if(error.get()!=null)throw new IllegalStateException("observation failed",error.get());
   JSONObject result=row.get();require(result!=null,"missing observation");
-  output.write(result.toString());output.write("\n");output.flush();
+  JSONObject encoded=result;
+  if(mode.equals("foreground")||mode.equals("screen-off")||mode.equals("multitasking")||mode.equals("mixed")){
+   JSONArray full=result.getJSONArray("_observedClicks"),delta=new JSONArray();
+   require(full.length()-priorClicks.length()<=1,"ambiguous compact click interval");
+   for(int i=priorClicks.length();i<full.length();i++)delta.put(full.get(i));
+   encoded=new JSONObject(result.toString());encoded.remove("_observedClicks");encoded.put("_newObservedClicks",delta);
+  }
+  output.write(encoded.toString());output.write("\n");output.flush();
   lastElapsed=result.getLong("elapsed");priorClicks=result.getJSONArray("_observedClicks");
   seq++;finished=terminal;
  }
