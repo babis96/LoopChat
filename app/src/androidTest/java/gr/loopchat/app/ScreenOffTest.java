@@ -359,10 +359,12 @@ public class ScreenOffTest {
  }
  @Test public void testOwnedCoreEnduranceRepeat()throws Exception{
   final String mode=InstrumentationRegistry.getArguments().getString("endurance_mode");
-  org.junit.Assume.assumeTrue("Explicit isolated repeated-work pilot only",mode!=null&&mode.matches("(foreground|screen-off|multitasking)-repeat-(pilot|15m|60m)"));
-  final boolean screenOff=mode.startsWith("screen-off-"),multitasking=mode.startsWith("multitasking-");
-  final long duration=mode.endsWith("-60m")?3600000L:mode.endsWith("-15m")?900000L:180000L;
-  final int limit=duration==3600000L?13:4;
+  final boolean full=mode!=null&&java.util.Arrays.asList("foreground","screen-off","multitasking","mixed").contains(mode);
+  org.junit.Assume.assumeTrue("Explicit isolated repeated-work profile only",full||(mode!=null&&mode.matches("(foreground|screen-off|multitasking)-repeat-(pilot|15m|60m)")));
+  if(full)assertEquals("Separate authorized local long test required","true",InstrumentationRegistry.getArguments().getString("endurance_local_long"));
+  final boolean mixed="mixed".equals(mode),screenOff=mode.startsWith("screen-off"),multitasking=mode.startsWith("multitasking");
+  final long duration=full?28800000L:mode.endsWith("-60m")?3600000L:mode.endsWith("-15m")?900000L:180000L;
+  final int limit=full?97:duration==3600000L?13:4,segments=mixed?3:1,totalLimit=limit*segments;
   Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
   assertTrue("Debug emulator only",(target.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&(android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone")));
   assertTrue(target.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
@@ -372,7 +374,7 @@ public class ScreenOffTest {
   String repeatPlaceholder="/*__ENDURANCE_REPEAT__*/";
   assertTrue(template.indexOf(repeatPlaceholder)>=0&&template.indexOf(repeatPlaceholder)==template.lastIndexOf(repeatPlaceholder));
   assertTrue(template.indexOf("/*__REPEAT_LIMIT__*/")>=0&&template.indexOf("/*__REPEAT_LIMIT__*/")==template.lastIndexOf("/*__REPEAT_LIMIT__*/"));
-  final String page=template.replace(placeholder,ledger).replace(repeatPlaceholder,enduranceAsset("endurance-repeat.js")).replace("/*__REPEAT_LIMIT__*/",Integer.toString(limit));
+  final String page=template.replace(placeholder,ledger).replace(repeatPlaceholder,enduranceAsset("endurance-repeat.js")).replace("/*__REPEAT_LIMIT__*/",Integer.toString(totalLimit));
   final String name="QA Endurance "+SessionJournal.newId(),route="/c/qa-endurance-"+SessionJournal.newId(),url="https://chatgpt.com"+route;
   final AtomicReference<ServiceCoreDriver> driver=new AtomicReference<>();
   final AtomicReference<EnduranceCollector> collector=new AtomicReference<>();
@@ -406,55 +408,60 @@ public class ScreenOffTest {
      waitFor("Owned service acquired",15000,()->d.backgroundAllowed()&&d.foreground()&&d.networkAvailable());
      ui(()->{try{collector.set(new EnduranceCollector(d,mode,evidence));}catch(Exception e){throw new AssertionError(e);}});
      EnduranceCollector c=collector.get();assertNotNull(c);
-     if(screenOff){
-      PowerManager power=target.getSystemService(PowerManager.class);assertNotNull(power);
-      shell("input keyevent 223");waitFor("Actual noninteractive screen before sampling",10000,()->!power.isInteractive());
-     }
-     if(multitasking){
-      shell("am start -W -a android.settings.SETTINGS");
-      long until=SystemClock.elapsedRealtime()+15000;
-      while(SystemClock.elapsedRealtime()<until&&!enduranceSettingsForeground())SystemClock.sleep(250);
-      assertTrue("Actual Settings foreground",enduranceSettingsForeground());
-      waitFor("Detached or unfocused production browser",10000,()->!d.foreground());
-     }
-     repeatSample(c,evidence,false,multitasking);
-     final long began=SystemClock.elapsedRealtime();
-     // Profile-specific scheduled releases, using real elapsed time. The actual engine owns all
-     // clicks and confirmations. Read-only collector samples continue during waits.
-     for(int n=1;n<=limit;n++){
-      long releaseAt=began+15000L+(duration-45000L)*(n-1)/(limit-1);
-      while(SystemClock.elapsedRealtime()<releaseAt){
-       SystemClock.sleep(Math.min(10000L,releaseAt-SystemClock.elapsedRealtime()>0?releaseAt-SystemClock.elapsedRealtime():1));
-       repeatSample(c,evidence,false,multitasking);
+     for(int segment=0;segment<segments;segment++){
+      final boolean phaseScreenOff=mixed?segment==1:screenOff,phaseMultitasking=mixed?segment==2:multitasking;
+      if(mixed&&segment==2){
+       shell("input keyevent 224");shell("wm dismiss-keyguard");
+       PowerManager power=target.getSystemService(PowerManager.class);assertNotNull(power);
+       waitFor("Actual interactive screen before mixed multitasking",10000,power::isInteractive);
       }
-      assertEquals("true",ownedEval(d,"window.qaRelease()"));
-      long deadline=SystemClock.elapsedRealtime()+35000L;
-      final int expected=n;
-      // Exact user receipt can be acknowledged while the response is busy.
-      // No forced tick, injected receipt, or direct click from the test.
-      boolean confirmed=false;
-      while(SystemClock.elapsedRealtime()<deadline){
-       SystemClock.sleep(8000);
-       repeatSample(c,evidence,false,multitasking);
-       confirmed=onUi(()->d.active()&&d.core.state.optInt("count")==expected&&d.core.state.optInt("confirmed")==expected);
-       if(confirmed)break;
+      if(phaseScreenOff){
+       PowerManager power=target.getSystemService(PowerManager.class);assertNotNull(power);
+       shell("input keyevent 223");waitFor("Actual noninteractive screen before sampling",10000,()->!power.isInteractive());
       }
-      assertTrue("Actual active receipt "+n,confirmed);
-      assertEquals("true",ownedEval(d,"window.qaSends==="+n+" && window.qaEnduranceStage==='working' && window.qaEnduranceErrors===0"));
-      if(n==limit){
-       while(SystemClock.elapsedRealtime()-began<duration){
-        SystemClock.sleep(10000);
-        repeatSample(c,evidence,false,multitasking);
+      if(phaseMultitasking){
+       shell("am start -W -a android.settings.SETTINGS");
+       long until=SystemClock.elapsedRealtime()+15000;
+       while(SystemClock.elapsedRealtime()<until&&!enduranceSettingsForeground())SystemClock.sleep(250);
+       assertTrue("Actual Settings foreground",enduranceSettingsForeground());
+       waitFor("Detached or unfocused production browser",10000,()->!d.foreground());
+      }
+      repeatSample(c,evidence,false,phaseMultitasking);
+      final long began=SystemClock.elapsedRealtime();
+      // No clock acceleration or forced ticks. Each phase earns its own sampled duration.
+      for(int n=1;n<=limit;n++){
+       long releaseAt=began+15000L+(duration-45000L)*(n-1)/(limit-1);
+       while(SystemClock.elapsedRealtime()<releaseAt){
+        SystemClock.sleep(Math.min(10000L,releaseAt-SystemClock.elapsedRealtime()>0?releaseAt-SystemClock.elapsedRealtime():1));
+        repeatSample(c,evidence,false,phaseMultitasking);
        }
+       assertEquals("true",ownedEval(d,"window.qaRelease()"));
+       long deadline=SystemClock.elapsedRealtime()+35000L;
+       final int expected=segment*limit+n;
+       boolean confirmed=false;
+       while(SystemClock.elapsedRealtime()<deadline){
+        SystemClock.sleep(8000);
+        repeatSample(c,evidence,false,phaseMultitasking);
+        confirmed=onUi(()->d.active()&&d.core.state.optInt("count")==expected&&d.core.state.optInt("confirmed")==expected);
+        if(confirmed)break;
+       }
+       assertTrue("Actual active receipt "+expected,confirmed);
+       assertEquals("true",ownedEval(d,"window.qaSends==="+expected+" && window.qaEnduranceStage==='working' && window.qaEnduranceErrors===0"));
+       if(n==limit){
+        while(SystemClock.elapsedRealtime()-began<duration){
+         SystemClock.sleep(10000);
+         repeatSample(c,evidence,false,phaseMultitasking);
+        }
+       }
+       assertEquals("true",ownedEval(d,"window.qaSettle()"));
       }
-      assertEquals("true",ownedEval(d,"window.qaSettle()"));
      }
      waitFor("Natural completion and released wake lease",20000,()->!d.active()&&"COMPLETED".equals(d.core.state.optString("phase"))&&LoopService.instance.get()==null);
-     repeatSample(c,evidence,true,multitasking);
+     repeatSample(c,evidence,true,multitasking||mixed);
      android.util.Log.i("LoopChatQA","OWNED_ENDURANCE_REPEAT_PASS");
     }finally{
-     if(screenOff){shell("input keyevent 224");shell("wm dismiss-keyguard");}
-     if(multitasking)shell("am start -W -n gr.loopchat.app/.MainActivity");
+     if(screenOff||mixed){shell("input keyevent 224");shell("wm dismiss-keyguard");}
+     if(multitasking||mixed)shell("am start -W -n gr.loopchat.app/.MainActivity");
      ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});
     }
    }
