@@ -272,7 +272,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
   CoreRecovery.prepareEvidence(core,event,true,document,user,turn,revision);loading=true;loadingAt=SystemClock.elapsedRealtime();readyAt=0;recoveryRetryAt=-1;recoveryLoadRetries=0;recoveryRebuilt=false;RuntimeHealth.record(core.state,RuntimeHealth.Event.RECOVERY);return requireJournal(event);
  }
  boolean scheduleRecoveryRead(String target){
-  if(!active()||!core.settings.recover||!dynamicHandoffAllowed()||core.runtime.handoff()!=0||!core.sessionRoute.equals(ClassicBrowser.conversationRoute(target)))return false;
+  if(core.state.optBoolean("streamGuard")||!active()||!core.settings.recover||!dynamicHandoffAllowed()||core.runtime.handoff()!=0||!core.sessionRoute.equals(ClassicBrowser.conversationRoute(target)))return false;
   if(!loading){
    if(!projectRouteAllowed()||core.state.optBoolean("recoveryGuard")||!core.nightRecovery.reload(core.state.optInt("count"),NightRecovery.STALE_MS,SystemClock.elapsedRealtime())||!prepareRecovery("TRANSIENT_PAGE_ERROR"))return false;
   }
@@ -283,7 +283,7 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  }
  boolean recoveryGate(long now){
   if(NightRecovery.loadTimedOut(loadingAt,now)){
-   if(!recoveryRebuilt&&core.state.optBoolean("recoveryGuard")&&core.settings.recover&&projectBound()&&networkAvailable()&&core.nightRecovery.recreate(now)){
+   if(!core.state.optBoolean("streamGuard")&&!recoveryRebuilt&&core.state.optBoolean("recoveryGuard")&&core.settings.recover&&projectBound()&&networkAvailable()&&core.nightRecovery.recreate(now)){
     recoveryRebuilt=true;loadingAt=now;readyAt=0;recoveryRetryAt=-1;recoveryLoadRetries=0;
     if(!requireJournal("RECOVERY_REBUILD_VIEW"))return false;
     try{closeBrowser(false);newBrowser(core.sessionRoute);status("Ανάκτηση ίδιας συνομιλίας — χωρίς νέα αποστολή");}catch(RuntimeException e){stop("Αδυναμία επαναδημιουργίας προβολής");}

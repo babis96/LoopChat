@@ -213,3 +213,5 @@ const tests=function(decide){
  return 236;
 };
 console.log(tests(decide)+' engine assertions PASS');
+
+console.log('PASS: '+JSON.stringify(require('./stream-error.test.js').selfTest(decide))+' stream failure assertions');
