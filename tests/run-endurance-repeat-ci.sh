@@ -25,15 +25,35 @@ node tests/endurance-repeat-assets.js
 adbq(){ adb -s "$serial" "$@"; }
 [[ "$(adbq get-state | tr -d '\r')" == device ]]
 [[ "$(adbq shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
-installed=$(adbq shell pm list packages | tr -d '\r')
-if grep -Eq '^package:gr\.loopchat\.app(\.test)?$' <<<"$installed"; then
- echo 'FAIL: expected fresh emulator without target or test package' >&2
- exit 1
+if $full; then
+ # Advisory lock only covers cooperating local invocations.
+ lockdir="${TMPDIR:-/tmp}/loopchat-local-endurance-$(id -u)"
+ (umask 077; mkdir -p -- "$lockdir")
+ [[ -d "$lockdir" && ! -L "$lockdir" && -O "$lockdir" ]]
+ exec 9>"$lockdir/$serial.lock"
+ flock -n 9 || { echo 'FAIL: emulator already locked by another local endurance run' >&2; exit 1; }
 fi
+boot_id=$(adbq shell cat /proc/sys/kernel/random/boot_id | tr -d '\r')
+[[ "$boot_id" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
+same_emulator(){
+ [[ "$(adbq get-state | tr -d '\r')" == device &&
+    "$(adbq shell getprop ro.kernel.qemu | tr -d '\r')" == 1 &&
+    "$(adbq shell cat /proc/sys/kernel/random/boot_id | tr -d '\r')" == "$boot_id" ]]
+}
+fresh_emulator(){
+ same_emulator || return 1
+ local installed
+ installed=$(adbq shell pm list packages | tr -d '\r') || return 1
+ if grep -Eq '^package:gr\.loopchat\.app(\.test)?$' <<<"$installed"; then
+  echo 'FAIL: expected fresh emulator without target or test package' >&2
+  return 1
+ fi
+}
+fresh_emulator
 if $full; then
  umask 077
  mkdir -m 700 -- "$work"
- printf 'source=%s\nmode=%s\nserial=%s\n' "$commit" "$mode" "$serial" > "$work/source.txt"
+ printf 'source=%s\nmode=%s\nserial=%s\nboot_id=%s\n' "$commit" "$mode" "$serial" "$boot_id" > "$work/source.txt"
  adbq shell getprop ro.build.fingerprint | tr -d '\r' >> "$work/source.txt"
  adbq shell getprop ro.build.version.sdk | tr -d '\r' >> "$work/source.txt"
  gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee "$work/build.txt"
@@ -43,6 +63,7 @@ else
  work=$(mktemp -d)
 fi
 capture_pid=
+owned_fixture=false
 stop_capture(){
  if [[ -n "$capture_pid" ]]; then
   kill "$capture_pid" 2>/dev/null || true
@@ -50,17 +71,34 @@ stop_capture(){
   capture_pid=
  fi
 }
-cleanup(){ stop_capture; if ! $full; then rm -rf -- "$work"; fi; }
+cleanup(){
+ local result=$?
+ stop_capture
+ # Failure/interruption: stop only the synthetic packages installed by this run,
+ # and only if the exact original disposable emulator is still attached.
+ if $full && $owned_fixture && (( result != 0 )); then
+  if same_emulator; then
+   adbq shell am force-stop gr.loopchat.app.test >> "$work/cleanup.txt" 2>&1 || true
+   adbq shell am force-stop gr.loopchat.app >> "$work/cleanup.txt" 2>&1 || true
+  else
+   printf '%s\n' 'Original emulator identity unavailable; no cleanup commands sent.' >> "$work/cleanup.txt"
+  fi
+ fi
+ if ! $full; then rm -rf -- "$work"; fi
+}
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+fresh_emulator
 adbq install app/build/outputs/apk/debug/app-debug.apk
+owned_fixture=true
 adbq install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adbq shell pm grant gr.loopchat.app android.permission.POST_NOTIFICATIONS
 adbq shell wm dismiss-keyguard
 adbq logcat -c
 adb -s "$serial" logcat -v threadtime -s LoopChatQA:I > "$work/logcat.txt" &
 capture_pid=$!
+same_emulator
 status=0
 args=()
 if $full; then args=(-e endurance_local_long true); fi
@@ -76,7 +114,10 @@ stop_capture
 if ! $full; then cat "$work/logcat.txt"; fi
 [[ "$status" == 0 ]]
 if $full; then
- node tests/endurance-repeat-log.js "$work/instrumentation.txt" "$work/logcat.txt" "$mode" | tee "$work/verified.json"
+ same_emulator
+ node tests/endurance-repeat-log.js "$work/instrumentation.txt" "$work/logcat.txt" "$mode" > "$work/verified.tmp"
+ mv -- "$work/verified.tmp" "$work/verified.json"
+ cat "$work/verified.json"
 else
  node tests/endurance-repeat-log.js "$work/instrumentation.txt" "$work/logcat.txt" "$mode"
 fi

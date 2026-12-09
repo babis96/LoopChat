@@ -80,7 +80,7 @@ jobs:
           node tests/endurance-repeat-summary.test.js
           node tests/endurance-repeat-registry.js --self-test
           node tests/endurance-repeat-archive-check.js --self-test
-          bash -n tests/run-endurance-repeat-ci.sh tests/prepare-clean-upgrade.sh tests/clean-upgrade.sh tests/run-clean-upgrade-ci.sh
+          for script in tests/run-endurance-repeat-ci.sh tests/prepare-clean-upgrade.sh tests/clean-upgrade.sh tests/run-clean-upgrade-ci.sh; do bash -n "$script"; done
           python3 tests/manifest-entrypoints.py app/src/main/AndroidManifest.xml --retired
           node --check app/src/main/assets/probe.js
           for test in engine send detection reliability dynamic; do node "tests/$test.test.js"; done
