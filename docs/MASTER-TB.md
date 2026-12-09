@@ -457,3 +457,7 @@ Reuse the same pending offline upgrade job to build the historical distributed-s
 
 ## Finalization — multitasking 15-minute profile
 Run 48206832039/job 147981282624 at 74b8f2d6373db49c27d742121f92fce7b2af8eb9: SUCCESS, independently verified from actual Android native logs; 906057ms sampled active span, 919.554s instrumentation, 95 samples, 4 confirmed active receipts, 216 additional reads, max conservative gap 293013ms, max sample gap 10025ms, terminal COMPLETED. Registry now 6/9 distinct independent offline profiles; continuous endurance remains uncertified. Foreground 60m job 147989847552 active, retain staged chain until serial run completes. No new runner or release. Estimated roadmap completion 60%, not a measured release certificate.
+
+
+## Finalization — failed foreground 60m evidence
+Run 48206832039 job 147989847552 at 74b8f2d6373db49c27d742121f92fce7b2af8eb9 failed independent verification despite successful instrumentation. 380 native samples, 13 confirmed local receipts, terminal COMPLETED. Twelve adjacent samples 96–141 ms apart had unchanged read counts; no counter rollback observed. Retain the complete failed native evidence separately; no certification or verifier threshold change. Fix release-boundary schedule to omit the extra fractional-wait sample, not the regular observations. New actual run required; two later jobs skipped.

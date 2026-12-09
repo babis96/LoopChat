@@ -14,9 +14,10 @@ function plan(mode){
  return {mode,duration,limit,gap,offsets,releaseSpacing,illustrativeGap,headroom:gap-illustrativeGap,...(full?{segments:mode==='mixed'?3:1,totalMinimumDuration:duration*(mode==='mixed'?3:1),totalReceipts:limit*(mode==='mixed'?3:1)}:{}),limits:'Planning arithmetic only; actual elapsed samples and verifier decide pass.'};
 }
 function selfTest(java,evidence){
- for(const fragment of ['15000L+(duration-45000L)*(n-1)/(limit-1)','duration==3600000L?13:4','SystemClock.elapsedRealtime()+35000L','Math.min(10000L,releaseAt','mode.endsWith("-60m")?3600000L:mode.endsWith("-15m")?900000L:180000L'])if(!java.includes(fragment))throw Error('Java schedule drift: '+fragment);
+ for(const fragment of ['15000L+(duration-45000L)*(n-1)/(limit-1)','duration==3600000L?13:4','SystemClock.elapsedRealtime()+35000L','Math.min(10000L,remaining)','mode.endsWith("-60m")?3600000L:mode.endsWith("-15m")?900000L:180000L'])if(!java.includes(fragment))throw Error('Java schedule drift: '+fragment);
  if(!evidence.includes('[["pilot",180000,4,90000],["15m",900000,4,360000],["60m",3600000,13,360000]]'))throw Error('evidence profile drift');
- let total=6;const ck=b=>{if(!b)throw Error('case '+total);total++;};
+ if(!java.includes('if(remaining<=10000L)break;\n        repeatSample(c,evidence,false,phaseMultitasking);'))throw Error('fractional sample guard');
+ let total=7;const ck=b=>{if(!b)throw Error('case '+total);total++;};
  for(const phase of ['foreground','screen-off','multitasking'])for(const suffix of ['pilot','15m','60m']){
   const p=plan(phase+'-repeat-'+suffix);ck(p.offsets.length===p.limit);ck(p.offsets[0]===15000);ck(p.offsets.at(-1)===p.duration-30000);ck(p.offsets.every((t,i)=>i===0||t>p.offsets[i-1]));ck(p.headroom>=0);
  }

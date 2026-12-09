@@ -431,8 +431,14 @@ public class ScreenOffTest {
       // No clock acceleration or forced ticks. Each phase earns its own sampled duration.
       for(int n=1;n<=limit;n++){
        long releaseAt=began+15000L+(duration-45000L)*(n-1)/(limit-1);
-       while(SystemClock.elapsedRealtime()<releaseAt){
-        SystemClock.sleep(Math.min(10000L,releaseAt-SystemClock.elapsedRealtime()>0?releaseAt-SystemClock.elapsedRealtime():1));
+       // Do not sample again after a fractional wait at the release boundary:
+       // the production driver may not have had another read interval yet.
+       // The next actual observation is after release and the receipt wait.
+       while(true){
+        long remaining=releaseAt-SystemClock.elapsedRealtime();
+        if(remaining<=0)break;
+        SystemClock.sleep(Math.min(10000L,remaining));
+        if(remaining<=10000L)break;
         repeatSample(c,evidence,false,phaseMultitasking);
        }
        assertEquals("true",ownedEval(d,"window.qaRelease()"));
