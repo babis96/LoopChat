@@ -47,8 +47,30 @@ jobs:
           javac -encoding UTF-8 -d /tmp/classic-qa app/src/main/java/gr/loopchat/app/ClassicBrowser.java tests/ClassicBrowserTest.java app/src/main/java/gr/loopchat/app/ProjectLinks.java tests/ProjectLinksTest.java
           java -cp /tmp/classic-qa gr.loopchat.app.ClassicBrowserTest
           java -cp /tmp/classic-qa gr.loopchat.app.ProjectLinksTest
-      - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+      - name: Build distribution APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/heads/road-to-4.0 ]]; then
+            gradle --no-daemon :app:assembleRelease
+            apk=app/build/outputs/apk/release/app-release-unsigned.apk
+            aapt="$ANDROID_HOME/build-tools/34.0.0/aapt"
+            badging="$("$aapt" dump badging "$apk")"
+            if grep -Eq '^application-debuggable([[:space:]]|$)' <<<"$badging"; then
+              echo "::error::4.0 distribution must not be debuggable."
+              exit 1
+            fi
+            package="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$badging")"
+            code="$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" <<<"$badging")"
+            [[ "$package" == gr.loopchat.app && "$code" =~ ^[0-9]+$ ]]
+            (( 10#$code > 63 && 10#$code <= 2100000000 ))
+            printf '%s\n' "$badging" | grep '^package: '
+          else
+            gradle --no-daemon :app:assembleDebug
+            apk=app/build/outputs/apk/debug/app-debug.apk
+          fi
+          [[ -f "$apk" ]]
+          printf 'LOOPCHAT_UNSIGNED_APK=%s\n' "$apk" >> "$GITHUB_ENV"
       - name: Sign APK with permanent LoopChat key
         env:
           LOOPCHAT_SIGNING_B64: ${{ secrets.LOOPCHAT_SIGNING_B64 }}
@@ -67,10 +89,22 @@ jobs:
           unset LOOPCHAT_SIGNING_B64
           signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
           mkdir -p dist
-          "$signer" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out dist/LoopChat.apk app/build/outputs/apk/debug/app-debug.apk
+          "$signer" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out dist/LoopChat.apk "$LOOPCHAT_UNSIGNED_APK"
           verification="$("$signer" verify --verbose --print-certs dist/LoopChat.apk)"
           printf '%s\n' "$verification"
           printf '%s\n' "$verification" | grep -Fx 'Signer #1 certificate SHA-256 digest: a2f8ac077cbfb48e0e30326e5df6f3b571126bc1199fcb2ed171f0844e99b296'
+          if [[ "$GITHUB_REF" == refs/heads/road-to-4.0 ]]; then
+            [[ "$(grep -cE '^Signer #[0-9]+ certificate SHA-256 digest:' <<<"$verification")" == 1 ]]
+            aapt="$ANDROID_HOME/build-tools/34.0.0/aapt"
+            signed_badging="$("$aapt" dump badging dist/LoopChat.apk)"
+            if grep -Eq '^application-debuggable([[:space:]]|$)' <<<"$signed_badging"; then exit 1; fi
+            signed_package="$(printf '%s\n' "$signed_badging" | grep '^package: ')"
+            unsigned_package="$("$aapt" dump badging "$LOOPCHAT_UNSIGNED_APK" | grep '^package: ')"
+            [[ "$signed_package" == "$unsigned_package" ]]
+            printf '%s\n' "$signed_package"
+            printf 'Source commit: %s\n' "$GITHUB_SHA"
+            sha256sum dist/LoopChat.apk
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: LoopChat-APK
