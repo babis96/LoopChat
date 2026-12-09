@@ -465,3 +465,7 @@ Run 48206832039 job 147989847552 at 74b8f2d6373db49c27d742121f92fce7b2af8eb9 fai
 
 ## Finalization — integrated candidate compile PASS
 Run 48220446690 job 148018961950 at 3185b1d6399ed417f69988d167b3aa8f017bff8f passed both debug/instrumentation assembly and release Java compilation. Independently checked checkout, job status and native compile output; 1555401 assertions reported by the 15 Java suites, plus separately listed Python/JS regressions. Selected evidence stored in docs/finalization-compile-48220446690-148018961950.json. Upgrade, lifecycle, remaining repeat profiles, full continuous gates and permanent signing remain separate. No runtime or Stable certification inferred.
+
+
+## Finalization — installed release variant upgrade PASS
+Run 48220446690 job 148019722966 at 3185b1d6399ed417f69988d167b3aa8f017bff8f passed exact distributed source baseline 2c67f4420d36451edab3aa82c24d66a929c4bc80, disposable signer upgrade 63 -> 64, four ordered token-bound Android receipts, paused first launch and data preservation. Actual host verifier passed; independently checked eleven provenance and receipt conditions directly from GitHub logs. Evidence: docs/finalization-upgrade-48220446690-148019722966.json. No permanent signing, real personal data or physical device certificate.

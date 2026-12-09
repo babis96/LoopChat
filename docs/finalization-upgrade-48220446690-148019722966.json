@@ -1,0 +1,30 @@
+{
+  "workflowRun": 48220446690,
+  "job": 148019722966,
+  "commit": "3185b1d6399ed417f69988d167b3aa8f017bff8f",
+  "baseline": "2c67f4420d36451edab3aa82c24d66a929c4bc80",
+  "conclusion": "success",
+  "scope": "offline-disposable-signer-installed-release-fixture",
+  "versionTransition": [
+    63,
+    64
+  ],
+  "checks": {
+    "checkout": true,
+    "source": true,
+    "hashes": true,
+    "signer": true,
+    "versions": true,
+    "orderedInstall": true,
+    "native": true,
+    "token": true,
+    "noFailure": true,
+    "hostVerifier": true,
+    "metadataOrder": true
+  },
+  "transcript": "UPGRADE_SOURCE 2c67f4420d36451edab3aa82c24d66a929c4bc80 3185b1d6399ed417f69988d167b3aa8f017bff8f\nUPGRADE_APK_SHA256 baseline.apk f01de8227314abf3a9baa6f826b2cf178d187ef4f53cb6d775c85e08e9909c9b\nUPGRADE_APK_SHA256 candidate.apk 7e2b08a55978d9df61eaef763350cca8298ef9fdf6141b22de3bd12fcfab5070\nUPGRADE_APK_SHA256 candidate-test.apk cb02e905ceaa2af116d118165ac2863266fc865f4bbb9c49df9bb2c451b829b3\nUPGRADE_SIGNERS e458e2a1cbdbf5526690b628ba70c83626dd9bdeb9d580d36795ed0115da26e5 e458e2a1cbdbf5526690b628ba70c83626dd9bdeb9d580d36795ed0115da26e5 e458e2a1cbdbf5526690b628ba70c83626dd9bdeb9d580d36795ed0115da26e5\nUPGRADE_VERSIONS 63 64\nPerforming Streamed Install\nSuccess\nPerforming Streamed Install\nSuccess\n\ngr.loopchat.app.CleanUpgradeTest:.\n\nTime: 0.675\n\nOK (1 test)\nPerforming Streamed Install\nSuccess\n\ngr.loopchat.app.CleanUpgradeTest:.\n\nTime: 8.374\n\nOK (1 test)\nPASS: installed upgrade 63 -> 64; both token-bound Android fixture receipts",
+  "nativeLog": "12-09 03:28:27.665  3291  3533 I LoopChatQA: CLEAN_UPGRADE_SEED_PASS edd8a0b2f01d4020a9625d6112a118e1\n12-09 03:28:31.075  3864  3908 I LoopChatQA: CLEAN_UPGRADE_RELEASE_VARIANT_PASS edd8a0b2f01d4020a9625d6112a118e1\n12-09 03:28:39.216  3864  3908 I LoopChatQA: CLEAN_UPGRADE_PAUSED_LAUNCH_PASS edd8a0b2f01d4020a9625d6112a118e1\n12-09 03:28:39.216  3864  3908 I LoopChatQA: CLEAN_UPGRADE_DATA_PRESERVED_PASS edd8a0b2f01d4020a9625d6112a118e1",
+  "hostVerifier": "PASS: upgrade 63 -> 64, four token-matched Android receipts including release and paused launch",
+  "permanentSigningCertified": false,
+  "physicalDeviceCertified": false
+}
