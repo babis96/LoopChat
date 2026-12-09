@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tap_desc">Πατάει κουμπιά ενεργειών στην εφαρμογή ChatGPT, μόνο όταν το ενεργοποιείς εσύ από το LoopChat. Διαβάζει μόνο την οθόνη του ChatGPT.</string>
+</resources>
