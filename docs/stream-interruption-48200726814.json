@@ -1,0 +1,32 @@
+{
+  "workflowRun": 48200726814,
+  "job": 147952074866,
+  "commit": "d8ca66f2ac4004344d1451f7fc7cf074caa3c4b1",
+  "verifierCommit": "d8ca66f2ac4004344d1451f7fc7cf074caa3c4b1",
+  "instrumentation": "Time: 43.873\nOK (1 test)",
+  "nativeLog": "12-09 01:01:05.893  3329  3523 I LoopChatQA: RECOVERY_STARTUP_ISOLATED_PASS\n12-09 01:01:18.187  3329  3523 I LoopChatQA: STREAM_ALERT_CLASSIFIED_PASS\n12-09 01:01:44.672  3329  3523 I LoopChatQA: STREAM_ACK_READ_ONLY_NO_RETRY_NO_RESEND_PASS",
+  "summary": {
+    "scope": "offline-fixture",
+    "pid": 3329,
+    "seconds": 43.873,
+    "receipts": [
+      {
+        "marker": "RECOVERY_STARTUP_ISOLATED_PASS",
+        "stamp": "12-09 01:01:05.893"
+      },
+      {
+        "marker": "STREAM_ALERT_CLASSIFIED_PASS",
+        "stamp": "12-09 01:01:18.187"
+      },
+      {
+        "marker": "STREAM_ACK_READ_ONLY_NO_RETRY_NO_RESEND_PASS",
+        "stamp": "12-09 01:01:44.672"
+      }
+    ],
+    "assertedRecoveryCount": 1,
+    "assertedSendCount": 1,
+    "assertedResendCount": 0,
+    "assertedRetryClicks": 0,
+    "liveServiceCertified": false
+  }
+}

@@ -429,3 +429,7 @@ Compile 48193929519/job 147928622987 passed including release Java compilation; 
 
 ## TB-162–163 — initial stream recovery certified
 Run 48198531775/job 147944532585 at 57639f8 SUCCESS, independent native verifier PASS, PID 2832, 35.512s instrumentation, three exact ordered markers, asserted one read-only recovery, zero sends/resends/Retry clicks. Archive docs/stream-interruption-48198531775.json. Offline initial-response fixture only, not the acknowledged-send case or live ChatGPT. Three staged commits integrated after zero competing runs; 227 integrated, estimate 56%. Await compile gate before acknowledged-send QA.
+
+
+## TB-165–166 — acknowledged stream recovery certified
+Run 48200726814/job 147952074866 at d8ca66f SUCCESS. Independent native verifier PASS, PID 3329, 43.873s instrumentation, ordered three exact markers. The inspected instrumentation asserts one original send and confirmed receipt, one read-only recovery, zero resends and Retry clicks, and natural completion. Archive docs/stream-interruption-48200726814.json. Both offline stream scenarios now certified; actual live-service recovery remains unverified. Estimate 57%; resume serial 15m Endurance pilots. No release APK, no signature changes.
