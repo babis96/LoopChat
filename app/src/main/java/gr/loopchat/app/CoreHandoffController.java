@@ -18,8 +18,12 @@ final class CoreHandoffController {
  void postClick(int token,String args,long deadline,long delay){final int serial=core.inspectSerial;final Object host=port.browserIdentity();port.post(()->{if(sameOperation(token,serial,host))clickRollover(token,args,deadline);},delay);}
  static void put(JSONObject state,String key,Object value){CoreJournalWriter.put(state,key,value);}
  static JSONObject parse(String raw)throws Exception{return CoreSendController.parse(raw);}
+ boolean pauseBeforeHandoffMutation(){
+  if(!ViewHealth.scheduledPauseDue(port.deadline(),SystemClock.elapsedRealtime(),true))return false;
+  port.stop("Προγραμματισμένη παύση κατά τη μετάβαση — καμία νέα αποστολή");return true;
+ }
  void beginRollover(){
-  if(!port.active()||!port.canRun()||port.evaluating()||core.runtime.handoff()!=0||!port.conversation())return;if(!core.settings.policy.rollover(core.settings.rollover)){port.stop("Η πολιτική έργου δεν επιτρέπει μετάβαση");return;}
+  if(!port.active()||!port.canRun()||port.evaluating()||core.runtime.handoff()!=0||!port.conversation())return;if(pauseBeforeHandoffMutation())return;if(!core.settings.policy.rollover(core.settings.rollover)){port.stop("Η πολιτική έργου δεν επιτρέπει μετάβαση");return;}
   final int token=port.epoch(),serial=++core.inspectSerial;final String old=core.sessionRoute;final String cmd=core.sessionCommand;
   if(port.dynamic()&&!port.dynamicHandoffAllowed()){port.stop("Ο δυναμικός ΤΒ απαιτεί ενεργό σύνδεσμο έργου και ασφαλή συνεδρία");return;}
   final boolean idle=port.dynamic()&&"idle".equals(core.state.optString("handoffMode"));
@@ -32,9 +36,10 @@ final class CoreHandoffController {
    if(token!=port.epoch()||serial!=core.inspectSerial||!port.active()||!port.canRun()||core.runtime.phase()!=RuntimeState.Phase.HANDOFF_INSPECT)return;
    if(!port.networkAvailable()){port.move(RuntimeState.Phase.MONITOR);port.resetReadTimers();return;}
    try{JSONObject r=parse(raw);if(!port.conversation()||!old.equals(ClassicBrowser.pageRoute(port.url()))||(port.dynamic()&&!port.dynamicHandoffAllowed())){port.stop("Δεν επιβεβαιώθηκε ασφαλής μετάβαση συνομιλίας");return;}if(!r.optBoolean("ok")){port.move(RuntimeState.Phase.MONITOR);port.resetReadTimers();port.status("Η προβολή άλλαξε — επανέλεγχος πριν τη μετάβαση");return;}
+    if(pauseBeforeHandoffMutation())return;
     core.handoff.rolloverText=r.optString("text");if(core.handoff.rolloverText.isEmpty()){port.stop("Δεν δημιουργήθηκε εντολή συνέχειας");return;}if(port.dynamic())put(core.state,"handoffPromptDigest",SessionJournal.digest(core.handoff.rolloverText));
     core.handoff.rolloverOldRoute=old;core.handoff.rolloverNewRoute="";core.handoff.handoffTarget.reset();put(core.state,"handoffTarget","");put(core.state,"handoffCandidate","");put(core.state,"handoffClickRequested",false);put(core.state,"handoffReceiptVerified",false);put(core.state,"handoffRouteKind","");put(core.state,"handoffClickObserved",false);put(core.state,"handoffClickDocument","");put(core.state,"handoffAnchorRoute","");put(core.state,"handoffAnchorTurn","");put(core.state,"handoffLastProof","");put(core.state,"handoffRevealCount",0);core.handoff.resetEvidence();port.move(RuntimeState.Phase.HANDOFF_HOME);core.handoff.rolloverDeadline=SystemClock.elapsedRealtime()+900000;
-    if(!port.requireJournal("HANDOFF_START"))return;port.status(idle?"Αδράνεια — άνοιγμα νέας συνομιλίας":"Μέγιστο μήκος — άνοιγμα νέας συνομιλίας");port.openHome();
+    if(!port.requireJournal("HANDOFF_START"))return;if(pauseBeforeHandoffMutation())return;port.status(idle?"Αδράνεια — άνοιγμα νέας συνομιλίας":"Μέγιστο μήκος — άνοιγμα νέας συνομιλίας");port.openHome();
    }catch(Exception e){if(core.runtime.phase()==RuntimeState.Phase.HANDOFF_INSPECT){port.move(RuntimeState.Phase.MONITOR);port.resetReadTimers();port.status("Προσωρινή αστοχία ανάγνωσης σημείου συνέχειας");}else port.stop("Αδυναμία μεταφοράς σημείου συνέχισης");}
   });
  }
@@ -103,7 +108,9 @@ final class CoreHandoffController {
    if(!port.networkAvailable()){port.move(RuntimeState.Phase.HANDOFF_HOME);return;}
    try{JSONObject r=parse(raw);if(r.optBoolean("error")||r.optBoolean("draft")){port.stop("Η νέα συνομιλία δεν είναι κενή ή εμφανίζει σφάλμα");return;}if(!r.optBoolean("ready")){port.move(RuntimeState.Phase.HANDOFF_HOME);return;}
     if(!"/".equals(ClassicBrowser.pageRoute(port.url()))){port.stop("Αλλαγή σελίδας πριν την εισαγωγή");return;}
+    if(pauseBeforeHandoffMutation())return;
     port.move(RuntimeState.Phase.HANDOFF_FILL);if(!port.requireJournal("HANDOFF_PREPARE"))return;
+    if(pauseBeforeHandoffMutation())return;
     final String args=JSONObject.quote(core.handoff.rolloverText)+",\"\",false,"+port.backgroundAllowed()+",true";
     final Object fillHost=port.browserIdentity();
     port.eval("return JSON.stringify(fillAndSend("+args+"));",filled->{if(!sameOperation(token,serial,fillHost)||!valid(token)||core.runtime.phase()!=RuntimeState.Phase.HANDOFF_FILL)return;try{JSONObject result=parse(filled);if(!result.optBoolean("ok")){if(result.optBoolean("noMutation")&&result.optBoolean("recheck")&&!core.state.optBoolean("handoffClickRequested")){port.move(RuntimeState.Phase.HANDOFF_HOME);return;}port.stop("Νέο chat: "+result.optString("why"));return;}postClick(token,args,SystemClock.elapsedRealtime()+60000,350);}catch(Exception e){port.stop("Αδυναμία εισαγωγής σε νέο chat");}});
@@ -111,8 +118,9 @@ final class CoreHandoffController {
   });
  }
  void clickRollover(int token,String args,long deadline){
-  if(!valid(token)||core.runtime.phase()!=RuntimeState.Phase.HANDOFF_FILL)return;if(SystemClock.elapsedRealtime()>=core.handoff.rolloverDeadline){port.stop("Λήξη χρόνου μετάβασης — δεν γίνεται νέα αποστολή");return;}if(port.dynamic()&&!port.dynamicHandoffAllowed()){port.stop("Η σύνδεση του έργου άλλαξε — ασφαλής παύση");return;}if(!core.settings.policy.rollover(core.settings.rollover)){port.stop("Η πολιτική έργου δεν επιτρέπει μετάβαση");return;}if(!port.resourceGate())return;if(port.deadline()>0&&SystemClock.elapsedRealtime()>=port.deadline()){port.stop("Προγραμματισμένη παύση κατά τη μετάβαση");return;}if(!port.networkAvailable()){if(SystemClock.elapsedRealtime()<core.handoff.rolloverDeadline){port.status("Νέο chat — αναμονή δικτύου πριν από την αποστολή");postClick(token,args,SystemClock.elapsedRealtime()+60000,5000);return;}port.stop("Χάθηκε η σύνδεση στη μετάβαση — έλεγξε το νέο chat");return;}
+  if(!valid(token)||core.runtime.phase()!=RuntimeState.Phase.HANDOFF_FILL)return;if(SystemClock.elapsedRealtime()>=core.handoff.rolloverDeadline){port.stop("Λήξη χρόνου μετάβασης — δεν γίνεται νέα αποστολή");return;}if(port.dynamic()&&!port.dynamicHandoffAllowed()){port.stop("Η σύνδεση του έργου άλλαξε — ασφαλής παύση");return;}if(!core.settings.policy.rollover(core.settings.rollover)){port.stop("Η πολιτική έργου δεν επιτρέπει μετάβαση");return;}if(pauseBeforeHandoffMutation())return;if(!port.resourceGate())return;if(!port.networkAvailable()){if(SystemClock.elapsedRealtime()<core.handoff.rolloverDeadline){port.status("Νέο chat — αναμονή δικτύου πριν από την αποστολή");postClick(token,args,SystemClock.elapsedRealtime()+60000,5000);return;}port.stop("Χάθηκε η σύνδεση στη μετάβαση — έλεγξε το νέο chat");return;}
   if(!"/".equals(ClassicBrowser.pageRoute(port.url()))){port.stop("Αλλαγή σελίδας πριν την αποστολή");return;}
+  if(pauseBeforeHandoffMutation())return;
   if(!core.state.optBoolean("handoffClickRequested")){put(core.state,"handoffClickRequested",true);if(!port.requireJournal("HANDOFF_CLICK_INTENT"))return;}
   final int clickSerial=core.inspectSerial;final Object clickHost=port.browserIdentity();
   port.eval("return JSON.stringify(clickFilled("+args+"));",raw->{if(!sameOperation(token,clickSerial,clickHost)||core.runtime.phase()!=RuntimeState.Phase.HANDOFF_FILL)return;try{
