@@ -6,8 +6,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: loopchat-workbench-alpha
-  cancel-in-progress: true
+  group: loopchat-finalization-serial-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   compile:
     if: github.repository == 'babis96/LoopChat'

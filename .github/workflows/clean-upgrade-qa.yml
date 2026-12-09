@@ -3,6 +3,9 @@ on:
   push:
     branches: [road-to-4.0]
     paths: ['.github/workflows/clean-upgrade-qa.yml']
+concurrency:
+  group: loopchat-finalization-serial-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
