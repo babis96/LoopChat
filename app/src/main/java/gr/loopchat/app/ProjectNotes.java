@@ -77,7 +77,10 @@ final class ProjectNotes {
   return history!=null&&prefs(c).edit().putString("chatlinks:"+name,new JSONArray(history).toString()).commit();
  }
  static String export(Context c){String name=current(c);JSONObject j=load(c,name);return "PROJECT: "+name+"\nMODE: "+j.optString("mode","Implementation")+"\nMISSION: "+j.optString("mission")+"\nCHECKPOINT: "+j.optString("checkpoint")+"\nNEXT TASK: "+j.optString("next")+"\nCONSTRAINTS: "+j.optString("constraints")+"\nUSER-VERIFIED MILESTONES: "+j.optInt("done")+"/"+j.optInt("total");}
- static ProjectPolicy policy(Context c){return ProjectPolicy.read(load(c,current(c)));}
+ static ProjectPolicy policy(Context c){
+  try{return ProjectPolicy.read(new JSONObject(prefs(c).getString(key(current(c)),"{}")));}
+  catch(Exception e){return ProjectPolicy.denied();}
+ }
  static String commandFor(Context c,String base,boolean attach){
   if(!attach)return base;
   JSONObject j=load(c,current(c));String mode=j.optString("mode","Implementation");
