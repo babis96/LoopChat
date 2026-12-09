@@ -179,11 +179,11 @@ final class ServiceCoreDriver implements LoopDriverPort,CoreSendController.Port,
  }
  public void tick(){
   if(!canRun())return;long now=SystemClock.elapsedRealtime();
-  if(cleanupRunning){if(!cleanupSafe())finishCleanup(false);return;}
   // Respect the selected duration even if the network or renderer is unavailable.
   // An outstanding mutation still follows its receipt/watchdog path.
-  if(ViewHealth.scheduledPauseDue(sessionDeadline,now,SessionSupervisor.mayRetryDriver(core.runtime.phase()))){stop("Προγραμματισμένη παύση — διατηρήθηκε η συνεδρία");return;}
+  if(!cleanupRunning&&ViewHealth.scheduledPauseDue(sessionDeadline,now,SessionSupervisor.mayRetryDriver(core.runtime.phase()))){stop("Προγραμματισμένη παύση — διατηρήθηκε η συνεδρία");return;}
   if(!resourceGate())return;
+  if(cleanupRunning){if(!cleanupSafe())finishCleanup(false);return;}
   if(!projectBound()){stop("Η πολιτική ή ο σύνδεσμος έργου άλλαξε");return;}
   if(ViewHealth.driverGap(lastPulse,now)){RuntimeHealth.record(core.state,RuntimeHealth.Event.DRIVER_GAP);resetReadTimers();invalidateActivity();if(core.runtime.phase()==RuntimeState.Phase.INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);}}lastPulse=now;
   if(!networkAvailable())cancelOfflineRead();
