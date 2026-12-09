@@ -33,6 +33,36 @@ function smokeLog(verify, instrumentation, logcat, mode="foreground-smoke") {
  if(rows[rows.length-1].elapsed-rows[0].elapsed>durations[0]*1000+1)throw Error("sample span exceeds instrumentation duration");
  return result;
 }
+// The existing smoke runner also exercises the owned UI lifecycle. Require exact native
+// markers in order from one instrumentation process, rather than independent grep hits.
+function lifecycleLog(instrumentation,logcat){
+ const expected=["OWNED_PROJECT_POLICY_CORRUPTION_PASS","RECOVERY_STARTUP_ISOLATED_PASS","PRODUCTION_SERVICE_CORE_RECREATION_PASS","PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS","OWNED_UI_LIFECYCLE_AND_STOP_PASS"];
+ const summaries=[...instrumentation.matchAll(/^\s*OK \((\d+) tests?\)\s*$/gm)].map(m=>m[1]);
+ const durations=[...instrumentation.matchAll(/^\s*Time: ((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,3})?)\s*$/gm)].map(m=>Number(m[1].replace(/,/g,"")));
+ if(summaries.length!==1||summaries[0]!=="1"||durations.length!==1||!Number.isFinite(durations[0])||durations[0]<=0||/FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|Process crashed/.test(instrumentation))throw Error("lifecycle instrumentation failed");
+ let next=0,pid=null;
+ for(const line of logcat.split(/\r?\n/)){
+  const m=/^\s*\d\d-\d\d\s+\d\d:\d\d:\d\d\.\d+\s+([1-9]\d*)\s+\d+\s+I\s+LoopChatQA:\s+(.*)$/.exec(line);
+  if(!m)continue;
+  const event=m[2];
+  if(!expected.some(marker=>event.startsWith(marker)))continue;
+  if(event!==expected[next]||(pid!==null&&pid!==m[1]))throw Error("lifecycle receipt order or identity");
+  pid=m[1];next++;
+ }
+ if(next!==expected.length)throw Error("missing lifecycle receipt");
+ return {mode:"owned-ui-lifecycle",receipts:next,pid:Number(pid),instrumentationSeconds:durations[0],scope:"offline-fixture"};
+}
+function lifecycleSelfTest(){
+ const prefix="12-08 20:00:00.001  100  200 I LoopChatQA: ",t="Time: 85.000\nOK (1 test)\n";
+ const markers=["OWNED_PROJECT_POLICY_CORRUPTION_PASS","RECOVERY_STARTUP_ISOLATED_PASS","PRODUCTION_SERVICE_CORE_RECREATION_PASS","PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS","OWNED_UI_LIFECYCLE_AND_STOP_PASS"];
+ const lines=markers.map(m=>prefix+m),log=lines.join("\n");
+ let total=0;function ck(b){if(!b)throw Error("lifecycle case "+total);total++;}
+ ck(lifecycleLog(t,log).receipts===5);ck(lifecycleLog(t,log).pid===100);ck(lifecycleLog(t,log.replaceAll("  200 I","  201 I")).receipts===5);
+ for(const [transcript,raw] of [[t,lines.slice(1).join("\n")],[t,log+"\n"+lines[4]],[t,log.replace(markers[1],markers[1]+"_SUFFIX")],[t,[lines[1],lines[0],...lines.slice(2)].join("\n")],[t,log.replace(lines[2],lines[2].replace("  100  ","  101  "))],[t,log.replaceAll("LoopChatQA:","OtherTag:")],[t.replace("85.000","0.000"),log],[t+t,log],[t+"FAILURES!!!",log],[t.replace("1 test","2 tests"),log],["OK (1 test)",log]]){
+  let rejected=false;try{lifecycleLog(transcript,raw);}catch(e){rejected=true;}ck(rejected);
+ }
+ return {total};
+}
 function selfTest(verify){
  const id=n=>"12345678-1234-1234-1234-"+String(n).padStart(12,"0");
  const route="/c/qa-endurance-"+id(6),prefix="12-08 20:00:00.001  100  200 I LoopChatQA: ",t="Time: 95.000\nOK (1 test)\n";
@@ -79,10 +109,10 @@ function selfTest(verify){
 }
 if(typeof module!=='undefined'){
  const {verify}=require('./endurance-evidence.js');
- module.exports={smokeLog,selfTest};
+ module.exports={smokeLog,selfTest,lifecycleLog,lifecycleSelfTest};
  if(require.main===module){
-  if(process.argv[2]==='--self-test')console.log('PASS: '+JSON.stringify(selfTest(verify)));
-  else if(process.argv.length===4||process.argv.length===5){const fs=require('fs');console.log(JSON.stringify(smokeLog(verify,fs.readFileSync(process.argv[2],'utf8'),fs.readFileSync(process.argv[3],'utf8'),process.argv[4])));}
+  if(process.argv[2]==='--self-test'){console.log('PASS: '+JSON.stringify(selfTest(verify)));console.log('Lifecycle PASS: '+JSON.stringify(lifecycleSelfTest()));}
+  else if(process.argv.length===4||process.argv.length===5){const fs=require('fs'),t=fs.readFileSync(process.argv[2],'utf8'),l=fs.readFileSync(process.argv[3],'utf8'),mode=process.argv[4];console.log(JSON.stringify(mode==="owned-ui-lifecycle"?lifecycleLog(t,l):smokeLog(verify,t,l,mode)));}
   else throw Error('usage: endurance-smoke-log.js --self-test | INSTRUMENTATION LOGCAT');
  }
 }
