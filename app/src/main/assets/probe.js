@@ -465,7 +465,6 @@ function installActivityWatch(snapshot){
  let content=0,scroll=0,lastTop=root.scrollTop,dirty=false,resize=0,anchorHeight=null;
  const scrollTarget=root===root.ownerDocument.scrollingElement?root.ownerDocument:root;
  const trackScroll=()=>{const top=root.scrollTop;if(Math.abs(top-lastTop)>1)scroll++;lastTop=top;};
- scrollTarget.addEventListener("scroll",trackScroll,{passive:true});
  const route=p.route,stamp=p.documentStamp,key=stamp+":"+((window.__loopchatActivitySerial=(window.__loopchatActivitySerial||0)+1));
  const tail=e=>{if(!e)return false;const n=e.nodeType===3?e.parentElement:e;if(!n||!root.contains(n)||n===editor||editor.contains(n)||deepClosest(n,'form,[data-testid="composer"],[data-type="unified-composer"]'))return false;
   return n===anchor||anchor.contains(n)||!!(anchor.compareDocumentPosition(n)&4);
@@ -473,11 +472,21 @@ function installActivityWatch(snapshot){
  const records=items=>{for(const r of items){if(r.type==="characterData"&&tail(r.target)){dirty=true;break;}
   if(r.type==="childList"&&(tail(r.target)||Array.from(r.addedNodes).some(tail))){dirty=true;break;}
  }};
- const observer=new MutationObserver(records);
- observer.observe(root,{childList:true,subtree:true,characterData:true});
- let ro=null;
- if(typeof ResizeObserver!=="undefined"){ro=new ResizeObserver(entries=>{resize++;for(const entry of entries){if(entry.target!==anchor)continue;const h=entry.contentRect.height;if(anchorHeight!==null&&h>anchorHeight+1)dirty=true;anchorHeight=h;}});ro.observe(root);ro.observe(anchor);}
+ let observer=null,ro=null,disposed=false;
+ function dispose(){
+  if(disposed)return;disposed=true;
+  try{observer?.disconnect();}catch(_){}
+  try{ro?.disconnect();}catch(_){}
+  try{scrollTarget.removeEventListener("scroll",trackScroll);}catch(_){}
+ }
+ try{
+  scrollTarget.addEventListener("scroll",trackScroll,{passive:true});
+  observer=new MutationObserver(records);
+  observer.observe(root,{childList:true,subtree:true,characterData:true});
+  if(typeof ResizeObserver!=="undefined"){ro=new ResizeObserver(entries=>{resize++;for(const entry of entries){if(entry.target!==anchor)continue;const h=entry.contentRect.height;if(anchorHeight!==null&&h>anchorHeight+1)dirty=true;anchorHeight=h;}});ro.observe(root);ro.observe(anchor);}
+ }catch(_){dispose();return null;}
  const sample=follow=>{
+  if(disposed)return {valid:false};
   if(location.origin!=="https://chatgpt.com"||canonicalPagePath(location.pathname)!==route||String(window.performance?.timeOrigin||"")!==stamp||!root.isConnected||!anchor.isConnected||!stop.isConnected||!editor.isConnected||!root.contains(anchor))return {valid:false};
   const label=(stop.getAttribute("aria-label")||"")+" "+(stop.getAttribute("title")||"");
   const busy=(stop.getAttribute("data-testid")==="stop-button"||/stop generating|stop response|stop streaming|stop answering|^stop\s*$|διακοπή|interrompi/i.test(label.trim()))&&stop.getClientRects().length>0&&getComputedStyle(stop).visibility!=="hidden";
@@ -491,7 +500,7 @@ function installActivityWatch(snapshot){
   lastTop=root.scrollTop;
   return {valid:true,key,route,documentStamp:stamp,content,scroll,height,resize,busy:true};
  };
- const watch={root,anchor,stop,editor,route,stamp,sample,dispose(){observer.disconnect();ro?.disconnect();scrollTarget.removeEventListener("scroll",trackScroll);}};
+ const watch={root,anchor,stop,editor,route,stamp,sample,dispose};
  window.__loopchatActivity=watch;return watch;
 }
 function sampleActivity(snapshot,follow){

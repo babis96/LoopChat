@@ -204,3 +204,45 @@ for(const x of [{documentStamp:'reloaded'},{user:'message:foreign',turnCount:2},
 eq(ctx.handoffResponseProof({...hp9,documentStamp:'reloaded',turn:'message:other'},'/c/new','fresh','/c/new','message:a1',true).ready,false);
 eq(ctx.handoffResponseProof(hp9,'/c/new','fresh','','',false).ready,false);
 console.log('handoff first-response regression PASS');
+
+/* Exact production watcher lifecycle; synthetic observer/DOM resources only. */
+{
+ const source=fs.readFileSync('app/src/main/assets/probe.js','utf8');
+ const start=source.indexOf('function installActivityWatch('),end=source.indexOf('function sampleActivity(',start);
+ assert.ok(start>=0&&end>start);
+ const factory=new Function('window','conversationScroller','MutationObserver','ResizeObserver',source.slice(start,end)+'\nreturn installActivityWatch;');
+ let cases=0;
+ const ck=v=>{assert.ok(v);cases++;};
+ function fixture(fail=''){
+  const live={scroll:0,mutation:0,resize:0},calls={scroll:0,mutation:0,resize:0};
+  const anchor={isConnected:true},stop={},editor={};
+  const root={isConnected:true,scrollTop:0,ownerDocument:{},contains:()=>true,
+   addEventListener(){live.scroll++;if(fail==='scroll')throw Error('scroll');},
+   removeEventListener(){if(live.scroll)live.scroll--;calls.scroll++;}};
+  class Mutation{
+   constructor(){if(fail==='mutation-constructor')throw Error('constructor');}
+   observe(){live.mutation++;if(fail==='mutation-observe')throw Error('observe');}
+   disconnect(){live.mutation=0;calls.mutation++;if(fail==='mutation-disconnect')throw Error('disconnect');}
+  }
+  class Resize{
+   constructor(){if(fail==='resize-constructor')throw Error('constructor');}
+   observe(node){live.resize++;if(fail==='resize-root'&&node===root||fail==='resize-anchor'&&node===anchor)throw Error('observe');}
+   disconnect(){live.resize=0;calls.resize++;if(fail==='resize-disconnect')throw Error('disconnect');}
+  }
+  const w={},snapshot={p:{ok:true,busy:true,route:'/c/mock',documentStamp:'mock'},followTarget:anchor,stop,editor};
+  const install=factory(w,()=>root,Mutation,Resize);
+  return {w,snapshot,install,live,calls};
+ }
+ for(const failure of ['scroll','mutation-constructor','mutation-observe','resize-constructor','resize-root','resize-anchor']){
+  const f=fixture(failure);
+  ck(f.install(f.snapshot)===null);ck(Object.values(f.live).every(x=>x===0));ck(f.w.__loopchatActivity===null);
+ }
+ for(const failure of ['', 'mutation-disconnect','resize-disconnect']){
+  const f=fixture(failure),watch=f.install(f.snapshot);
+  ck(!!watch);ck(f.install(f.snapshot)===watch);ck(f.live.scroll===1&&f.live.mutation===1&&f.live.resize===2);
+  watch.dispose();ck(Object.values(f.live).every(x=>x===0));ck(watch.sample(false).valid===false);
+  const once=JSON.stringify(f.calls);watch.dispose();ck(JSON.stringify(f.calls)===once);
+ }
+ const f=fixture();ck(!!f.install(f.snapshot));ck(f.install({...f.snapshot,p:{...f.snapshot.p,busy:false}})===null);ck(Object.values(f.live).every(x=>x===0));
+ console.log(cases+' watcher lifecycle assertions PASS');
+}
