@@ -2,7 +2,7 @@ name: LoopChat 4.0 Workbench compile QA
 on:
   push:
     branches: [road-to-4.0]
-    paths: ['app/src/**', 'app/build.gradle', 'tests/**', '.github/workflows/workbench-alpha-qa.yml', '.github/workflows/clean-upgrade-qa.yml']
+    paths: ['app/src/**', 'app/build.gradle', 'build.gradle', 'settings.gradle', 'gradle.properties', 'gradle/**', 'tests/**', '.github/workflows/workbench-alpha-qa.yml', '.github/workflows/clean-upgrade-qa.yml']
 permissions:
   contents: read
 concurrency:
@@ -21,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Determine explicit installed-upgrade request
+      - name: Determine candidate-specific installed-upgrade and lifecycle QA
         id: upgrade_gate
         env:
           BEFORE: ${{ github.event.before }}
@@ -30,14 +30,14 @@ jobs:
           [[ "$BEFORE" =~ ^[0-9a-f]{40}$ && "$BEFORE" != 0000000000000000000000000000000000000000 ]]
           git cat-file -e "$BEFORE^{commit}"
           status=0
-          git diff --quiet "$BEFORE" "$GITHUB_SHA" -- .github/workflows/clean-upgrade-qa.yml || status=$?
+          git diff --quiet "$BEFORE" "$GITHUB_SHA" -- app/src/main app/build.gradle build.gradle settings.gradle gradle.properties gradle app/src/androidTest/java/gr/loopchat/app/CleanUpgradeTest.java tests/prepare-clean-upgrade.sh tests/clean-upgrade.sh tests/run-clean-upgrade-ci.sh tests/upgrade-evidence.py .github/workflows/clean-upgrade-qa.yml || status=$?
           case "$status" in
             0) echo 'requested=false' >> "$GITHUB_OUTPUT";;
             1) echo 'requested=true' >> "$GITHUB_OUTPUT";;
             *) exit "$status";;
           esac
           status=0
-          git diff --quiet "$BEFORE" "$GITHUB_SHA" -- app/src/main/java/gr/loopchat/app/MainActivity.java app/src/main/java/gr/loopchat/app/ServiceCoreDriver.java app/src/main/java/gr/loopchat/app/ProjectLinks.java app/src/main/java/gr/loopchat/app/ProjectNotes.java app/src/main/java/gr/loopchat/app/ProjectPolicy.java app/src/main/java/gr/loopchat/app/ViewHealth.java app/src/main/java/gr/loopchat/app/CoreSendController.java app/src/main/assets/probe.js || status=$?
+          git diff --quiet "$BEFORE" "$GITHUB_SHA" -- app/src/main app/build.gradle build.gradle settings.gradle gradle.properties gradle app/src/androidTest/java/gr/loopchat/app/ScreenOffTest.java tests/run-endurance-smoke-ci.sh tests/endurance-smoke-log.js tests/endurance-evidence.js || status=$?
           case "$status" in
             0) echo 'lifecycle=false' >> "$GITHUB_OUTPUT";;
             1) echo 'lifecycle=true' >> "$GITHUB_OUTPUT";;
