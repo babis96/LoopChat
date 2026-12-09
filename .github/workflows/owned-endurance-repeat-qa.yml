@@ -1,4 +1,4 @@
-name: LoopChat 3.9 multitasking-repeat-pilot QA
+name: LoopChat 3.9 foreground-repeat-15m QA
 on:
   push:
     branches: [road-to-4.0]
@@ -9,7 +9,7 @@ jobs:
   repeat-pilot:
     if: github.repository == 'babis96/LoopChat' && github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -31,17 +31,21 @@ jobs:
       - run: node tests/endurance-repeat-fixture.js
       - run: node tests/endurance-repeat-log.js --self-test
       - run: node tests/endurance-repeat-assets.js
+      - run: node tests/endurance-repeat-plan.js --self-test
+      - run: node tests/endurance-repeat-summary.test.js
+      - run: node tests/endurance-repeat-registry.js --self-test
+      - run: node tests/endurance-repeat-archive-check.js --self-test
       - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Isolated multitasking-repeat-pilot on local fixture
+      - name: Isolated foreground-repeat-15m on local fixture
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash tests/run-endurance-repeat-ci.sh multitasking-repeat-pilot
+          script: bash tests/run-endurance-repeat-ci.sh foreground-repeat-15m
