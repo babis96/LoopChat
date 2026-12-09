@@ -974,7 +974,7 @@ public class MainActivity extends Activity {
   if(evaluating()&&!active()&&evaluatingSince>0&&SystemClock.elapsedRealtime()-evaluatingSince>=900000)stop("Η δοκιμή δεν επιβεβαιώθηκε — δεν γίνεται επανάληψη");
   if(active()&&canRun()){
    if(cleanupRunning){if(now>=cleanupDeadline||!foreground||!networkAvailable())finishRetiredCleanup(false,cleanupSource,cleanupTarget);return;}
-   if(sessionDeadline>0&&SystemClock.elapsedRealtime()>=sessionDeadline&&runtime.phase()==RuntimeState.Phase.INSPECT){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);}
+   if(ViewHealth.scheduledPauseDue(sessionDeadline,now,SessionSupervisor.mayRetryDriver(runtime.phase()))){stop("Προγραμματισμένη παύση — διατηρήθηκε η συνεδρία");return;}
    if(!monitorResources())return;
    if(web==null)return; // A dead renderer is being recreated with backoff; never inspect or send.
    if(runtime.phase()==RuntimeState.Phase.INSPECT&&!networkAvailable()){core.inspectSerial++;move(RuntimeState.Phase.MONITOR);put(core.state,"stableSince",0);networkGate();return;}

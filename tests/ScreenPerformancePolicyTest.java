@@ -26,6 +26,7 @@ public final class ScreenPerformancePolicyTest {
    check(ViewHealth.freshObservation(base,now)==(delta>=0&&delta<=15000));
    check(ViewHealth.recentActivitySample(base,now)==(delta>=0&&delta<=10000));
    check(ViewHealth.driverGap(base,now)==(delta>=60000));
+   for(boolean safe:BOOL){check(ViewHealth.scheduledPauseDue(base,now,safe)==(safe&&delta>=0));check(!ViewHealth.scheduledPauseDue(0,now,safe));check(!ViewHealth.scheduledPauseDue(-1,now,safe));}
    for(boolean held:BOOL)check(ViewHealth.leaseDue(held,base,now)==(!held||delta<0||delta>=600000));
    for(boolean generating:BOOL)for(boolean guard:BOOL)for(boolean valid:BOOL)check(ViewHealth.useLightLane(generating,guard,valid,base,now)==(generating&&!guard&&valid&&delta>=0&&delta<20000));
    for(boolean fg:BOOL)for(boolean pressure:BOOL)check(ViewHealth.followDue(fg,pressure,base,now)==(!pressure&&(delta<0||delta>=(fg?4000:12000))));
