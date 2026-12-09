@@ -35,13 +35,14 @@ final class ProjectNotes {
  }
  static synchronized java.util.Map<String,java.util.List<String>> links(Context c){
   java.util.Map<String,java.util.List<String>> all=new java.util.LinkedHashMap<>();
+  java.util.Set<String> seen=new java.util.HashSet<>();
   for(String name:names(c)){
    String raw=prefs(c).getString("chatlinks:"+name,"[]");
    try{
     JSONArray a=new JSONArray(raw);java.util.List<String> routes=new java.util.ArrayList<>();
     if(a.length()>ProjectLinks.MAX_HISTORY)throw new IllegalStateException("Όριο ιστορικού");
-    for(int i=0;i<a.length();i++){String r=a.getString(i);if(ClassicBrowser.reopenUrl(r).isEmpty()||routes.contains(r))throw new IllegalStateException("Μη έγκυρο ιστορικό");routes.add(r);}
-    for(String route:routes)if(!ProjectLinks.owner(all,route).isEmpty())throw new IllegalStateException("Ο ίδιος σύνδεσμος ανήκει σε περισσότερα έργα");
+    for(int i=0;i<a.length();i++)routes.add(a.getString(i));
+    ProjectLinks.validateHistory(routes,seen);
     all.put(name,routes);
    }catch(JSONException e){throw new IllegalStateException("Μη αναγνώσιμο ιστορικό",e);}
   }

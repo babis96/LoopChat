@@ -4,6 +4,12 @@ import java.util.*;
 final class ProjectLinks {
  static final int MAX_HISTORY=100;
  static boolean validName(String s){return s!=null&&!s.trim().isEmpty()&&s.equals(s.trim())&&s.length()<=100;}
+ /** Validate each canonical route once per registry read, rejecting duplicates within
+  * a project and across projects. The caller owns a fresh set for the whole read. */
+ static void validateHistory(List<String> history,Set<String> seen){
+  if(history.size()>MAX_HISTORY)throw new IllegalStateException("Όριο ιστορικού");
+  for(String route:history)if(ClassicBrowser.reopenUrl(route).isEmpty()||!seen.add(route))throw new IllegalStateException("Μη έγκυρο ή διπλό ιστορικό");
+ }
  static String active(List<String> history){return history.isEmpty()?"":history.get(history.size()-1);}
  static String owner(Map<String,List<String>> all,String route){
   if(route.isEmpty())return "";

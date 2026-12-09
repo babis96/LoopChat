@@ -4,7 +4,18 @@ public final class ProjectLinksTest {
  static int n;
  static void check(boolean b){n++;if(!b)throw new AssertionError("case "+n);}
  static void reject(Runnable r){boolean bad=false;try{r.run();}catch(IllegalArgumentException e){bad=true;}check(bad);}
+ static void invalidHistory(List<String> history,Set<String> seen){boolean bad=false;try{ProjectLinks.validateHistory(history,seen);}catch(IllegalStateException e){bad=true;}check(bad);}
+ static void registryValidation(){
+  Set<String> seen=new HashSet<>();
+  for(int p=0;p<100;p++){List<String> routes=new ArrayList<>();for(int i=0;i<100;i++)routes.add("/c/p"+p+"r"+i);ProjectLinks.validateHistory(routes,seen);check(seen.size()==(p+1)*100);}
+  invalidHistory(Arrays.asList("/c/p1r1"),seen);
+  invalidHistory(Arrays.asList("/c/new","/c/new"),new HashSet<>());
+  for(String bad:new String[]{"","/","/share/a","/c/aaa/","/c/encoded%20","https://chatgpt.com/c/abc",null})invalidHistory(Arrays.asList(bad),new HashSet<>());
+  invalidHistory(Collections.nCopies(101,"/c/x"),new HashSet<>());
+  ProjectLinks.validateHistory(Collections.emptyList(),seen);check(seen.size()==10000);
+ }
  public static void main(String[] args){
+  registryValidation();
   Map<String,List<String>> m=new LinkedHashMap<>();
   String a="https://chatgpt.com/c/aaa",b="https://chatgpt.com/c/bbb";
   m.put("Α",ProjectLinks.link(m,"Α",a+"?x=1"));
