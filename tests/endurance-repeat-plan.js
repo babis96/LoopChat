@@ -2,15 +2,16 @@
 // Check schedule headroom for the existing offline pilot; not a runtime guarantee.
 function plan(mode){
  const m=/^(foreground|screen-off|multitasking)-repeat-(pilot|15m|60m)$/.exec(mode);
- if(!m)throw Error('mode');
- const duration={pilot:180000,'15m':900000,'60m':3600000}[m[2]],limit=m[2]==='60m'?13:4,gap=m[2]==='pilot'?90000:360000;
+ const full=['foreground','screen-off','multitasking','mixed'].includes(mode);
+ if(!m&&!full)throw Error('mode');
+ const duration=full?28800000:{pilot:180000,'15m':900000,'60m':3600000}[m[2]],limit=full?97:m[2]==='60m'?13:4,gap=!full&&m[2]==='pilot'?90000:360000;
  const offsets=Array.from({length:limit},(_,i)=>15000+Math.floor((duration-45000)*i/(limit-1)));
  const releaseSpacing=Math.max(...offsets.slice(1).map((t,i)=>t-offsets[i]));
  // Conservative illustrative budget: up to 35s receipt observation plus
  // up to 10s earlier sample uncertainty, excluding unforeseen scheduling stalls.
  const assumedReceiptDelay=35000,assumedSampleUncertainty=10000;
  const illustrativeGap=releaseSpacing+assumedReceiptDelay+assumedSampleUncertainty;
- return {mode,duration,limit,gap,offsets,releaseSpacing,illustrativeGap,headroom:gap-illustrativeGap,limits:'Planning arithmetic only; actual elapsed samples and verifier decide pass.'};
+ return {mode,duration,limit,gap,offsets,releaseSpacing,illustrativeGap,headroom:gap-illustrativeGap,...(full?{segments:mode==='mixed'?3:1,totalMinimumDuration:duration*(mode==='mixed'?3:1),totalReceipts:limit*(mode==='mixed'?3:1)}:{}),limits:'Planning arithmetic only; actual elapsed samples and verifier decide pass.'};
 }
 function selfTest(java,evidence){
  for(const fragment of ['15000L+(duration-45000L)*(n-1)/(limit-1)','duration==3600000L?13:4','SystemClock.elapsedRealtime()+35000L','Math.min(10000L,releaseAt','mode.endsWith("-60m")?3600000L:mode.endsWith("-15m")?900000L:180000L'])if(!java.includes(fragment))throw Error('Java schedule drift: '+fragment);
@@ -19,7 +20,10 @@ function selfTest(java,evidence){
  for(const phase of ['foreground','screen-off','multitasking'])for(const suffix of ['pilot','15m','60m']){
   const p=plan(phase+'-repeat-'+suffix);ck(p.offsets.length===p.limit);ck(p.offsets[0]===15000);ck(p.offsets.at(-1)===p.duration-30000);ck(p.offsets.every((t,i)=>i===0||t>p.offsets[i-1]));ck(p.headroom>=0);
  }
- for(const bad of ['mixed','foreground','foreground-repeat-8h','foreground-repeat-']){let rejected=false;try{plan(bad);}catch(e){rejected=true;}ck(rejected);}
+ for(const mode of ['foreground','screen-off','multitasking','mixed']){
+  const p=plan(mode);ck(p.duration===28800000);ck(p.limit===97);ck(p.offsets[0]===15000);ck(p.offsets.at(-1)===p.duration-30000);ck(p.headroom>0);ck(p.totalMinimumDuration===(mode==='mixed'?86400000:28800000));ck(p.totalReceipts===(mode==='mixed'?291:97));
+ }
+ for(const bad of ['mixed-repeat-60m','foreground-repeat-8h','foreground-repeat-','unknown']){let rejected=false;try{plan(bad);}catch(e){rejected=true;}ck(rejected);}
  return {total};
 }
 module.exports={plan,selfTest};
