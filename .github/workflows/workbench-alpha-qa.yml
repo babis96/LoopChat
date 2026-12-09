@@ -13,6 +13,7 @@ jobs:
     if: github.repository == 'babis96/LoopChat' && github.event.repository.private == false
     outputs:
       upgrade: ${{ steps.upgrade_gate.outputs.requested }}
+      lifecycle: ${{ steps.upgrade_gate.outputs.lifecycle }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -33,6 +34,13 @@ jobs:
           case "$status" in
             0) echo 'requested=false' >> "$GITHUB_OUTPUT";;
             1) echo 'requested=true' >> "$GITHUB_OUTPUT";;
+            *) exit "$status";;
+          esac
+          status=0
+          git diff --quiet "$BEFORE" "$GITHUB_SHA" -- app/src/main/java/gr/loopchat/app/MainActivity.java app/src/main/java/gr/loopchat/app/ServiceCoreDriver.java app/src/main/assets/probe.js || status=$?
+          case "$status" in
+            0) echo 'lifecycle=false' >> "$GITHUB_OUTPUT";;
+            1) echo 'lifecycle=true' >> "$GITHUB_OUTPUT";;
             *) exit "$status";;
           esac
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
@@ -80,7 +88,7 @@ jobs:
           node tests/endurance-repeat-summary.test.js
           node tests/endurance-repeat-registry.js --self-test
           node tests/endurance-repeat-archive-check.js --self-test
-          for script in tests/run-endurance-repeat-ci.sh tests/prepare-clean-upgrade.sh tests/clean-upgrade.sh tests/run-clean-upgrade-ci.sh; do bash -n "$script"; done
+          for script in tests/run-endurance-repeat-ci.sh tests/run-endurance-smoke-ci.sh tests/prepare-clean-upgrade.sh tests/clean-upgrade.sh tests/run-clean-upgrade-ci.sh; do bash -n "$script"; done
           python3 tests/manifest-entrypoints.py app/src/main/AndroidManifest.xml --retired
           node --check app/src/main/assets/probe.js
           for test in engine send detection reliability dynamic; do node "tests/$test.test.js"; done
@@ -91,3 +99,37 @@ jobs:
     needs: compile
     if: needs.compile.outputs.upgrade == 'true'
     uses: ./.github/workflows/clean-upgrade-qa.yml
+  owned-lifecycle:
+    needs: [compile, installed-upgrade]
+    if: always() && needs.compile.result == 'success' && needs.compile.outputs.lifecycle == 'true' && (needs.installed-upgrade.result == 'success' || needs.installed-upgrade.result == 'skipped') && github.repository == 'babis96/LoopChat' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
+      - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Owned UI lifecycle on fresh isolated emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash tests/run-endurance-smoke-ci.sh owned-ui-lifecycle

@@ -805,7 +805,12 @@ public class ScreenOffTest {
   }
  }
  @Test public void testProductionServiceCoreKeepsBrowserAcrossMainActivityRecreation()throws Exception{
-  try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+  Context target=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  assertTrue("Dedicated debug emulator required",(target.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&(android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk_gphone")));
+  assertTrue("Fresh journal required",target.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
+  assertTrue("Fresh project registry required",target.getSharedPreferences("loopchat_projects",Context.MODE_PRIVATE).getAll().isEmpty());
+  try{
+  try(ActivityScenario<MainActivity> scenario=launchRecoveryOffline()){
    scenario.onActivity(a->activity=a);
    final String name="QA Owned "+SessionJournal.newId(),route="/c/qa-owned-production",url="https://chatgpt.com"+route;
    final String page=FIXTURE.replace("data-chatgpt-selection-message-id='qa-first'","style='white-space:pre-wrap' data-chatgpt-selection-message-id='qa-first'").replace("TB_CONTINUE</p>","Result\nTB_NEXT_PROMPT_BEGIN\nVerify owned project.\nTB_NEXT_PROMPT_END\nTB_CONTINUE</p>");
@@ -815,14 +820,16 @@ public class ScreenOffTest {
    android.content.SharedPreferences prefs=activity.getPreferences(Context.MODE_PRIVATE);
    AtomicReference<ServiceCoreDriver> driver=new AtomicReference<>();AtomicReference<android.webkit.WebView> view=new AtomicReference<>();
    try{
-    ui(()->{activity.stop("Fixture");activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).edit().clear().commit();
+    ui(()->{activity.stop("Fixture");assertTrue(activity.getSharedPreferences("loopchat_journal",Context.MODE_PRIVATE).getAll().isEmpty());
      assertTrue(ProjectNotes.createLinkedClassic(activity,name,url));assertTrue(ProjectNotes.selectClassic(activity,name));activity.refreshProjectButton();
      activity.dynamicPrompt.setChecked(true);activity.attachProject.setChecked(false);activity.background.setChecked(true);activity.autoRecover.setChecked(true);activity.autoRollover.setChecked(true);activity.autoDeleteRetired.setChecked(false);activity.durationMinutes=0;
      prefs.edit().putBoolean("qa_service_core",true).commit();installSupervisorFixture(url,busyPage);
     });
     waitFor("Local page ready",30000,()->url.equals(activity.web.getUrl())&&activity.web.getProgress()==100);
     assertEquals("true",eval("document.readyState==='complete' && typeof window.qaSends==='number'"));
-    ui(()->{activity.web.getSettings().setBlockNetworkLoads(true);view.set(activity.web);activity.startSession(null);});
+    connectRecoveryFixture(url);
+    ui(()->{activity.web.getSettings().setBlockNetworkLoads(true);view.set(activity.web);activity.startSession(null);
+     if(activity.ownedDriver!=null)activity.ownedDriver.installOfflineFixtures(java.util.Map.of(url,busyPage));});
     waitFor("Production service acquired core",15000,()->activity.ownedDriver!=null&&activity.ownedDriver.backgroundAllowed());
     ui(()->{driver.set(activity.ownedDriver);assertSame(view.get(),driver.get().host.view());assertSame(driver.get(),LoopService.currentDriver());assertNull(activity.web);});
     scenario.recreate();scenario.onActivity(a->{activity=a;assertSame(driver.get(),a.ownedDriver);assertSame(view.get(),a.ownedDriver.host.view());});
@@ -849,15 +856,17 @@ public class ScreenOffTest {
     waitFor("One verified submission",100000,()->!d.active()&&d.core.state.optInt("confirmed")==1);
     AtomicReference<String> result=new AtomicReference<>();CountDownLatch latch=new CountDownLatch(1);
     ui(()->d.host.view().evaluateJavascript("JSON.stringify({sends:window.qaSends,watch:window.__loopchatActivity==null})",r->{result.set(r);latch.countDown();}));
-    assertTrue(latch.await(15,TimeUnit.SECONDS));JSONObject stopped=new JSONObject((String)new org.json.JSONTokener(result.get()).nextValue());assertEquals(1,stopped.getInt("sends"));assertTrue(stopped.getBoolean("watch"));
+    assertTrue(latch.await(15,TimeUnit.SECONDS));org.json.JSONObject stopped=new org.json.JSONObject((String)new org.json.JSONTokener(result.get()).nextValue());assertEquals(1,stopped.getInt("sends"));assertTrue(stopped.getBoolean("watch"));
     ui(()->{assertSame(view.get(),d.host.view());assertEquals(route,d.core.sessionRoute);assertEquals("COMPLETED",d.core.state.optString("phase"));assertFalse(d.journal.load().optBoolean("active"));assertEquals(d.core.sessionId,d.journal.load().optString("id"));});
     shell("am start -W -n gr.loopchat.app/.MainActivity");
     waitFor("Owned paused UI refreshed on return",15000,()->activity.foreground&&activity.ownedReturn.isEnabled()&&!activity.ownedPause.isEnabled());
     ui(()->{if(android.os.Build.VERSION.SDK_INT>=29)assertFalse(activity.h.hasCallbacks(activity.ownedUiTicker));});
     android.util.Log.i("LoopChatQA","PRODUCTION_SERVICE_CORE_RECREATION_PASS");
     android.util.Log.i("LoopChatQA","PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS");
+    android.util.Log.i("LoopChatQA","OWNED_UI_LIFECYCLE_AND_STOP_PASS");
    }finally{shell("svc wifi enable");shell("svc data enable");shell("input keyevent 224");shell("wm dismiss-keyguard");shell("am start -n gr.loopchat.app/.MainActivity");ui(()->{if(driver.get()!=null)driver.get().stop("QA ended");prefs.edit().remove("qa_service_core").commit();projects.edit().putString("current",oldProject).remove("project:"+name).remove("chatlinks:"+name).commit();});}
   }
+  }finally{restoreRecoveryRadios();}
  }
  @Test public void testSupervisorRestoresActiveActivityAfterRecreation()throws Exception{
   try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){

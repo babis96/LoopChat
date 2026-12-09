@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ $# -le 1 ]]
 mode=${1:-foreground-smoke}
-[[ "$mode" == foreground-smoke || "$mode" == screen-off-smoke || "$mode" == multitasking-smoke ]]
+[[ "$mode" == foreground-smoke || "$mode" == screen-off-smoke || "$mode" == multitasking-smoke || "$mode" == owned-ui-lifecycle ]]
 serial=$(adb get-serialno)
 [[ "$serial" =~ ^emulator-[0-9]+$ ]]
 adbq(){ adb -s "$serial" "$@"; }
@@ -35,10 +35,16 @@ adbq logcat -c
 adb -s "$serial" logcat -v threadtime -s LoopChatQA:I > "$work/logcat.txt" &
 capture_pid=$!
 status=0
-adbq shell am instrument -w -e class 'gr.loopchat.app.ScreenOffTest#testOwnedCoreEnduranceSmoke' -e endurance_mode "$mode" gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tr -d '\r' | tee "$work/instrumentation.txt" || status=$?
+method=testOwnedCoreEnduranceSmoke
+marker=OWNED_ENDURANCE_SMOKE_PASS
+if [[ "$mode" == owned-ui-lifecycle ]]; then
+ method=testProductionServiceCoreKeepsBrowserAcrossMainActivityRecreation
+ marker=OWNED_UI_LIFECYCLE_AND_STOP_PASS
+fi
+adbq shell am instrument -w -e class "gr.loopchat.app.ScreenOffTest#$method" -e endurance_mode "$mode" gr.loopchat.app.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tr -d '\r' | tee "$work/instrumentation.txt" || status=$?
 if [[ "$status" == 0 ]]; then
  for ((i=0;i<25;i++)); do
-  if grep -Eq ' I LoopChatQA: OWNED_ENDURANCE_SMOKE_PASS[[:space:]]*$' "$work/logcat.txt"; then break; fi
+  if grep -Eq " I LoopChatQA: $marker[[:space:]]*\$" "$work/logcat.txt"; then break; fi
   if ! kill -0 "$capture_pid" 2>/dev/null; then break; fi
   sleep 0.2
  done
@@ -46,4 +52,13 @@ fi
 stop_capture
 cat "$work/logcat.txt"
 [[ "$status" == 0 ]]
-node tests/endurance-smoke-log.js "$work/instrumentation.txt" "$work/logcat.txt" "$mode"
+if [[ "$mode" == owned-ui-lifecycle ]]; then
+ [[ $(grep -Ec '^OK \(1 tests?\)$' "$work/instrumentation.txt") == 1 ]]
+ if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|Process crashed' "$work/instrumentation.txt"; then exit 1; fi
+ for required in RECOVERY_STARTUP_ISOLATED_PASS PRODUCTION_SERVICE_CORE_RECREATION_PASS PRODUCTION_SERVICE_CORE_SCREEN_NETWORK_BACKGROUND_PASS OWNED_UI_LIFECYCLE_AND_STOP_PASS; do
+  [[ $(grep -Ec "^ *[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ I LoopChatQA: $required[[:space:]]*$" "$work/logcat.txt") == 1 ]]
+ done
+ echo 'PASS: isolated owned UI lifecycle and stop'
+else
+ node tests/endurance-smoke-log.js "$work/instrumentation.txt" "$work/logcat.txt" "$mode"
+fi
