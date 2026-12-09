@@ -23,6 +23,13 @@
       "job": 147956647759,
       "commit": "adb1aeec782fa2af4d076f0fe328b249a9d0dba2",
       "mode": "foreground-repeat-15m"
+    },
+    {
+      "workflowRun": 48206832039,
+      "job": 147972726801,
+      "commit": "74b8f2d6373db49c27d742121f92fce7b2af8eb9",
+      "mode": "screen-off-repeat-15m",
+      "multiJob": true
     }
   ],
   "registry": {
@@ -206,9 +213,55 @@
         "totalReads": 325,
         "terminal": "COMPLETED",
         "limits": "Sampled offline fixture evidence, not continuous observation or live-device endurance."
+      },
+      {
+        "workflowRun": 48206832039,
+        "job": 147972726801,
+        "commit": "74b8f2d6373db49c27d742121f92fce7b2af8eb9",
+        "multiJob": true,
+        "mode": "screen-off-repeat-15m",
+        "elapsedMs": 906078,
+        "samples": 95,
+        "confirmed": 4,
+        "scope": "offline-fixture",
+        "pid": 2687,
+        "run": "08e006cb-e734-4329-9a5f-9662053c2a7a",
+        "session": "f05ef162-febd-493c-a811-7c7b33bb825f",
+        "activeReceipts": 4,
+        "intervals": [
+          {
+            "receipt": 1,
+            "earliestMs": 23082,
+            "latestMs": 31100,
+            "active": true
+          },
+          {
+            "receipt": 2,
+            "earliestMs": 308055,
+            "latestMs": 316062,
+            "active": true
+          },
+          {
+            "receipt": 3,
+            "earliestMs": 593055,
+            "latestMs": 601062,
+            "active": true
+          },
+          {
+            "receipt": 4,
+            "earliestMs": 878055,
+            "latestMs": 886062,
+            "active": true
+          }
+        ],
+        "maxGapMs": 293007,
+        "maxSampleGapMs": 10049,
+        "totalReads": 215,
+        "terminal": "COMPLETED",
+        "limits": "Sampled offline fixture evidence, not continuous observation or live-device endurance."
       }
     ],
-    "distinctProfiles": 4,
+    "distinctProfiles": 5,
     "scope": "independent offline pilots",
     "continuousEnduranceCertified": false
   }
