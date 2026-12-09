@@ -6,5 +6,5 @@ if(asset!==fs.readFileSync('app/src/androidTest/assets/endurance-repeat.js','utf
 const html=fs.readFileSync('app/src/androidTest/assets/endurance-repeat.html','utf8');
 for(const placeholder of ['/*__ENDURANCE_LEDGER__*/','/*__ENDURANCE_REPEAT__*/','/*__REPEAT_LIMIT__*/'])if(html.split(placeholder).length!==2)throw Error('fixture placeholder');
 if(!html.includes("connect-src 'none'")||!html.includes("form-action 'none'"))throw Error('fixture isolation');
-for(const limit of [4,13])for(const m of html.replace('/*__REPEAT_LIMIT__*/',String(limit)).matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1]);
+for(const limit of [4,13,97,291])for(const m of html.replace('/*__REPEAT_LIMIT__*/',String(limit)).matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1]);
 console.log('PASS: exact repeat fixture asset and isolation contract');

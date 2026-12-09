@@ -1,5 +1,5 @@
 function repeatedFixture(limit=4,ledger=fixtureLedger()){
- if(!Number.isSafeInteger(limit)||limit<2||limit>20)throw Error('fixture limit');
+ if(!Number.isSafeInteger(limit)||limit<2||limit>291)throw Error('fixture limit');
  let stage='held',errors=0;
  function invalid(){errors++;return false;}
  function release(){if(stage!=='held'||errors||ledger.errors)return invalid();stage='ready';return true;}
